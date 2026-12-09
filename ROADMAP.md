@@ -8,15 +8,17 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Daily mode + spoiler-free share text
 - [x] Placeholder rewarded ad for undo
 - [x] Auto-deploy to GitHub Pages
-- [ ] Fit the whole game in one screen on a ~700px-tall laptop viewport (board's last row is cut off today)
+- [x] Fit the whole game in one screen on a ~700px-tall laptop viewport
+- [x] Addictive-but-fair update: levels (pace), hot streak, particles, floating points, level-up, unlocks, new best, haptics
 - [ ] Loai playtests and gives feedback on feel
 
 ## Milestone 2: Make it ours and make it stick
 - [ ] Pick the twist (candidates: daily "par" target, special tiles, friend race, themed tiles e.g. coffee cups)
 - [ ] Distinctive theme, name and logo (rename from working title "Chain Grid" if needed)
-- [ ] First-time tutorial (3 guided moves)
-- [ ] Daily: one attempt per day, streak counter, countdown to next puzzle
-- [ ] Juice pass: better merge animation, haptics on mobile, sound design
+- [x] First-time tutorial (3 cards) + How to play link
+- [x] Daily streak counter (in label, game-over and share text)
+- [ ] Daily: one attempt per day, countdown to next puzzle
+- [ ] Juice pass 2: tile slide-in animation, better sound design, tune level thresholds after playtests
 - [ ] Settings: sound, reduced motion, colour-blind friendly tile palette
 
 ## Milestone 3: Measure

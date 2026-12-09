@@ -20,7 +20,7 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   Our edge is daily + share + fairness + feel + a distinctive theme. Never copy another game's look.
 
 ## Non-negotiable principles
-1. **The dealer is fair.** Tiles come only from `TILE_ODDS` + the seeded RNG. Never let board, score,
+1. **The dealer is fair.** Tiles come only from the published `STAGES` schedule (by deal index) + the seeded RNG. Never let board, score,
    history, spend or ads influence what is dealt. The "no rigging" test in `tests/engine.test.ts` must stay.
 2. **No dark patterns.** Rewarded ads are opt-in. No fake scores, no forced losses, no hidden difficulty.
    Any adaptive help must be disclosed to the player.

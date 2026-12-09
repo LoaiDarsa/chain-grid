@@ -1,19 +1,31 @@
 import { emptyBoard, isFull, placeAndResolve, type Board, type MergeStep } from "./board";
-import { dealTile } from "./dealer";
+import { dealTile, stageFor } from "./dealer";
 import type { RngState } from "./rng";
 
 export type Mode = "daily" | "endless";
+
+/**
+ * Hot streak: merging on consecutive moves multiplies that move's points.
+ * Index = streak length after the move (1 = this is the first merging move).
+ */
+export const STREAK_MULTIPLIERS = [1, 1, 1.5, 2, 2.5, 3] as const;
+export function streakMultiplier(streak: number): number {
+  return STREAK_MULTIPLIERS[Math.min(Math.max(streak, 0), STREAK_MULTIPLIERS.length - 1)];
+}
 
 /** Everything needed to restore a game exactly (used by undo). */
 interface Snapshot {
   board: Board;
   rng: RngState;
+  /** How many tiles have been dealt so far (drives the level schedule). */
+  dealt: number;
   current: number;
   next: number;
   score: number;
   moves: number;
   topTile: number;
   longestChain: number;
+  streak: number;
 }
 
 export interface GameState extends Snapshot {
@@ -30,20 +42,34 @@ export interface MoveResult {
   placedAt: number;
   placedTile: number;
   steps: MergeStep[];
+  /** Points from merges before the streak multiplier. */
+  basePoints: number;
+  multiplier: number;
+  /** Points actually added to the score. */
+  points: number;
+  /** Level after the move, and whether it went up on this move. */
+  level: number;
+  levelUp: boolean;
 }
 
 export const UNDOS_PER_GAME = 1;
+
+/** Current level: the stage of the most recently dealt tile. */
+export function levelOf(state: Pick<GameState, "dealt">): number {
+  return stageFor(state.dealt - 1).level;
+}
 
 export function newGame(mode: Mode, seed: RngState): GameState {
   let rng = seed;
   let current: number;
   let next: number;
-  [current, rng] = dealTile(rng);
-  [next, rng] = dealTile(rng);
+  [current, rng] = dealTile(rng, 0);
+  [next, rng] = dealTile(rng, 1);
   return {
     mode,
     seed,
     rng,
+    dealt: 2,
     board: emptyBoard(),
     current,
     next,
@@ -51,6 +77,7 @@ export function newGame(mode: Mode, seed: RngState): GameState {
     moves: 0,
     topTile: 0,
     longestChain: 0,
+    streak: 0,
     undosLeft: UNDOS_PER_GAME,
     previous: null,
     over: false,
@@ -61,12 +88,14 @@ function snapshot(s: GameState): Snapshot {
   return {
     board: s.board.slice(),
     rng: s.rng,
+    dealt: s.dealt,
     current: s.current,
     next: s.next,
     score: s.score,
     moves: s.moves,
     topTile: s.topTile,
     longestChain: s.longestChain,
+    streak: s.streak,
   };
 }
 
@@ -74,23 +103,39 @@ function snapshot(s: GameState): Snapshot {
 export function playMove(state: GameState, at: number): MoveResult | null {
   if (state.over || state.board[at] !== 0) return null;
   const placedTile = state.current;
-  const { board, steps, points } = placeAndResolve(state.board, at, placedTile);
-  const [newNext, rng] = dealTile(state.rng);
+  const { board, steps, points: basePoints } = placeAndResolve(state.board, at, placedTile);
+  const [newNext, rng] = dealTile(state.rng, state.dealt);
+  const streak = steps.length > 0 ? state.streak + 1 : 0;
+  const multiplier = steps.length > 0 ? streakMultiplier(streak) : 1;
+  const points = Math.round(basePoints * multiplier);
   const topTile = Math.max(state.topTile, placedTile, ...steps.map((s) => s.to));
   const next: GameState = {
     ...state,
     board,
     rng,
+    dealt: state.dealt + 1,
     current: state.next,
     next: newNext,
     score: state.score + points,
     moves: state.moves + 1,
     topTile,
     longestChain: Math.max(state.longestChain, steps.length),
+    streak,
     previous: snapshot(state),
     over: isFull(board),
   };
-  return { state: next, placedAt: at, placedTile, steps };
+  const level = levelOf(next);
+  return {
+    state: next,
+    placedAt: at,
+    placedTile,
+    steps,
+    basePoints,
+    multiplier,
+    points,
+    level,
+    levelUp: level > levelOf(state),
+  };
 }
 
 export function canUndo(state: GameState): boolean {
@@ -119,4 +164,19 @@ export const LAUNCH_DAY = new Date(2026, 11, 1);
 export function dailyNumber(date: Date): number {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   return Math.round((day.getTime() - LAUNCH_DAY.getTime()) / 86_400_000) + 1;
+}
+
+/**
+ * Consecutive-day streak ending on `today`, given the daily numbers the
+ * player has finished. A streak survives until the end of the next day.
+ */
+export function dayStreak(playedDays: number[], today: number): number {
+  const set = new Set(playedDays);
+  let day = set.has(today) ? today : today - 1;
+  let streak = 0;
+  while (set.has(day)) {
+    streak++;
+    day--;
+  }
+  return streak;
 }

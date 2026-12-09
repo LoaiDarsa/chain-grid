@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { connectedGroup, emptyBoard, isFull, neighbors, placeAndResolve, SIZE } from "../src/engine/board";
-import { dealTile, TILE_ODDS } from "../src/engine/dealer";
-import { canUndo, dailyNumber, dailySeed, newGame, playMove, undo, type GameState } from "../src/engine/game";
+import { dealTile, nextStage, stageFor, STAGES } from "../src/engine/dealer";
+import {
+  canUndo,
+  dailyNumber,
+  dailySeed,
+  dayStreak,
+  levelOf,
+  newGame,
+  playMove,
+  streakMultiplier,
+  undo,
+  type GameState,
+} from "../src/engine/game";
 import { nextRandom } from "../src/engine/rng";
 import { shareText } from "../src/engine/share";
 
@@ -21,22 +32,47 @@ describe("rng", () => {
 });
 
 describe("fair dealer", () => {
-  it("odds add up to 100%", () => {
-    const total = TILE_ODDS.reduce((sum, [, p]) => sum + p, 0);
-    expect(total).toBeCloseTo(1, 10);
+  it("every stage's odds add up to 100%", () => {
+    for (const stage of STAGES) {
+      const total = stage.odds.reduce((sum, [, p]) => sum + p, 0);
+      expect(total).toBeCloseTo(1, 10);
+    }
   });
 
-  it("matches the published odds over many draws", () => {
-    const counts = new Map<number, number>();
-    let rng = 12345;
-    const draws = 200_000;
-    for (let i = 0; i < draws; i++) {
-      let tile: number;
-      [tile, rng] = dealTile(rng);
-      counts.set(tile, (counts.get(tile) ?? 0) + 1);
+  it("stages start at deal 0 and get harder in order", () => {
+    expect(STAGES[0].fromDeal).toBe(0);
+    for (let i = 1; i < STAGES.length; i++) {
+      expect(STAGES[i].fromDeal).toBeGreaterThan(STAGES[i - 1].fromDeal);
+      expect(STAGES[i].level).toBe(STAGES[i - 1].level + 1);
     }
-    for (const [tile, chance] of TILE_ODDS) {
-      expect((counts.get(tile) ?? 0) / draws).toBeCloseTo(chance, 2);
+    expect(stageFor(0).level).toBe(1);
+    expect(stageFor(STAGES[1].fromDeal).level).toBe(2);
+    expect(nextStage(0)).toBe(STAGES[1]);
+    expect(nextStage(10_000)).toBeNull();
+  });
+
+  it("matches the published odds of each stage over many draws", () => {
+    for (const stage of STAGES) {
+      const counts = new Map<number, number>();
+      let rng = 12345 + stage.level;
+      const draws = 200_000;
+      for (let i = 0; i < draws; i++) {
+        let tile: number;
+        [tile, rng] = dealTile(rng, stage.fromDeal);
+        counts.set(tile, (counts.get(tile) ?? 0) + 1);
+      }
+      for (const [tile, chance] of stage.odds) {
+        expect((counts.get(tile) ?? 0) / draws).toBeCloseTo(chance, 2);
+      }
+    }
+  });
+
+  it("starts gentle: level 1 deals only 1s and 2s", () => {
+    let rng = 777;
+    for (let i = 0; i < STAGES[1].fromDeal; i++) {
+      let tile: number;
+      [tile, rng] = dealTile(rng, i);
+      expect([1, 2]).toContain(tile);
     }
   });
 
@@ -164,9 +200,70 @@ describe("game", () => {
   it("builds a spoiler-free share text", () => {
     let s = newGame("daily", 1);
     s = { ...s, score: 1230, topTile: 5, longestChain: 3 };
-    const text = shareText(s, new Date(2026, 11, 9));
+    const text = shareText(s, new Date(2026, 11, 9), { dayStreak: 4 });
     expect(text).toContain("Daily #9");
     expect(text).toContain("Score 1230");
     expect(text).toContain("×3");
+    expect(text).toContain("4-day streak");
+  });
+
+  it("hot streak multiplies points on consecutive merging moves and resets on a miss", () => {
+    expect([1, 2, 3, 4, 5, 9].map(streakMultiplier)).toEqual([1, 1.5, 2, 2.5, 3, 3]);
+    // Three moves in a row that each merge three 1s.
+    const g0 = newGame("endless", 5);
+    const b = board([".1.1.", ".....", ".1.1.", ".....", ".1.1."]);
+    let s: GameState = { ...g0, board: b, current: 1, next: 1 };
+    const m1 = playMove(s, 2)!;
+    expect(m1.state.streak).toBe(1);
+    expect(m1.multiplier).toBe(1);
+    expect(m1.points).toBe(m1.basePoints);
+    s = { ...m1.state, current: 1 };
+    const m2 = playMove(s, 12)!;
+    expect(m2.state.streak).toBe(2);
+    expect(m2.multiplier).toBe(1.5);
+    expect(m2.points).toBe(Math.round(m2.basePoints * 1.5));
+    s = { ...m2.state, current: 1 };
+    const m3 = playMove(s, 22)!;
+    expect(m3.state.streak).toBe(3);
+    expect(m3.multiplier).toBe(2);
+    s = { ...m3.state, current: 3 };
+    const miss = playMove(s, 0)!;
+    expect(miss.steps).toHaveLength(0);
+    expect(miss.state.streak).toBe(0);
+    expect(miss.points).toBe(0);
+  });
+
+  it("levels up as tiles are dealt, independent of score", () => {
+    let s = newGame("endless", 31);
+    expect(levelOf(s)).toBe(1);
+    let ups = 0;
+    while (!s.over && s.moves < 200) {
+      const free = s.board.findIndex((v) => v === 0);
+      const r = playMove(s, free)!;
+      if (r.levelUp) {
+        ups++;
+        expect(r.level).toBe(levelOf(s) + 1);
+      }
+      s = r.state;
+    }
+    expect(levelOf(s)).toBeGreaterThan(1);
+    expect(ups).toBe(levelOf(s) - 1);
+  });
+
+  it("undo also restores level progress and streak", () => {
+    const g0: GameState = { ...newGame("endless", 3), board: board([".1.1.", ".....", ".....", ".....", "....."]), current: 1 };
+    const g1 = playMove(g0, 2)!.state;
+    expect(g1.streak).toBe(1);
+    const back = undo(g1)!;
+    expect(back.streak).toBe(0);
+    expect(back.dealt).toBe(g0.dealt);
+  });
+
+  it("counts consecutive daily streaks", () => {
+    expect(dayStreak([], 10)).toBe(0);
+    expect(dayStreak([8, 9, 10], 10)).toBe(3);
+    expect(dayStreak([8, 9], 10)).toBe(2); // today not played yet: streak still alive
+    expect(dayStreak([7, 9, 10], 10)).toBe(2);
+    expect(dayStreak([7, 8], 10)).toBe(0); // missed yesterday
   });
 });

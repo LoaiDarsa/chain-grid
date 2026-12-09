@@ -6,7 +6,8 @@ into the next number up, and merges can chain. Fill the board and it's over.
 **Play:** https://loaidarsa.github.io/chain-grid/
 
 - **Daily puzzle:** everyone gets the same tiles today. Share your result without spoilers.
-- **Fair dealer:** tiles are random with fixed, published odds (1: 50%, 2: 35%, 3: 15%). Nothing is rigged.
+- **Levels and streaks:** starts easy, speeds up; merge on moves in a row to multiply points.
+- **Fair dealer:** tiles are random with a fixed, published odds schedule per level. Nothing is rigged.
 
 ## Develop
 ```bash

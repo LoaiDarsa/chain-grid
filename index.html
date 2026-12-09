@@ -12,9 +12,9 @@
 </head>
 <body>
   <header class="top">
-    <div>
+    <div class="brand">
       <h1>Chain Grid</h1>
-      <p>Place each tile on the board. Three or more matching numbers that touch merge into the next number up, and merges can chain. The game ends when the board is full.</p>
+      <button class="link" id="howBtn">How to play</button>
     </div>
     <div class="modes" role="group" aria-label="Game mode">
       <button id="mDaily" aria-pressed="true">Daily</button>
@@ -30,9 +30,18 @@
         <div class="slot"><small>Next</small><div id="nxt" class="tile tnext"></div></div>
         <div class="r"><small>Best</small><b id="best">0</b></div>
       </div>
-      <div id="board" class="board"></div>
+      <div class="meter">
+        <span class="chip" id="lvl">Level 1</span>
+        <div class="bar" aria-hidden="true"><i id="lvlBar"></i></div>
+        <span class="chip heat" id="mult">Streak ×1</span>
+      </div>
+      <div class="boardwrap">
+        <div id="board" class="board"></div>
+        <canvas id="fx" aria-hidden="true"></canvas>
+      </div>
       <p class="lab" id="label"></p>
       <div id="toast" class="toast" aria-live="polite"></div>
+      <div id="banner" class="banner" aria-live="polite"></div>
     </section>
 
     <aside class="panel">
@@ -43,7 +52,7 @@
           <dt>Top tile</dt><dd id="sTop">0</dd>
           <dt>Longest chain</dt><dd id="sChain">0</dd>
         </dl>
-        <button class="btn pri" id="undo">Undo last move (watch ad)</button>
+        <button class="btn pri" id="undo">Undo move (watch ad)</button>
         <div class="row">
           <button class="btn sec" id="restart">Restart</button>
           <button class="btn sec" id="mute" aria-pressed="false">Sound on</button>
@@ -51,8 +60,8 @@
       </div>
       <div class="card">
         <h2>Fair dealer</h2>
-        <p class="fair">Every tile is drawn at random with these fixed odds. Nothing changes based on your score, your skill or which ad is loaded.</p>
-        <div class="odds" id="odds"></div>
+        <p class="fair">Tiles are random with fixed, published odds that change only with your level. Nothing depends on your score, your skill or which ad is loaded.</p>
+        <div class="sched" id="sched"></div>
       </div>
     </aside>
   </main>
@@ -63,9 +72,10 @@
       <h2 id="overTitle">Board full</h2>
       <div class="final" id="oScore">0</div>
       <p class="sub" id="oSub"></p>
+      <p class="badge" id="oBadge" hidden></p>
       <pre id="shareOut"></pre>
       <button class="btn pri" id="share">Copy result to share</button>
-      <button class="btn sec" id="oUndo">Undo last move (watch ad)</button>
+      <button class="btn sec" id="oUndo">Undo move (watch ad)</button>
       <button class="btn sec" id="again">Play again</button>
     </div>
   </div>
@@ -74,6 +84,16 @@
     <div class="modal" role="dialog" aria-modal="true" aria-label="Ad placeholder">
       <div class="adbox">Ad placeholder<br>A rewarded video would play here<b id="adCount">3</b></div>
       <p class="sub">Your undo unlocks when the countdown ends.</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="how" hidden>
+    <div class="modal how" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+      <p class="step" id="howStep">1 of 3</p>
+      <h2 id="howTitle"></h2>
+      <div class="demo" id="howDemo"></div>
+      <p class="sub" id="howText"></p>
+      <button class="btn pri" id="howNext">Next</button>
     </div>
   </div>
 

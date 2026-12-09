@@ -5,10 +5,13 @@
  */
 export type GameEvent =
   | { name: "game_start"; mode: string }
-  | { name: "move"; chain: number; moves: number }
-  | { name: "game_over"; mode: string; score: number; moves: number; topTile: number }
+  | { name: "move"; chain: number; moves: number; streak: number }
+  | { name: "level_up"; level: number; moves: number }
+  | { name: "tile_unlocked"; tile: number }
+  | { name: "game_over"; mode: string; score: number; moves: number; topTile: number; level: number }
   | { name: "undo_ad_completed" }
-  | { name: "share_clicked"; mode: string };
+  | { name: "share_clicked"; mode: string }
+  | { name: "tutorial_done" };
 
 export function track(event: GameEvent): void {
   if (import.meta.env.DEV) console.debug("[ChainGrid]", event);
