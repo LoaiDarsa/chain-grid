@@ -47,7 +47,8 @@ import {
   toast,
   vibrate,
 } from "./ui/effects";
-import { GOAL_ICON, icon, PERK_ICON, TOOL_ICON } from "./ui/icons";
+import { GOAL_ICON, icon, PERK_ICON, TOOL_ICON, type IconName } from "./ui/icons";
+import { miniBoard, paintMini, type Picture } from "./ui/miniboard";
 import { load, save } from "./ui/storage";
 import { showTutorial } from "./ui/tutorial";
 
@@ -259,7 +260,7 @@ function render() {
 
 /* ---------- Game flow ---------- */
 
-function start(mode: Mode) {
+function start(mode: Mode, quiet = false) {
   state = newGame(mode, mode === "daily" ? dailySeed(today()) : randomSeed());
   busy = false;
   aim = null;
@@ -267,13 +268,12 @@ function start(mode: Mode) {
   celebratedBest = false;
   shownScore = 0;
   $("score").textContent = "0";
-  $("mDaily").setAttribute("aria-pressed", String(mode === "daily"));
-  $("mEndless").setAttribute("aria-pressed", String(mode === "endless"));
+  $("modeLabel").textContent = mode === "daily" ? `Daily #${dailyNumber(today())}` : "Endless";
   overEl.hidden = true;
   $("perk").hidden = true;
   clearBanners(bannerEl);
   buildCells(sizeOf(state.board));
-  track({ name: "game_start", mode });
+  if (!quiet) track({ name: "game_start", mode });
   render();
   renderCollection();
 }
@@ -666,9 +666,8 @@ function openTutorial() {
   showTutorial(
     $("how"),
     { step: $("howStep"), title: $("howTitle"), demo: $("howDemo"), text: $("howText"), next: $<HTMLButtonElement>("howNext") },
-    tileColor,
     () => {
-      save("tutorial-v4", true);
+      save("tutorial-v5", true);
       track({ name: "tutorial_done" });
     },
   );
@@ -697,19 +696,20 @@ $("oRescue").addEventListener("click", () => {
   toast(toastEl, aim === "bomb" ? "Tap where to drop the bomb" : "Tap a rock or tile to smash it", 1400);
   render();
 });
-$("mDaily").addEventListener("click", () => start("daily"));
-$("mEndless").addEventListener("click", () => start("endless"));
 $("restart").addEventListener("click", () => start(state.mode));
 $("again").addEventListener("click", () => start(state.mode));
 $("undo").addEventListener("click", watchAdThenUndo);
 $("oUndo").addEventListener("click", watchAdThenUndo);
 $("howBtn").addEventListener("click", openTutorial);
-$("mute").addEventListener("click", () => {
+function toggleMute() {
   muted = !muted;
   setMuted(muted);
   save("muted", muted);
   render();
-});
+  renderHome();
+}
+$("mute").addEventListener("click", toggleMute);
+$("homeSound").addEventListener("click", toggleMute);
 $("share").addEventListener("click", async () => {
   const button = $("share");
   track({ name: "share_clicked", mode: state.mode });
@@ -727,5 +727,128 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-start("daily");
-if (!load<boolean>("tutorial-v4", false)) openTutorial();
+/* ---------- Guide (side panel) ---------- */
+
+const GUIDE: Array<[IconName, string, string]> = [
+  ["hammer", "Hammer", "Smash one rock or tile."],
+  ["bomb", "Bomb", "Blow up a 3×3 area."],
+  ["swap", "Swap", "Trade your Now and Next tiles."],
+  ["rock", "Rock", "Blocks a square. Merge right next to it to smash it."],
+  ["warn", "Red square", "A rock lands here soon. The number is the moves left."],
+  ["flame", "Combo", "Merge on moves in a row for up to ×3 points."],
+  ["target", "Goal", "Beat it before the moves run out to win a tool."],
+];
+$("guide").innerHTML = GUIDE.map(([ic, name, text]) => `<li>${icon(ic, 32)}<b>${name}</b><span>${text}</span></li>`).join("");
+
+/* ---------- Home screen ---------- */
+
+const homeEl = $("home");
+const HERO_FRAMES: Array<[Picture, number, [number, number]?]> = [
+  [[".2.", "1.1", ".2."], 1100],
+  [[".2.", "111", ".2."], 450, [1, 1]],
+  [[".2.", ".2.", ".2."], 450, [1, 1]],
+  [["...", ".3.", "..."], 1300, [1, 1]],
+  [["#..", "...", "..."], 700, [0, 0]],
+  [["#..", "22.", "..."], 900],
+  [["#..", "222", "..."], 450, [1, 2]],
+  [["...", "..3", "..."], 1300, [1, 2]],
+];
+const hero = miniBoard(HERO_FRAMES[0][0]);
+$("hero").append(hero);
+let heroTimer = 0;
+function runHero(k = 0) {
+  clearTimeout(heroTimer);
+  if (homeEl.hidden) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    paintMini(hero, HERO_FRAMES[3][0]);
+    return;
+  }
+  const [pic, ms, popAt] = HERO_FRAMES[k];
+  paintMini(hero, pic, popAt);
+  heroTimer = window.setTimeout(() => runHero((k + 1) % HERO_FRAMES.length), ms);
+}
+
+function untilTomorrow(): string {
+  const now = today();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const mins = Math.max(1, Math.round((next.getTime() - now.getTime()) / 60000));
+  const h = Math.floor(mins / 60);
+  return h ? `${h}h ${mins % 60}m` : `${mins}m`;
+}
+
+function renderHome() {
+  const n = dailyNumber(today());
+  const playedToday = playedDays().includes(n);
+  const inProgress = !!state && !state.over && state.moves > 0;
+  const firstVisit = best === 0 && !playedDays().length && !inProgress;
+  const play = $("playDaily");
+  const endless = $("playEndless");
+  if (inProgress) {
+    play.innerHTML = `Continue<small>${state.mode === "daily" ? `Daily #${n}` : "Endless"} · ${state.score} points</small>`;
+    endless.textContent = state.mode === "endless" ? "New Endless game" : "Endless mode";
+  } else if (playedToday) {
+    play.innerHTML = `Play Daily #${n} again<small>Your best today: ${load<number>(`daily-${dailySeed(today())}`, 0)}</small>`;
+    endless.textContent = "Endless mode";
+  } else {
+    play.innerHTML = firstVisit ? "Play" : `Play Daily #${n}<small>Same puzzle for everyone today</small>`;
+    endless.textContent = "Endless mode";
+  }
+  endless.hidden = firstVisit;
+  $("dailyInfo").textContent = firstVisit
+    ? "A quick puzzle: about 3 minutes a game."
+    : playedToday
+      ? `Next Daily in ${untilTomorrow()}`
+      : "";
+  const streak = currentDayStreak();
+  const tiles = Math.min(bestTileEver(), COLLECTION_SIZE);
+  $("homeStats").innerHTML = firstVisit
+    ? ""
+    : [
+        [icon("star", 22), String(best), "Best score"],
+        [icon("flame", 22), String(streak), streak === 1 ? "Day in a row" : "Days in a row"],
+        [icon("tileUp", 22), `${tiles}/${COLLECTION_SIZE}`, "Tiles"],
+      ]
+        .map(([ic, val, lab]) => `<div class="stat"><b>${ic}${val}</b><small>${lab}</small></div>`)
+        .join("");
+  $("homeSound").textContent = muted ? "Sound off" : "Sound on";
+  $("homeSound").setAttribute("aria-pressed", String(muted));
+}
+
+let homeClock = 0;
+function showHome() {
+  overEl.hidden = true;
+  aim = null;
+  homeEl.hidden = false;
+  renderHome();
+  runHero();
+  clearInterval(homeClock);
+  homeClock = window.setInterval(renderHome, 30_000);
+  $("playDaily").focus();
+}
+
+function hideHome() {
+  homeEl.hidden = true;
+  clearTimeout(heroTimer);
+  clearInterval(homeClock);
+}
+
+function playFromHome(mode: Mode) {
+  const inProgress = !!state && !state.over && state.moves > 0;
+  hideHome();
+  if (!(mode === "daily" && inProgress)) start(mode);
+  else render();
+  if (!load<boolean>("tutorial-v5", false)) openTutorial();
+}
+
+$("playDaily").addEventListener("click", () => playFromHome("daily"));
+$("playEndless").addEventListener("click", () => {
+  hideHome();
+  start("endless");
+  if (!load<boolean>("tutorial-v5", false)) openTutorial();
+});
+$("homeHow").addEventListener("click", openTutorial);
+$("toHome").addEventListener("click", showHome);
+$("overHome").addEventListener("click", showHome);
+
+start("daily", true);
+showHome();

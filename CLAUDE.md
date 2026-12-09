@@ -18,6 +18,8 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 - Growth and choices: the board grows 5×5 → 6×6 (L3) → 7×7 (L5); each growth offers 3 perks (pick 1).
 - Goals: short targets with a move deadline; every goal pays a tool (Hammer, Bomb 3×3, Swap) that flies into the
   toolbar. Long-term layer: the "Your tiles" collection (1–9). In-game streak is called **Combo**.
+- Entrance: a home screen (logo, animated demo, one big Play button, 3 stats). Tutorial = before/after mini boards.
+  Side panel: This run, Your tiles, Guide (icon legend). Fair-dealer note is a small line under the panel.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
   everywhere. Add new UI only when it earns its space.
 - Hook: **Daily puzzle** (same tile sequence for everyone, seeded by local date) + Wordle-style share text.
@@ -40,7 +42,7 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 ## Architecture
 ```
 src/engine/   pure game logic (rng, dealer, board rules + growth, goals, perks, game state + undo, share text)
-src/ui/       browser-only helpers (ads interface, analytics, effects, icons, storage, tutorial)
+src/ui/       browser-only helpers (ads interface, analytics, effects, icons, mini boards, storage, tutorial)
 scripts/      balance simulator
 src/main.ts   wires UI to engine, animations, event handlers
 src/styles.css

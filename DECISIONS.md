@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-09: Home screen, picture tutorial, Guide panel
+Loai: the tutorial's "empty square" looked wrong and the rock card implied rocks merge; asked for tool explanations
+on the side instead of the fair-dealer box, and for an entrance screen informed by other games.
+- **Research**: Wordle's title screen is a one-line description, a Play button, and the puzzle's date and number.
+  Apple's game design guidance: the play/start call to action should be the most dominant element of the main menu.
+  GameAnalytics: first-time players want to start right away (skip menus on first play); the opening screen should
+  give a taste of the game's look, ideally reusing simplified gameplay.
+- **Home screen**: logo, one-line pitch, an animated 3×3 demo of a chain merge and a rock, one big Play button.
+  First visit shows only Play (then the tutorial). Returning players see Play Daily #N (or "again" with today's best
+  and a countdown to the next Daily), Endless, and three stats: best score, days in a row, tiles collected.
+  A game in progress shows "Continue". The header logo returns home; the Daily/Endless toggle was removed.
+- **Tutorial**: every lesson is a tiny before → after board that looks like the real one, with a yellow tap ring.
+  The rock card shows the rock disappearing (smashed), and says rocks never merge.
+- **Guide card** replaces the Fair dealer card: icon + one line for Hammer, Bomb, Swap, Rock, Red square, Combo, Goal.
+  The fair-dealer promise and the odds table moved to a small expandable line under the panel.
+- **Swap icon** redrawn as two numbered tiles with an arrow swapping them (it read like glasses before).
+
 ## 2026-12-09: Simpler screen, icons for everything, exciting rewards
 Loai's playtest: trophies and "weird streaks" felt complicated; rewards weren't exciting; suggested icons for
 helpers (like Brick Out does) so players learn them by sight.

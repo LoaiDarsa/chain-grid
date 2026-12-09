@@ -11,15 +11,28 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+  <section class="home" id="home" aria-labelledby="homeTitle">
+    <div class="homein">
+      <h1 class="logo" id="homeTitle">Chain Grid</h1>
+      <p class="tag">Match 3. Chain merges. Outlast the rocks.</p>
+      <div class="hero" id="hero" aria-hidden="true"></div>
+      <button class="btn pri big" id="playDaily">Play</button>
+      <p class="sub small" id="dailyInfo"></p>
+      <button class="btn sec" id="playEndless">Endless mode</button>
+      <div class="stats" id="homeStats"></div>
+      <div class="homelinks">
+        <button class="link plain" id="homeHow">How to play</button>
+        <button class="link plain" id="homeSound" aria-pressed="false">Sound on</button>
+      </div>
+    </div>
+  </section>
+
   <header class="top">
     <div class="brand">
-      <h1>Chain Grid</h1>
+      <button class="logobtn" id="toHome" aria-label="Back to home"><h1>Chain Grid</h1></button>
       <button class="link" id="howBtn" aria-label="How to play">How to play</button>
     </div>
-    <div class="modes" role="group" aria-label="Game mode">
-      <button id="mDaily" aria-pressed="true">Daily</button>
-      <button id="mEndless" aria-pressed="false">Endless</button>
-    </div>
+    <span class="modelabel" id="modeLabel">Daily</span>
   </header>
 
   <main class="stage">
@@ -77,10 +90,10 @@
         <p class="sub small" id="collectionNote"></p>
       </div>
       <div class="card">
-        <h2>Fair dealer</h2>
-        <p class="fair">Tiles and rocks are random with published odds, the same for everyone. Nothing depends on your score or on ads.</p>
-        <details class="odds-details"><summary>See the odds for each level</summary><div class="sched" id="sched"></div></details>
+        <h2>Guide</h2>
+        <ul class="guide" id="guide"></ul>
       </div>
+      <details class="fairline"><summary>Fair dealer: same odds for everyone, nothing depends on your score or ads. See the odds</summary><div class="sched" id="sched"></div></details>
     </aside>
   </main>
   <p class="note">Early build. The ad is a placeholder showing where a rewarded video will go.</p>
@@ -95,7 +108,10 @@
       <pre id="shareOut"></pre>
       <button class="btn pri" id="share">Copy result to share</button>
       <button class="btn sec" id="oUndo">Undo move (watch ad)</button>
-      <button class="btn sec" id="again">Play again</button>
+      <div class="row">
+        <button class="btn sec" id="again">Play again</button>
+        <button class="btn sec" id="overHome">Home</button>
+      </div>
     </div>
   </div>
 

@@ -20,10 +20,12 @@ const PATHS = {
     <rect x="17" y="6.5" width="6" height="5" rx="1.5" transform="rotate(35 20 9)" fill="#8d8499" stroke="${L}" stroke-width="2"/>
     <path d="M22 7c1.5-2.5 3.5-3 5-2" fill="none" stroke="${L}" stroke-width="2" stroke-linecap="round"/>
     <path d="M27.5 1.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#ffd84d" stroke="${L}" stroke-width="1.2"/>`,
-  swap: `<path d="M6 12a9 9 0 0 1 16-5" fill="none" stroke="#ff4f8b" stroke-width="4" stroke-linecap="round"/>
-    <path d="M24 2.5l-1 6.5-6.5-1.5z" fill="#ff4f8b" stroke="${L}" stroke-width="1.5" stroke-linejoin="round"/>
-    <path d="M26 20a9 9 0 0 1-16 5" fill="none" stroke="#6cc6ff" stroke-width="4" stroke-linecap="round"/>
-    <path d="M8 29.5l1-6.5 6.5 1.5z" fill="#6cc6ff" stroke="${L}" stroke-width="1.5" stroke-linejoin="round"/>`,
+  swap: `<rect x="1.5" y="12" width="12.5" height="12.5" rx="3.2" fill="#7be0b5" stroke="${L}" stroke-width="2"/>
+    <text x="7.75" y="22" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="10" fill="${L}">1</text>
+    <rect x="18" y="12" width="12.5" height="12.5" rx="3.2" fill="#6cc6ff" stroke="${L}" stroke-width="2"/>
+    <text x="24.25" y="22" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="10" fill="${L}">2</text>
+    <path d="M8 9.5C10 3.8 22 3.8 24 9.5" fill="none" stroke="#ff4f8b" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M4.6 7.4l3.6 2.8 2.4-3.9M27.4 7.4l-3.6 2.8-2.4-3.9" fill="none" stroke="#ff4f8b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
   rock: `<path d="M5 22l3-10 7-5 9 3 4 9-3 7-12 1z" fill="#8d8499" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
     <path d="M10 13l5-3 5 2" fill="none" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
     <path d="M17 17l3 3-2 4" fill="none" stroke="${L}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -56,6 +58,8 @@ const PATHS = {
     <rect x="13" y="13.5" width="6" height="5" rx="1.5" fill="#ffd84d" stroke="${L}" stroke-width="1.6"/>`,
   lock: `<path d="M10 14v-3a6 6 0 0 1 12 0v3" fill="none" stroke="currentColor" stroke-width="3"/>
     <rect x="7" y="14" width="18" height="14" rx="3" fill="currentColor"/>`,
+  warn: `<rect x="3" y="3" width="26" height="26" rx="7" fill="#53316a" stroke="#ff5a5a" stroke-width="3"/>
+    <text x="16" y="22" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="16" fill="#ff8a8a">2</text>`,
   target: `<circle cx="16" cy="16" r="13" fill="#fff" stroke="${L}" stroke-width="2"/>
     <circle cx="16" cy="16" r="8.5" fill="#ff4f8b" stroke="${L}" stroke-width="2"/>
     <circle cx="16" cy="16" r="4" fill="#fff" stroke="${L}" stroke-width="2"/>`,
