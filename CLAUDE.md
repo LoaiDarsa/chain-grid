@@ -12,8 +12,10 @@ Read this first in every session. It is the shared brain of the project.
 A quick (2–4 minute), fair, ad-supported merge puzzle for university students and office workers.
 - Core loop: place the given tile on a 5×5 board; 3+ touching equal tiles merge into one tile of value+1
   at the placed cell; merges can chain. Board full = game over.
-- Suspense: from Level 2, rocks drop on a schedule (countdown + landing square revealed 2 moves ahead).
-  A merge smashes rocks touching the square where the merged tile lands. 5 levels; danger mode at ≤5 empty squares.
+- Suspense: from Level 2, rocks drop on a schedule (countdown + landing squares revealed ahead). A merge smashes
+  rocks touching the square where the merged tile lands. 6 levels; Level 6 is a 2-rock storm. Danger mode at ≤5 empty.
+- Growth and choices: the board grows 5×5 → 6×6 (L3) → 7×7 (L5); each growth offers 3 perks (pick 1).
+- Goals: short targets with a move deadline, rewarding a Hammer, Swap or points. Trophies are the long-term layer.
 - Hook: **Daily puzzle** (same tile sequence for everyone, seeded by local date) + Wordle-style share text.
 - Money: **rewarded ads** (player's choice: undo/continue), later capped interstitials and a "remove ads" purchase.
 - Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad value),
@@ -24,7 +26,8 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 ## Non-negotiable principles
 1. **The dealer is fair.** Tiles come only from the published `STAGES` schedule (by deal index) + the seeded RNG. Never let board, score,
    history, spend or ads influence what is dealt. Rocks use their own RNG stream and land on a uniformly random
-   empty square, never an adversarially chosen one. The "no rigging" test in `tests/engine.test.ts` must stay.
+   empty square, never an adversarially chosen one. Goals and perk offers use a third stream (goalRng).
+   Hammer and Swap are earned in play only and never change what the dealer deals. The "no rigging" test in `tests/engine.test.ts` must stay.
 2. **No dark patterns.** Rewarded ads are opt-in. No fake scores, no forced losses, no hidden difficulty.
    Any adaptive help must be disclosed to the player.
 3. **Not aimed at children.** Design and market for 13+ / adults (Google Play Families policy otherwise applies).
@@ -32,8 +35,9 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 
 ## Architecture
 ```
-src/engine/   pure game logic (rng, dealer, board rules, game state + undo, share text)
-src/ui/       browser-only helpers (ads interface, analytics, effects, storage)
+src/engine/   pure game logic (rng, dealer, board rules + growth, goals, perks, game state + undo, share text)
+src/ui/       browser-only helpers (ads interface, analytics, effects, storage, trophies, tutorial)
+scripts/      balance simulator
 src/main.ts   wires UI to engine, animations, event handlers
 src/styles.css
 tests/        Vitest unit tests for the engine

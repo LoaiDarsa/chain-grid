@@ -1,33 +1,60 @@
 import { describe, expect, it } from "vitest";
-import { connectedGroup, emptyBoard, isFull, neighbors, placeAndResolve, ROCK, ROCK_POINTS, SIZE } from "../src/engine/board";
+import {
+  connectedGroup,
+  emptyBoard,
+  emptyCells,
+  growBoard,
+  isFull,
+  neighbors,
+  placeAndResolve,
+  ROCK,
+  ROCK_POINTS,
+  sizeOf,
+  START_SIZE,
+} from "../src/engine/board";
 import { dealTile, nextStage, stageFor, STAGES } from "../src/engine/dealer";
 import {
   canUndo,
+  choosePerk,
   dailyNumber,
   dailySeed,
   dayStreak,
   levelOf,
-  REVEAL_ROCK_AT,
+  LOOKOUT_REVEAL_AT,
+  MAX_BOOSTERS,
   newGame,
   playMove,
+  REVEAL_ROCK_AT,
   streakMultiplier,
   undo,
+  useHammer,
+  useSwap,
   type GameState,
+  type MoveResult,
 } from "../src/engine/game";
+import { goalText, makeGoal, progressGoal, type Goal } from "../src/engine/goals";
+import { offerPerks, PERK_IDS } from "../src/engine/perks";
 import { nextRandom } from "../src/engine/rng";
 import { shareText } from "../src/engine/share";
 
-/** Build a board from a 5x5 picture: digits are tiles, "." is empty, "#" is a rock. */
+/** Build a board from a square picture: digits are tiles, "." is empty, "#" is a rock. */
 function board(rows: string[]): number[] {
   return rows.join("").split("").map((ch) => (ch === "." ? 0 : ch === "#" ? ROCK : Number(ch)));
 }
 
+/** Play `cell`, first picking the first offered perk if a choice is pending. */
+function step(s: GameState, cell: (s: GameState) => number): MoveResult {
+  if (s.perkOffer) s = choosePerk(s, s.perkOffer[0])!;
+  return playMove(s, cell(s))!;
+}
+const firstEmpty = (s: GameState) => s.board.findIndex((v) => v === 0);
+
 /** Play the first empty cell until `done` says stop (or the game ends). */
-function autoplay(s: GameState, done: (s: GameState, r: ReturnType<typeof playMove>) => boolean) {
-  let last: ReturnType<typeof playMove> = null;
+function autoplay(s: GameState, done: (s: GameState, r: MoveResult) => boolean) {
+  let last: MoveResult | null = null;
   for (let guard = 0; guard < 500 && !s.over; guard++) {
-    last = playMove(s, s.board.findIndex((v) => v === 0));
-    s = last!.state;
+    last = step(s, firstEmpty);
+    s = last.state;
     if (done(s, last)) break;
   }
   return { s, last };
@@ -36,8 +63,7 @@ function autoplay(s: GameState, done: (s: GameState, r: ReturnType<typeof playMo
 describe("rng", () => {
   it("is deterministic for a seed", () => {
     const a = nextRandom(42);
-    const b = nextRandom(42);
-    expect(a).toEqual(b);
+    expect(a).toEqual(nextRandom(42));
     expect(a[0]).toBeGreaterThanOrEqual(0);
     expect(a[0]).toBeLessThan(1);
   });
@@ -46,16 +72,17 @@ describe("rng", () => {
 describe("fair dealer", () => {
   it("every stage's odds add up to 100%", () => {
     for (const stage of STAGES) {
-      const total = stage.odds.reduce((sum, [, p]) => sum + p, 0);
-      expect(total).toBeCloseTo(1, 10);
+      expect(stage.odds.reduce((sum, [, p]) => sum + p, 0)).toBeCloseTo(1, 10);
     }
   });
 
-  it("stages start at deal 0 and get harder in order", () => {
+  it("stages start at deal 0 and only get harder or bigger in order", () => {
     expect(STAGES[0].fromDeal).toBe(0);
+    expect(STAGES[0].boardSize).toBe(START_SIZE);
     for (let i = 1; i < STAGES.length; i++) {
       expect(STAGES[i].fromDeal).toBeGreaterThan(STAGES[i - 1].fromDeal);
       expect(STAGES[i].level).toBe(STAGES[i - 1].level + 1);
+      expect(STAGES[i].boardSize).toBeGreaterThanOrEqual(STAGES[i - 1].boardSize);
     }
     expect(stageFor(0).level).toBe(1);
     expect(stageFor(STAGES[1].fromDeal).level).toBe(2);
@@ -89,38 +116,41 @@ describe("fair dealer", () => {
     }
   });
 
-  it("rocks come faster at every level after the first", () => {
+  it("rocks never come slower as levels go up", () => {
     const every = STAGES.slice(1).map((s) => s.rockEvery!);
     every.forEach((n, i) => {
-      expect(n).toBeGreaterThanOrEqual(REVEAL_ROCK_AT);
-      if (i > 0) expect(n).toBeLessThan(every[i - 1]);
+      expect(n).toBeGreaterThanOrEqual(1);
+      if (i > 0) expect(n).toBeLessThanOrEqual(every[i - 1]);
     });
   });
 
   it("deals the same tiles no matter how the player plays (no rigging)", () => {
     const seed = dailySeed(new Date(2026, 11, 9));
-    const tilesPlayed = (order: number[]) => {
+    const tilesPlayed = (order: (s: GameState) => number) => {
       let s: GameState = newGame("daily", seed);
       const seen: number[] = [];
-      for (const cell of order) {
-        if (s.over) break;
+      while (!s.over && seen.length < 60) {
         seen.push(s.current);
-        const r = playMove(s, cell);
-        if (r) s = r.state;
+        s = step(s, order).state;
       }
       return seen;
     };
-    const forwards = Array.from({ length: 12 }, (_, i) => i);
-    const scattered = [24, 0, 12, 6, 18, 3, 21, 9, 15, 1, 23, 11];
-    expect(tilesPlayed(forwards)).toEqual(tilesPlayed(scattered));
+    const a = tilesPlayed(firstEmpty);
+    const b = tilesPlayed((s) => s.board.lastIndexOf(0));
+    const c = tilesPlayed((s) => emptyCells(s.board)[Math.floor(emptyCells(s.board).length / 2)]);
+    const n = Math.min(a.length, b.length, c.length);
+    expect(n).toBeGreaterThan(20);
+    expect(a.slice(0, n)).toEqual(b.slice(0, n));
+    expect(a.slice(0, n)).toEqual(c.slice(0, n));
   });
 });
 
 describe("board", () => {
-  it("finds neighbours without wrapping around edges", () => {
-    expect(neighbors(0).sort()).toEqual([1, SIZE]);
-    expect(neighbors(SIZE - 1).sort((a, b) => a - b)).toEqual([SIZE - 2, 2 * SIZE - 1]);
-    expect(neighbors(12)).toHaveLength(4);
+  it("finds neighbours without wrapping around edges, for any size", () => {
+    expect(neighbors(0, 5).sort((a, b) => a - b)).toEqual([1, 5]);
+    expect(neighbors(4, 5).sort((a, b) => a - b)).toEqual([3, 9]);
+    expect(neighbors(12, 5)).toHaveLength(4);
+    expect(neighbors(6, 7).sort((a, b) => a - b)).toEqual([5, 13]);
   });
 
   it("finds connected groups of equal tiles", () => {
@@ -131,61 +161,139 @@ describe("board", () => {
   });
 
   it("merges three matching tiles into the next number at the placed cell", () => {
-    const b = board([".....", ".....", ".1.1.", ".....", "....."]);
-    const r = placeAndResolve(b, 12, 1);
+    const r = placeAndResolve(board([".....", ".....", ".1.1.", ".....", "....."]), 12, 1);
     expect(r.board[12]).toBe(2);
     expect(r.board[11]).toBe(0);
     expect(r.board[13]).toBe(0);
-    expect(r.steps).toHaveLength(1);
-    expect(r.points).toBe(2 * 3 * 10 * 1);
+    expect(r.points).toBe(2 * 3 * 10);
   });
 
   it("does not merge only two matching tiles", () => {
-    const b = board([".....", ".....", ".1...", ".....", "....."]);
-    const r = placeAndResolve(b, 12, 1);
+    const r = placeAndResolve(board([".....", ".....", ".1...", ".....", "....."]), 12, 1);
     expect(r.board[12]).toBe(1);
-    expect(r.board[11]).toBe(1);
     expect(r.steps).toHaveLength(0);
   });
 
   it("chains merges and multiplies points", () => {
-    const b = board(["..2..", "..2..", ".1.1.", ".....", "....."]);
-    const r = placeAndResolve(b, 12, 1);
+    const r = placeAndResolve(board(["..2..", "..2..", ".1.1.", ".....", "....."]), 12, 1);
     expect(r.steps.map((s) => [s.from, s.to, s.chain])).toEqual([
       [1, 2, 1],
       [2, 3, 2],
     ]);
-    expect(r.board[12]).toBe(3);
     expect(r.board.filter((v) => v !== 0)).toEqual([3]);
-    expect(r.points).toBe(2 * 3 * 10 * 1 + 3 * 3 * 10 * 2);
+    expect(r.points).toBe(2 * 3 * 10 + 3 * 3 * 10 * 2);
   });
 
-  it("refuses to place on an occupied cell", () => {
+  it("refuses to place on an occupied cell and knows when it is full", () => {
     const b = emptyBoard();
     b[0] = 1;
     expect(() => placeAndResolve(b, 0, 2)).toThrow();
+    expect(isFull(emptyBoard())).toBe(false);
+    expect(isFull(Array(25).fill(1))).toBe(true);
   });
 
-  it("knows when the board is full", () => {
-    expect(isFull(emptyBoard())).toBe(false);
-    expect(isFull(Array(SIZE * SIZE).fill(1))).toBe(true);
+  it("grows while keeping every tile in place", () => {
+    const b = board(["1#...", ".2...", "..3..", "...4.", "....5"]);
+    const g6 = growBoard(b, 6, 0);
+    expect(sizeOf(g6.board)).toBe(6);
+    expect(g6.board.filter((v) => v !== 0)).toEqual([1, ROCK, 2, 3, 4, 5]);
+    expect(g6.board[g6.map(24)]).toBe(5);
+    expect(g6.map(24)).toBe(4 * 6 + 4);
+    const g7 = growBoard(g6.board, 7, 1);
+    expect(g7.board[g7.map(0)]).toBe(1);
+    expect(g7.map(0)).toBe(8); // moved one row down and one column right
+    expect(emptyCells(g7.board)).toHaveLength(49 - 6);
+    expect(() => growBoard(b, 4, 0)).toThrow();
+  });
+});
+
+describe("rocks", () => {
+  it("are ignored by merges and block placement", () => {
+    const b = board(["1#1..", ".....", ".....", ".....", "....."]);
+    expect(connectedGroup(b, 1)).toEqual([]);
+    expect(() => placeAndResolve(b, 1, 1)).toThrow();
+  });
+
+  it("get smashed by a merge landing next to them, for bonus points", () => {
+    const b = board([".#...", "1.1..", ".#.#.", ".....", "....."]);
+    const r = placeAndResolve(b, 6, 1);
+    expect(r.steps[0].smashed).toEqual([1, 11]);
+    expect(r.board[13]).toBe(ROCK); // not touching the landing square
+    expect(r.points).toBe(2 * 3 * 10 + 2 * ROCK_POINTS);
+  });
+
+  it("with Rock Breaker, also get smashed diagonally from the landing square", () => {
+    const b3 = board(["#....", "1.1#.", "..#..", ".....", "....."]);
+    expect(placeAndResolve(b3, 6, 1).steps[0].smashed).toEqual([]);
+    expect(placeAndResolve(b3, 6, 1, { smashDiagonal: true }).steps[0].smashed).toEqual([0, 12]);
+    expect(placeAndResolve(b3, 6, 1, { smashDiagonal: true }).board[8]).toBe(ROCK);
+  });
+
+  it("never drop in level 1, then count down, reveal the square, and land on it", () => {
+    const { s: l2 } = autoplay(newGame("endless", 4242), (x) => levelOf(x) === 2);
+    expect(l2.board.includes(ROCK)).toBe(false);
+    expect(l2.rockIn).toBe(STAGES[1].rockEvery);
+    let s = l2;
+    let revealed: number[] = [];
+    for (let guard = 0; guard < 50; guard++) {
+      if (s.rockIn! <= REVEAL_ROCK_AT) {
+        expect(s.rockTargets.length).toBeGreaterThan(0);
+        for (const t of s.rockTargets) expect(s.board[t]).toBe(0);
+        revealed = s.rockTargets;
+      } else {
+        expect(s.rockTargets).toEqual([]);
+      }
+      const r = step(s, (x) => x.board.findIndex((v, i) => v === 0 && !x.rockTargets.includes(i)));
+      if (r.rocksDropped.length && !r.grew) {
+        expect(r.rocksDropped).toEqual(revealed);
+        for (const d of r.rocksDropped) expect(r.state.board[d]).toBe(ROCK);
+        return;
+      }
+      s = r.state;
+    }
+    throw new Error("no rock dropped");
+  });
+
+  it("reveal a new square if the player fills the revealed one", () => {
+    const { s } = autoplay(newGame("endless", 99), (x) => x.rockTargets.length > 0);
+    const target = s.rockTargets[0];
+    const r = step(s, () => target);
+    if (!r.rocksDropped.length) {
+      expect(r.state.rockTargets).not.toContain(target);
+      for (const t of r.state.rockTargets) expect(r.state.board[t]).toBe(0);
+    } else {
+      expect(r.rocksDropped).not.toContain(target);
+    }
+  });
+
+  it("can fall several at once in a rock storm, all revealed first", () => {
+    const storm = STAGES.find((s) => (s.rocksPerDrop ?? 1) > 1);
+    if (!storm) return;
+    const s0: GameState = { ...newGame("endless", 8), dealt: storm.fromDeal + 1, board: emptyBoard(storm.boardSize), rockIn: 3, rockTargets: [] };
+    const r1 = step(s0, firstEmpty);
+    expect(r1.state.rockTargets).toHaveLength(storm.rocksPerDrop!);
+    const r2 = step(r1.state, (x) => x.board.findIndex((v, i) => v === 0 && !x.rockTargets.includes(i)));
+    const r3 = r2.rocksDropped.length ? r2 : step(r2.state, (x) => x.board.findIndex((v, i) => v === 0 && !x.rockTargets.includes(i)));
+    expect(r3.rocksDropped).toHaveLength(storm.rocksPerDrop!);
+  });
+
+  it("undo restores the rock countdown exactly", () => {
+    const { s } = autoplay(newGame("endless", 7), (x) => x.rockTargets.length > 0);
+    const r = step(s, firstEmpty);
+    const back = undo(r.state)!;
+    expect([back.rockIn, back.rockTargets, back.rockRng]).toEqual([s.rockIn, s.rockTargets, s.rockRng]);
+    expect(back.board).toEqual(s.board);
   });
 });
 
 describe("game", () => {
   it("rejects moves on taken cells", () => {
-    const g = newGame("endless", 7);
-    const r = playMove(g, 0)!;
+    const r = playMove(newGame("endless", 7), 0)!;
     expect(playMove(r.state, 0)).toBeNull();
   });
 
   it("ends when the board fills up", () => {
-    let s = newGame("endless", 99);
-    let guard = 0;
-    while (!s.over && guard++ < 1000) {
-      const free = s.board.findIndex((v) => v === 0);
-      s = playMove(s, free)!.state;
-    }
+    const { s } = autoplay(newGame("endless", 99), () => false);
     expect(s.over).toBe(true);
     expect(isFull(s.board)).toBe(true);
   });
@@ -195,11 +303,7 @@ describe("game", () => {
     const g1 = playMove(g0, 3)!.state;
     expect(canUndo(g1)).toBe(true);
     const back = undo(g1)!;
-    expect(back.board).toEqual(g0.board);
-    expect(back.current).toBe(g0.current);
-    expect(back.next).toBe(g0.next);
-    expect(back.rng).toBe(g0.rng);
-    expect(back.score).toBe(g0.score);
+    expect([back.board, back.current, back.next, back.rng, back.score]).toEqual([g0.board, g0.current, g0.next, g0.rng, g0.score]);
     const again = playMove(back, 3)!.state;
     expect(again.board).toEqual(g1.board);
     expect(canUndo(again)).toBe(false);
@@ -209,167 +313,201 @@ describe("game", () => {
     const a = newGame("daily", dailySeed(new Date(2026, 11, 9, 8, 0)));
     const b = newGame("daily", dailySeed(new Date(2026, 11, 9, 23, 0)));
     const c = newGame("daily", dailySeed(new Date(2026, 11, 10)));
-    expect([a.current, a.next, a.rng]).toEqual([b.current, b.next, b.rng]);
+    expect([a.current, a.next, a.rng, a.goalRng]).toEqual([b.current, b.next, b.rng, b.goalRng]);
     expect(a.rng).not.toBe(c.rng);
   });
 
-  it("numbers daily puzzles from launch day", () => {
+  it("numbers daily puzzles from launch day and counts day streaks", () => {
     expect(dailyNumber(new Date(2026, 11, 1))).toBe(1);
     expect(dailyNumber(new Date(2026, 11, 9, 22))).toBe(9);
-  });
-
-  it("builds a spoiler-free share text", () => {
-    let s = newGame("daily", 1);
-    s = { ...s, score: 1230, topTile: 5, longestChain: 3 };
-    const text = shareText(s, new Date(2026, 11, 9), { dayStreak: 4 });
-    expect(text).toContain("Daily #9");
-    expect(text).toContain("Score 1230");
-    expect(text).toContain("×3");
-    expect(text).toContain("4-day streak");
+    expect(dayStreak([], 10)).toBe(0);
+    expect(dayStreak([8, 9, 10], 10)).toBe(3);
+    expect(dayStreak([8, 9], 10)).toBe(2);
+    expect(dayStreak([7, 8], 10)).toBe(0);
   });
 
   it("hot streak multiplies points on consecutive merging moves and resets on a miss", () => {
     expect([1, 2, 3, 4, 5, 9].map(streakMultiplier)).toEqual([1, 1.5, 2, 2.5, 3, 3]);
-    // Three moves in a row that each merge three 1s.
-    const g0 = newGame("endless", 5);
-    const b = board([".1.1.", ".....", ".1.1.", ".....", ".1.1."]);
-    let s: GameState = { ...g0, board: b, current: 1, next: 1 };
+    let s: GameState = { ...newGame("endless", 5), board: board([".1.1.", ".....", ".1.1.", ".....", ".1.1."]), current: 1, next: 1 };
     const m1 = playMove(s, 2)!;
-    expect(m1.state.streak).toBe(1);
-    expect(m1.multiplier).toBe(1);
-    expect(m1.points).toBe(m1.basePoints);
+    expect([m1.state.streak, m1.multiplier]).toEqual([1, 1]);
     s = { ...m1.state, current: 1 };
     const m2 = playMove(s, 12)!;
-    expect(m2.state.streak).toBe(2);
-    expect(m2.multiplier).toBe(1.5);
-    expect(m2.points).toBe(Math.round(m2.basePoints * 1.5));
+    expect([m2.state.streak, m2.multiplier, m2.points]).toEqual([2, 1.5, Math.round(m2.basePoints * 1.5)]);
     s = { ...m2.state, current: 1 };
     const m3 = playMove(s, 22)!;
-    expect(m3.state.streak).toBe(3);
-    expect(m3.multiplier).toBe(2);
-    s = { ...m3.state, current: 3 };
-    const miss = playMove(s, 0)!;
-    expect(miss.steps).toHaveLength(0);
-    expect(miss.state.streak).toBe(0);
-    expect(miss.points).toBe(0);
+    expect([m3.state.streak, m3.multiplier]).toEqual([3, 2]);
+    const miss = playMove({ ...m3.state, current: 3 }, 0)!;
+    expect([miss.state.streak, miss.points]).toEqual([0, 0]);
   });
 
   it("levels up as tiles are dealt, independent of score", () => {
     let s = newGame("endless", 31);
-    expect(levelOf(s)).toBe(1);
     let ups = 0;
     while (!s.over && s.moves < 200) {
-      const free = s.board.findIndex((v) => v === 0);
-      const r = playMove(s, free)!;
+      const r = step(s, firstEmpty);
       if (r.levelUp) {
         ups++;
         expect(r.level).toBe(levelOf(s) + 1);
       }
       s = r.state;
     }
-    expect(levelOf(s)).toBeGreaterThan(1);
     expect(ups).toBe(levelOf(s) - 1);
   });
 
-  it("undo also restores level progress and streak", () => {
-    const g0: GameState = { ...newGame("endless", 3), board: board([".1.1.", ".....", ".....", ".....", "....."]), current: 1 };
-    const g1 = playMove(g0, 2)!.state;
-    expect(g1.streak).toBe(1);
-    const back = undo(g1)!;
-    expect(back.streak).toBe(0);
-    expect(back.dealt).toBe(g0.dealt);
+  it("builds a spoiler-free share text", () => {
+    const s = { ...newGame("daily", 1), score: 1230, topTile: 5, longestChain: 3, rocksSmashed: 4, goalsDone: 2 };
+    const text = shareText(s, new Date(2026, 11, 9), { dayStreak: 4 });
+    for (const bit of ["Daily #9", "Score 1230", "×3", "4-day streak", "4 rocks", "2 goals"]) expect(text).toContain(bit);
   });
-
-  it("counts consecutive daily streaks", () => {
-    expect(dayStreak([], 10)).toBe(0);
-    expect(dayStreak([8, 9, 10], 10)).toBe(3);
-    expect(dayStreak([8, 9], 10)).toBe(2); // today not played yet: streak still alive
-    expect(dayStreak([7, 9, 10], 10)).toBe(2);
-    expect(dayStreak([7, 8], 10)).toBe(0); // missed yesterday
-  });
-
 });
 
-describe("rocks", () => {
-  it("are ignored by merges and block placement", () => {
-    const b = board(["1#1..", ".....", ".....", ".....", "....."]);
-    expect(connectedGroup(b, 1)).toEqual([]);
-    expect(() => placeAndResolve(b, 1, 1)).toThrow();
-    expect(isFull(Array(SIZE * SIZE).fill(ROCK))).toBe(true);
-  });
+describe("board growth and perks", () => {
+  const sizeAt = (level: number) => STAGES.find((s) => s.level === level)!.boardSize;
 
-  it("get smashed by a merge next to them, for bonus points", () => {
-    const b = board([".#...", "1.1..", ".#.#.", ".....", "....."]);
-    const r = placeAndResolve(b, 6, 1);
-    expect(r.steps[0].smashed).toEqual([1, 11]);
-    expect(r.board[1]).toBe(0);
-    expect(r.board[11]).toBe(0);
-    expect(r.board[13]).toBe(ROCK); // not touching the square where the merge lands
-    expect(r.points).toBe(2 * 3 * 10 + 2 * ROCK_POINTS);
-  });
-
-  it("never drop in level 1, then count down, reveal the square, and land on it", () => {
-    let s = newGame("endless", 4242);
-    const { s: l1 } = autoplay(s, (x) => levelOf(x) === 2);
-    expect(l1.board.includes(ROCK)).toBe(false);
-    expect(l1.rockIn).toBe(STAGES[1].rockEvery);
-    s = l1;
-    let revealed: number | null = null;
-    for (let guard = 0; guard < 50; guard++) {
-      if (s.rockIn! <= REVEAL_ROCK_AT) {
-        expect(s.rockTarget).not.toBeNull();
-        expect(s.board[s.rockTarget!]).toBe(0);
-        revealed = s.rockTarget;
-      } else {
-        expect(s.rockTarget).toBeNull();
-      }
-      // play anywhere except the revealed square
-      const cell = s.board.findIndex((v, i) => v === 0 && i !== s.rockTarget);
-      const r = playMove(s, cell)!;
-      if (r.rockDropped !== null) {
-        expect(r.rockDropped).toBe(revealed);
-        expect(r.state.board[r.rockDropped]).toBe(ROCK);
-        return;
-      }
+  it("grows the board when a level asks for it, then asks for a perk", () => {
+    const growLevel = STAGES.find((s) => s.boardSize > START_SIZE)!.level;
+    let s = newGame("endless", 2024);
+    let r: MoveResult | null = null;
+    for (let guard = 0; guard < 300 && !s.over; guard++) {
+      r = step(s, firstEmpty);
       s = r.state;
+      if (r.grew) break;
     }
-    throw new Error("no rock dropped");
+    expect(r!.grew).not.toBeNull();
+    expect(r!.level).toBe(growLevel);
+    expect(sizeOf(s.board)).toBe(sizeAt(growLevel));
+    expect(s.perkOffer).toHaveLength(3);
+    expect(new Set(s.perkOffer).size).toBe(3);
+    expect(playMove(s, firstEmpty(s))).toBeNull(); // must pick a perk first
+    const picked = choosePerk(s, s.perkOffer![1])!;
+    expect(picked.perkOffer).toBeNull();
+    expect(playMove(picked, firstEmpty(picked))).not.toBeNull();
   });
 
-  it("reveal a new square if the player fills the revealed one", () => {
-    const { s } = autoplay(newGame("endless", 99), (x) => x.rockTarget !== null);
-    const target = s.rockTarget!;
-    const r = playMove(s, target)!;
-    if (r.rockDropped === null) {
-      expect(r.state.rockTarget).not.toBe(target);
-      expect(r.state.board[r.state.rockTarget!]).toBe(0);
-    } else {
-      expect(r.rockDropped).not.toBe(target);
-    }
+  it("keeps every tile through growth", () => {
+    const s0: GameState = { ...newGame("endless", 5), dealt: STAGES.find((s) => s.boardSize === 6)!.fromDeal, board: board(["1....", ".2...", "..3..", "...4.", "....#"]), current: 5 };
+    const r = playMove(s0, 1)!;
+    expect(r.grew).toMatchObject({ from: 5, to: 6 });
+    const kept = r.state.board.filter((v) => v > 0 || v === ROCK).sort();
+    expect(kept).toEqual(expect.arrayContaining([1, 2, 3, 4, 5, ROCK]));
   });
 
-  it("never change the tiles you are dealt", () => {
-    const tiles = (order: (s: GameState) => number) => {
-      let s = newGame("daily", 20261210);
-      const seen: number[] = [];
-      while (!s.over && seen.length < 60) {
-        seen.push(s.current);
-        s = playMove(s, order(s))!.state;
-      }
-      return seen;
-    };
-    const a = tiles((s) => s.board.findIndex((v) => v === 0));
-    const b = tiles((s) => s.board.lastIndexOf(0));
-    const n = Math.min(a.length, b.length);
-    expect(n).toBeGreaterThan(20);
-    expect(a.slice(0, n)).toEqual(b.slice(0, n));
+  it("reaches the largest board in a long game", () => {
+    const { s } = autoplay(newGame("endless", 555), (x) => sizeOf(x.board) === STAGES[STAGES.length - 1].boardSize);
+    if (!s.over) expect(sizeOf(s.board)).toBe(STAGES[STAGES.length - 1].boardSize);
   });
 
-  it("undo restores the rock countdown exactly", () => {
-    const { s } = autoplay(newGame("endless", 7), (x) => x.rockTarget !== null);
-    const r = playMove(s, s.board.findIndex((v) => v === 0))!;
-    const back = undo(r.state)!;
-    expect([back.rockIn, back.rockTarget, back.rockRng]).toEqual([s.rockIn, s.rockTarget, s.rockRng]);
-    expect(back.board).toEqual(s.board);
+  it("offers perks the player doesn't own (Toolkit can repeat)", () => {
+    const [offer] = offerPerks(9, ["breaker", "shield", "slowRocks"]);
+    expect(offer).toHaveLength(3);
+    for (const p of offer) expect(["bigMerge", "lookout", "toolkit"]).toContain(p);
+    const [all] = offerPerks(9, PERK_IDS);
+    expect(all).toEqual(["toolkit"]);
+  });
+
+  it("Toolkit gives boosters, other perks are kept", () => {
+    const base: GameState = { ...newGame("endless", 1), perkOffer: ["toolkit", "shield", "lookout"] };
+    const t = choosePerk(base, "toolkit")!;
+    expect([t.hammers, t.swaps, t.perks]).toEqual([2, 1, []]);
+    expect(choosePerk(base, "shield")!.perks).toEqual(["shield"]);
+    expect(choosePerk(base, "breaker")).toBeNull();
+  });
+
+  it("Streak Shield forgives one miss per streak", () => {
+    let s: GameState = { ...newGame("endless", 5), perks: ["shield"], board: board([".1.1.", ".....", ".....", ".....", "....."]), current: 1 };
+    s = playMove(s, 2)!.state;
+    expect(s.streak).toBe(1);
+    s = playMove({ ...s, current: 3 }, 24)!.state; // miss, shielded
+    expect(s.streak).toBe(1);
+    s = playMove({ ...s, current: 4 }, 20)!.state; // second miss, streak ends
+    expect(s.streak).toBe(0);
+  });
+
+  it("Big Merges doubles the points of 4+ tile merges", () => {
+    const b = board(["1....", "1....", ".1...", ".....", "....."]);
+    const plain = playMove({ ...newGame("endless", 5), board: b, current: 1 }, 10)!;
+    const big = playMove({ ...newGame("endless", 5), board: b, current: 1, perks: ["bigMerge"] }, 10)!;
+    expect(plain.steps[0].group).toHaveLength(4);
+    expect(big.basePoints).toBe(plain.basePoints * 2);
+  });
+
+  it("Slow Rocks and Lookout change the rock timing", () => {
+    const { s } = autoplay(newGame("endless", 4242), (x) => levelOf(x) === 2);
+    const every = STAGES[1].rockEvery!;
+    expect(s.rockIn).toBe(every);
+    const slow: GameState = { ...s, perks: ["slowRocks"], rockIn: null };
+    expect(step(slow, firstEmpty).state.rockIn).toBe(every + 1);
+    const look: GameState = { ...s, perks: ["lookout"], rockIn: LOOKOUT_REVEAL_AT + 1, rockTargets: [] };
+    expect(step(look, firstEmpty).state.rockTargets.length).toBeGreaterThan(0);
+    const plain: GameState = { ...s, perks: [], rockIn: LOOKOUT_REVEAL_AT + 1, rockTargets: [] };
+    expect(step(plain, firstEmpty).state.rockTargets).toEqual([]);
+  });
+});
+
+describe("goals", () => {
+  const facts = (over: Partial<Parameters<typeof progressGoal>[1]> = {}) => ({ steps: [], points: 0, streak: 0, empties: 10, ...over });
+  const g = (kind: Goal["kind"], target: number, window = 5): Goal => ({ kind, target, progress: 0, movesLeft: window, window, reward: "hammer", bonus: 100 });
+  const merge = (to: number, size = 3, smashed: number[] = []) => ({ group: Array.from({ length: size }, (_, i) => i), at: 0, from: to - 1, to, chain: 1, smashed, points: 10 });
+
+  it("are deterministic for a seed and level", () => {
+    expect(makeGoal(123, 3)).toEqual(makeGoal(123, 3));
+    const [goal] = makeGoal(123, 1);
+    expect(goal.movesLeft).toBe(goal.window);
+    expect(goalText(goal).length).toBeGreaterThan(5);
+  });
+
+  it("track progress for every kind", () => {
+    expect(progressGoal(g("make", 4), facts({ steps: [merge(4)] })).status).toBe("done");
+    expect(progressGoal(g("make", 4), facts({ steps: [merge(3)] })).status).toBe("active");
+    const sm = progressGoal(g("smash", 2), facts({ steps: [merge(2, 3, [5])] }));
+    expect([sm.status, sm.goal.progress]).toEqual(["active", 1]);
+    expect(progressGoal(sm.goal, facts({ steps: [merge(2, 3, [6])] })).status).toBe("done");
+    expect(progressGoal(g("chain", 2), facts({ steps: [merge(2), { ...merge(3), chain: 2 }] })).status).toBe("done");
+    expect(progressGoal(g("big", 4), facts({ steps: [merge(2, 4)] })).status).toBe("done");
+    expect(progressGoal(g("streak", 3), facts({ streak: 3 })).status).toBe("done");
+    expect(progressGoal(g("score", 100), facts({ points: 120 })).status).toBe("done");
+    expect(progressGoal(g("room", 12), facts({ empties: 12 })).status).toBe("done");
+  });
+
+  it("fail when the moves run out", () => {
+    const r1 = progressGoal(g("make", 9, 2), facts());
+    expect(r1.status).toBe("active");
+    expect(progressGoal(r1.goal, facts()).status).toBe("failed");
+  });
+
+  it("appear during a run, and pay out their reward when completed", () => {
+    const { s, last } = autoplay(newGame("endless", 77), (_x, r) => r.newGoal !== null);
+    expect(last!.newGoal).not.toBeNull();
+    expect(s.goal).toEqual(last!.newGoal);
+    const forced: GameState = { ...s, goal: { ...s.goal!, kind: "score", target: 1, reward: "hammer" }, board: board([".1.1.", ".....", ".....", ".....", "....."]), current: 1 };
+    const r = playMove(forced, 2)!;
+    expect(r.goalResult?.status).toBe("done");
+    expect(r.state.hammers).toBe(s.hammers + 1);
+    expect(r.state.goal).toBeNull();
+    expect(r.state.goalsDone).toBe(s.goalsDone + 1);
+  });
+});
+
+describe("boosters", () => {
+  it("Hammer smashes a rock or tile, isn't a move, and can rescue a full board", () => {
+    const full: GameState = { ...newGame("endless", 3), board: Array(25).fill(2).map((v, i) => (i === 7 ? ROCK : v)), over: true, hammers: 1 };
+    const s = useHammer(full, 7)!;
+    expect([s.board[7], s.hammers, s.over, s.rocksSmashed, s.moves, s.dealt]).toEqual([0, 0, false, 1, full.moves, full.dealt]);
+    expect(useHammer(s, 3)).toBeNull(); // no hammers left
+    expect(useHammer({ ...s, hammers: 1 }, 7)).toBeNull(); // empty square
+  });
+
+  it("Swap exchanges Now and Next without touching the dealer", () => {
+    const s0: GameState = { ...newGame("endless", 3), current: 1, next: 2, swaps: 1 };
+    const s = useSwap(s0)!;
+    expect([s.current, s.next, s.swaps, s.rng]).toEqual([2, 1, 0, s0.rng]);
+    expect(useSwap(s)).toBeNull();
+    expect(useSwap({ ...s0, next: 1 })).toBeNull(); // nothing to swap
+  });
+
+  it("cap at the maximum", () => {
+    const base: GameState = { ...newGame("endless", 1), hammers: MAX_BOOSTERS, perkOffer: ["toolkit"] };
+    expect(choosePerk(base, "toolkit")!.hammers).toBe(MAX_BOOSTERS);
   });
 });

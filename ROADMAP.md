@@ -12,10 +12,12 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Addictive-but-fair update: levels (pace), hot streak, particles, floating points, level-up, unlocks, new best, haptics
 - [x] Suspense update: rocks with countdown + revealed landing square, smashing, 5 levels, danger mode, heartbeat
 - [x] Balance simulator (`npm run sim`)
-- [ ] Loai playtests the suspense update and gives feedback on feel
+- [x] Step-up update: growing board (5→6→7), goals with rewards, Hammer/Swap tools, perks, rock storm, trophies
+- [ ] Loai playtests the step-up update and gives feedback on feel
 
 ## Milestone 2: Make it ours and make it stick
-- [ ] Pick the twist (candidates: daily "par" target, special tiles, friend race, themed tiles e.g. coffee cups)
+- [x] Twist chosen: rocks + growing board + goals/perks ("survive and grow")
+- [ ] Theme pass (candidates from research: real-world satisfying themes, e.g. cafe, garden, crafts)
 - [ ] Distinctive theme, name and logo (rename from working title "Chain Grid" if needed)
 - [x] First-time tutorial (3 cards) + How to play link
 - [x] Daily streak counter (in label, game-over and share text)

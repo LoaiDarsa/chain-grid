@@ -1,4 +1,4 @@
-/** First-visit "How to play": three short cards with tiny tile demos. */
+/** First-visit "How to play": short cards with tiny tile demos. */
 interface Card {
   title: string;
   text: string;
@@ -26,6 +26,11 @@ const CARDS: Card[] = [
     title: "Watch out for rocks",
     text: "From Level 2 rocks fall, faster every level. The pulsing square shows where the next one lands. Merge right next to a rock to smash it. Fill the board and it's game over.",
     demo: [-2, 1, 1, 1, -1, 2],
+  },
+  {
+    title: "Goals, tools and a growing board",
+    text: "Goals pop up as you play. Beat one before its moves run out to win a Hammer (smash any rock or tile) or a Swap (trade Now and Next). The board grows bigger twice, and each time you pick a perk.",
+    demo: [3, 3, 3, -1, 4],
   },
 ];
 

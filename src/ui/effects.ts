@@ -96,15 +96,35 @@ export function toast(el: HTMLElement, text: string, ms = 750): void {
   toastTimer = window.setTimeout(() => el.classList.remove("show"), ms);
 }
 
-let bannerTimer = 0;
+/** Big announcements play one at a time, in order, so they never overlap. */
+const bannerQueue: Array<{ el: HTMLElement; title: string; text: string; ms: number }> = [];
+let bannerBusy = false;
 export function banner(el: HTMLElement, title: string, text: string, ms = 1600): void {
+  bannerQueue.push({ el, title, text, ms });
+  if (!bannerBusy) nextBanner();
+}
+function nextBanner() {
+  const item = bannerQueue.shift();
+  if (!item) {
+    bannerBusy = false;
+    return;
+  }
+  bannerBusy = true;
+  const { el, title, text, ms } = item;
   el.replaceChildren();
   const b = document.createElement("b");
   b.textContent = title;
   el.append(b, text);
   el.classList.add("show");
-  clearTimeout(bannerTimer);
-  bannerTimer = window.setTimeout(() => el.classList.remove("show"), ms);
+  window.setTimeout(() => {
+    el.classList.remove("show");
+    window.setTimeout(nextBanner, 260);
+  }, ms);
+}
+/** Drop queued announcements (new game). */
+export function clearBanners(el: HTMLElement): void {
+  bannerQueue.length = 0;
+  el.classList.remove("show");
 }
 
 /** "+120" rising from a point inside `host` (coordinates relative to host). */
