@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chain Grid</title>
+  <meta name="description" content="A quick, fair merge puzzle. Place tiles, match three, chain merges. New daily puzzle every day.">
+  <meta name="theme-color" content="#3b1c4f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Chain Grid</h1>
+      <p>Place each tile on the board. Three or more matching numbers that touch merge into the next number up, and merges can chain. The game ends when the board is full.</p>
+    </div>
+    <div class="modes" role="group" aria-label="Game mode">
+      <button id="mDaily" aria-pressed="true">Daily</button>
+      <button id="mEndless" aria-pressed="false">Endless</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="console" id="console" aria-label="Game board">
+      <div class="hud">
+        <div><small>Score</small><b id="score">0</b></div>
+        <div class="slot"><small>Now</small><div id="cur" class="tile tnow"></div></div>
+        <div class="slot"><small>Next</small><div id="nxt" class="tile tnext"></div></div>
+        <div class="r"><small>Best</small><b id="best">0</b></div>
+      </div>
+      <div id="board" class="board"></div>
+      <p class="lab" id="label"></p>
+      <div id="toast" class="toast" aria-live="polite"></div>
+    </section>
+
+    <aside class="panel">
+      <div class="card">
+        <h2>This run</h2>
+        <dl>
+          <dt>Moves</dt><dd id="sMoves">0</dd>
+          <dt>Top tile</dt><dd id="sTop">0</dd>
+          <dt>Longest chain</dt><dd id="sChain">0</dd>
+        </dl>
+        <button class="btn pri" id="undo">Undo last move (watch ad)</button>
+        <div class="row">
+          <button class="btn sec" id="restart">Restart</button>
+          <button class="btn sec" id="mute" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Fair dealer</h2>
+        <p class="fair">Every tile is drawn at random with these fixed odds. Nothing changes based on your score, your skill or which ad is loaded.</p>
+        <div class="odds" id="odds"></div>
+      </div>
+    </aside>
+  </main>
+  <p class="note">Early build. The ad is a placeholder showing where a rewarded video will go.</p>
+
+  <div class="overlay" id="over" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+      <h2 id="overTitle">Board full</h2>
+      <div class="final" id="oScore">0</div>
+      <p class="sub" id="oSub"></p>
+      <pre id="shareOut"></pre>
+      <button class="btn pri" id="share">Copy result to share</button>
+      <button class="btn sec" id="oUndo">Undo last move (watch ad)</button>
+      <button class="btn sec" id="again">Play again</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="ad" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Ad placeholder">
+      <div class="adbox">Ad placeholder<br>A rewarded video would play here<b id="adCount">3</b></div>
+      <p class="sub">Your undo unlocks when the countdown ends.</p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

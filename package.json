@@ -1,0 +1,28 @@
+{
+  "name": "chain-grid",
+  "version": "0.1.0",
+  "description": "A fair, quick merge puzzle game with a daily challenge",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LoaiDarsa/chain-grid.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/LoaiDarsa/chain-grid/issues"
+  },
+  "homepage": "https://github.com/LoaiDarsa/chain-grid#readme",
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "private": true,
+  "type": "module"
+}
