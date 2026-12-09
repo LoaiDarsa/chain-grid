@@ -2,12 +2,13 @@
 
 Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 
-## Milestone 1: Playable web game ✅ in progress
+## Milestone 1: Playable web game (live: https://loaidarsa.github.io/chain-grid/)
 - [x] Pure, tested game engine (board rules, chains, fair dealer, undo, daily seed)
 - [x] Playable UI with animations, sound, mute, best score
 - [x] Daily mode + spoiler-free share text
 - [x] Placeholder rewarded ad for undo
 - [x] Auto-deploy to GitHub Pages
+- [ ] Fit the whole game in one screen on a ~700px-tall laptop viewport (board's last row is cut off today)
 - [ ] Loai playtests and gives feedback on feel
 
 ## Milestone 2: Make it ours and make it stick
