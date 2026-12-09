@@ -180,7 +180,7 @@ function renderGoal() {
   $("goalText").textContent = goalText(g);
   $("goalBar").style.width = `${Math.round((g.progress / g.target) * 100)}%`;
   $("goalLeft").textContent = `${g.movesLeft} left`;
-  $("goalReward").innerHTML = icon(TOOL_ICON[g.reward], 24, `Reward: ${rewardText(g)}`);
+  $("goalReward").innerHTML = icon(TOOL_ICON[g.reward], 20, `Reward: ${rewardText(g)}`);
 }
 
 function renderTool(id: "hammer" | "bomb" | "swap", count: number, enabled: boolean) {
@@ -443,7 +443,7 @@ async function handleGoal(result: MoveResult) {
     $("goalText").textContent = "Goal complete!";
     $("goalLeft").textContent = "";
     $("goalBar").style.width = "100%";
-    $("goalReward").innerHTML = icon(TOOL_ICON[g.reward], 24);
+    $("goalReward").innerHTML = icon(TOOL_ICON[g.reward], 20);
     await flyReward(g.reward);
     track({ name: "goal_done", kind: g.kind, reward: g.reward });
   } else if (gr?.status === "failed") {
