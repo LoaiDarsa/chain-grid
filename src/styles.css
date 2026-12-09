@@ -52,10 +52,10 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .tnow { width: 54px; height: 54px; }
 .tnext { width: 38px; height: 38px; font-size: 20px; border-radius: 10px; opacity: .8; margin: 8px auto 0; }
 
-.meter { display: flex; align-items: center; gap: 8px; padding: 0 4px 10px; color: #f5eafd; }
-.chip { font: 600 14px/1 Fredoka, sans-serif; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.1); white-space: nowrap; }
+.meter { display: flex; align-items: center; gap: 6px; padding: 0 4px 10px; color: #f5eafd; }
+.chip { font: 600 14px/1 Fredoka, sans-serif; padding: 6px 9px; border-radius: 999px; background: rgba(255,255,255,.1); white-space: nowrap; }
 .chip.heat { background: color-mix(in srgb, var(--acc) calc(var(--heat) * 100%), rgba(255,255,255,.1)); transition: background .3s; }
-.bar { flex: 1; height: 8px; border-radius: 999px; background: rgba(0,0,0,.35); overflow: hidden; }
+.bar { flex: 1; min-width: 24px; height: 8px; border-radius: 999px; background: rgba(0,0,0,.35); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #6cc6ff, #b79cff, #ff9bd0); transition: width .3s; }
 
 .boardwrap { position: relative; }
@@ -69,6 +69,22 @@ button { font: inherit; cursor: pointer; color: inherit; }
 @keyframes pop { 0% { transform: scale(.55); } 60% { transform: scale(1.14); } 100% { transform: scale(1); } }
 .shake { animation: shake .32s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+/* Rocks, warnings, danger */
+.cell.rock { cursor: not-allowed; background:
+    linear-gradient(135deg, transparent 46%, rgba(0,0,0,.35) 47% 50%, transparent 51%) ,
+    linear-gradient(60deg, transparent 60%, rgba(0,0,0,.25) 61% 63%, transparent 64%),
+    radial-gradient(circle at 35% 30%, #9a92a6, #5d5568 70%) !important;
+  box-shadow: inset 0 -5px 0 rgba(0,0,0,.35), inset 0 3px 0 rgba(255,255,255,.25), 0 3px 0 rgba(0,0,0,.35); }
+.cell.drop { animation: dropIn .32s cubic-bezier(.5,0,.75,0) reverse; }
+@keyframes dropIn { 0% { transform: none; } 100% { transform: translateY(-70px) scale(1.15); opacity: .2; } }
+.cell.warn { position: relative; outline: 3px solid #ff5a5a; outline-offset: -3px; animation: warn .7s ease-in-out infinite alternate; }
+.cell.warn::after { content: attr(data-n); position: absolute; inset: 0; display: grid; place-items: center; font: 600 clamp(18px, 4.5vw, 26px)/1 Fredoka, sans-serif; color: #ff7a7a; }
+@keyframes warn { from { background: var(--well); } to { background: color-mix(in srgb, var(--well), #ff4040 35%); } }
+.chip.rockchip.hot { background: #ff4f4f; animation: warn2 .5s ease-in-out infinite alternate; }
+@keyframes warn2 { to { transform: scale(1.08); } }
+.console.danger { animation: danger 1s ease-in-out infinite; }
+@keyframes danger { 50% { box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 10px 0 var(--base), 0 0 38px 8px rgba(255,60,60,.75); } }
+.lab.alert { color: #ff8a8a; font-weight: 800; }
 .lab { color: #d9c6e6; font-size: 13px; text-align: center; margin: 8px 0 0; }
 
 .float { position: absolute; z-index: 3; pointer-events: none; font: 600 22px/1 Fredoka, sans-serif; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.45); transform: translate(-50%, -50%); animation: floatUp .9s ease-out forwards; white-space: nowrap; }
@@ -94,11 +110,13 @@ dd { margin: 0; font-weight: 800; text-align: right; }
 .sec { background: transparent; border: 2px solid color-mix(in srgb, var(--soft), transparent 45%); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .fair { font-size: 14px; color: var(--soft); margin: 0; }
-.sched { display: grid; gap: 6px; }
-.sched div { display: grid; grid-template-columns: 4.2em 1fr; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); font-weight: 700; }
+.odds-details summary { cursor: pointer; font-weight: 800; font-size: 14px; color: var(--acc); padding: 6px 0; min-height: 32px; }
+.sched { display: grid; gap: 8px; margin-top: 6px; }
+.sched div { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 13px; color: var(--soft); font-weight: 800; }
 .sched div.now { color: var(--ink); }
-.sched span { display: flex; gap: 4px; }
-.sched em { font: normal 600 12px/1 Fredoka, sans-serif; color: var(--tile-ink); border-radius: 6px; padding: 4px 0; flex: 1; text-align: center; white-space: nowrap; }
+.sched small { font-size: 12px; text-align: right; white-space: nowrap; font-weight: 700; }
+.sched span { grid-column: 1 / -1; display: flex; gap: 3px; }
+.sched em { font: normal 600 11px/1 Fredoka, sans-serif; color: var(--tile-ink); border-radius: 6px; padding: 4px 0; flex: 1; text-align: center; white-space: nowrap; }
 .note { max-width: 1000px; margin: 0 auto; padding: 0 max(4vw, 16px) 28px; font-size: 13px; color: var(--soft); }
 
 /* Overlays */
@@ -115,4 +133,5 @@ dd { margin: 0; font-weight: 800; text-align: right; }
 .how .step { margin: 0; font-weight: 800; color: var(--soft); font-size: 13px; }
 .demo { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 64px; flex-wrap: wrap; }
 .demo .tile { width: 48px; height: 48px; font-size: 24px; }
+.demo .rock { background: radial-gradient(circle at 35% 30%, #9a92a6, #5d5568 70%) !important; }
 .demo .arrow { font: 600 26px Fredoka, sans-serif; color: var(--soft); }

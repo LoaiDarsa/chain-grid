@@ -2,7 +2,7 @@
 interface Card {
   title: string;
   text: string;
-  /** Tiles to show; 0 = empty cell, -1 = arrow. */
+  /** Tiles to show; 0 = empty cell, -1 = arrow, -2 = rock. */
   demo: number[];
 }
 
@@ -19,8 +19,13 @@ const CARDS: Card[] = [
   },
   {
     title: "Chain it, streak it",
-    text: "A new tile can merge again for a chain. Merge on moves in a row to build a streak worth up to ×3 points. The game ends when the board is full.",
+    text: "A new tile can merge again for a chain. Merge on moves in a row to build a streak worth up to ×3 points.",
     demo: [2, 2, 1, -1, 3],
+  },
+  {
+    title: "Watch out for rocks",
+    text: "From Level 2 rocks fall, faster every level. The pulsing square shows where the next one lands. Merge right next to a rock to smash it. Fill the board and it's game over.",
+    demo: [-2, 1, 1, 1, -1, 2],
   },
 ];
 
@@ -42,6 +47,8 @@ export function showTutorial(
         if (v === -1) {
           el.className = "arrow";
           el.textContent = "→";
+        } else if (v === -2) {
+          el.className = "tile rock";
         } else {
           el.className = "tile";
           el.textContent = v ? String(v) : "";

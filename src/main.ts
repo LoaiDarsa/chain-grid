@@ -1,5 +1,5 @@
 import "./styles.css";
-import { SIZE } from "./engine/board";
+import { emptyCells, ROCK, SIZE } from "./engine/board";
 import { nextStage, stageFor, STAGES } from "./engine/dealer";
 import {
   canUndo,
@@ -18,12 +18,32 @@ import { randomSeed } from "./engine/rng";
 import { shareText } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
 import { track } from "./ui/analytics";
-import { banner, blip, bump, fanfare, floatText, Particles, pop, setMuted, shake, sleep, toast, vibrate } from "./ui/effects";
+import {
+  banner,
+  blip,
+  bump,
+  crack,
+  drop,
+  fanfare,
+  floatText,
+  heartbeat,
+  Particles,
+  pop,
+  setMuted,
+  shake,
+  sleep,
+  thud,
+  tick,
+  toast,
+  vibrate,
+} from "./ui/effects";
 import { load, save } from "./ui/storage";
 import { showTutorial } from "./ui/tutorial";
 
 const TILE_COLORS = ["", "#7be0b5", "#6cc6ff", "#b79cff", "#ff9bd0", "#ff7f6e", "#ffab52", "#ffd84d", "#bfe86b", "#56d6c9", "#ffffff"];
 const tileColor = (v: number) => TILE_COLORS[Math.min(v, TILE_COLORS.length - 1)];
+const ROCK_COLOR = "#8d8499";
+const DANGER_AT = 5;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const boardEl = $("board");
@@ -68,14 +88,23 @@ const currentDayStreak = () => dayStreak(playedDays(), dailyNumber(today()));
 function renderSchedule(level: number) {
   $("sched").innerHTML = STAGES.map(
     (s) =>
-      `<div class="${s.level === level ? "now" : ""}">Level ${s.level}<span>${s.odds
-        .map(([t, p]) => `<em style="background:${tileColor(t)}">${t}·${Math.round(p * 100)}%</em>`)
+      `<div class="${s.level === level ? "now" : ""}">Level ${s.level}${s.level === level ? " (now)" : ""}<small>${
+        s.rockEvery ? `a rock every ${s.rockEvery} moves` : "no rocks"
+      }</small><span>${s.odds
+        .map(([t, p]) => `<em style="background:${tileColor(t)}">${t}: ${Math.round(p * 100)}%</em>`)
         .join("")}</span></div>`,
   ).join("");
 }
 
 function renderLabel() {
   const d = today();
+  const free = emptyCells(state.board).length;
+  const lab = $("label");
+  lab.classList.toggle("alert", !state.over && free <= DANGER_AT);
+  if (!state.over && free <= DANGER_AT) {
+    lab.textContent = free === 1 ? "Danger: 1 square left!" : `Danger: ${free} squares left!`;
+    return;
+  }
   if (state.mode === "daily") {
     const streak = currentDayStreak();
     const todayBest = load<number>(dailyBestKey(), 0);
@@ -91,9 +120,16 @@ function renderLabel() {
 function render() {
   state.board.forEach((v, i) => {
     const c = cells[i];
-    paintTile(c, v);
+    const rock = v === ROCK;
+    paintTile(c, rock ? 0 : v);
     c.classList.toggle("on", v !== 0);
-    c.setAttribute("aria-label", `Row ${Math.floor(i / SIZE) + 1}, column ${(i % SIZE) + 1}, ${v ? "tile " + v : "empty"}`);
+    c.classList.toggle("rock", rock);
+    const warn = !state.over && i === state.rockTarget && v === 0;
+    c.classList.toggle("warn", warn);
+    if (warn) c.dataset.n = String(state.rockIn);
+    else delete c.dataset.n;
+    const what = rock ? "rock" : v ? "tile " + v : warn ? `empty, rock lands here in ${state.rockIn}` : "empty";
+    c.setAttribute("aria-label", `Row ${Math.floor(i / SIZE) + 1}, column ${(i % SIZE) + 1}, ${what}`);
   });
   paintTile($("cur"), state.current);
   paintTile($("nxt"), state.next);
@@ -118,6 +154,14 @@ function render() {
   $("mult").textContent = `Streak ×${nextMult}`;
   $("mult").title = "Merge on moves in a row to multiply your points";
   consoleEl.style.setProperty("--heat", String(Math.min(state.streak / 5, 1)));
+
+  // Threat: rock countdown chip and danger pulse.
+  const rockChip = $("rock");
+  rockChip.hidden = state.rockIn === null;
+  if (state.rockIn !== null) rockChip.textContent = `Rock in ${state.rockIn}`;
+  rockChip.classList.toggle("hot", state.rockIn !== null && state.rockIn <= 2);
+  consoleEl.classList.toggle("danger", !state.over && emptyCells(state.board).length <= DANGER_AT);
+  renderLabel();
 
   const undoOk = canUndo(state) && !busy;
   ($("undo") as HTMLButtonElement).disabled = !undoOk;
@@ -155,13 +199,14 @@ async function place(index: number) {
   blip(0);
 
   for (const step of steps) {
-    await sleep(120);
+    await sleep(80);
     step.group.forEach((i) => cells[i].classList.add("hit"));
-    await sleep(150);
+    await sleep(110);
     step.group.forEach((i) => {
       cells[i].classList.remove("hit");
       shown[i] = 0;
     });
+    step.smashed.forEach((i) => (shown[i] = 0));
     shown[step.at] = step.to;
     state = { ...state, board: shown, score: state.score + Math.round(step.points * multiplier) };
     render();
@@ -180,11 +225,35 @@ async function place(index: number) {
       toast(toastEl, `Chain ×${step.chain}!`);
       shake(consoleEl);
     }
+    for (const r of step.smashed) {
+      const p = cellCenter(r, boardEl.parentElement!, 40);
+      fx.burst(p.x, p.y, ROCK_COLOR, 22, 1.3);
+      const fp = cellCenter(r, consoleEl);
+      floatText(consoleEl, fp.x, fp.y, "Smash!", true);
+    }
+    if (step.smashed.length) {
+      crack();
+      vibrate([10, 20, 40]);
+    }
   }
 
   state = result.state;
   busy = false;
   render();
+
+  // The threat answers back: a rock drops, or the countdown ticks.
+  if (result.rockDropped !== null) {
+    await sleep(60);
+    drop(cells[result.rockDropped]);
+    thud();
+    shake(consoleEl);
+    vibrate(35);
+    const p = cellCenter(result.rockDropped, boardEl.parentElement!, 40);
+    setTimeout(() => fx.burst(p.x, p.y, ROCK_COLOR, 14, 0.8), 300);
+  } else if (state.rockIn !== null && state.rockIn <= 2) {
+    tick(state.rockIn === 1);
+  }
+  if (!state.over && emptyCells(state.board).length <= DANGER_AT) setTimeout(heartbeat, 250);
   celebrate(result.levelUp, result.level);
 
   if (state.score > best) {
@@ -197,11 +266,19 @@ async function place(index: number) {
   if (state.over) setTimeout(gameOver, 450);
 }
 
+function levelIntro(level: number): string {
+  const s = STAGES.find((x) => x.level === level)!;
+  const prev = STAGES.find((x) => x.level === level - 1)!;
+  const fresh = s.odds.map(([t]) => t).filter((t) => !prev.odds.some(([u]) => u === t));
+  if (prev.rockEvery === null && s.rockEvery) return `Rocks start falling! Merge right next to a rock to smash it.`;
+  const tiles = fresh.length ? `${fresh.join(", ")}s join the deck. ` : "";
+  if (level === STAGES[STAGES.length - 1].level) return `${tiles}Final level: a rock every ${s.rockEvery} moves. Survive!`;
+  return `${tiles}Rocks now fall every ${s.rockEvery} moves.`;
+}
+
 function celebrate(levelUp: boolean, level: number) {
   if (levelUp) {
-    const s = STAGES.find((x) => x.level === level)!;
-    const newTiles = s.odds.map(([t]) => t).filter((t) => !STAGES.find((x) => x.level === level - 1)!.odds.some(([u]) => u === t));
-    banner(bannerEl, `Level ${level}`, newTiles.length ? `${newTiles.join(", ")}s join the deck. Things speed up!` : "Bigger tiles come more often. Keep going!");
+    banner(bannerEl, `Level ${level}`, levelIntro(level));
     fanfare();
     fx.confetti(70);
     track({ name: "level_up", level, moves: state.moves });
@@ -234,7 +311,7 @@ function gameOver() {
     streak = currentDayStreak();
   }
   $("oScore").textContent = String(state.score);
-  $("oSub").textContent = `Level ${levelOf(state)} · top tile ${state.topTile} · longest chain ×${state.longestChain} · ${state.moves} moves`;
+  $("oSub").textContent = `Level ${levelOf(state)} · top tile ${state.topTile} · chain ×${state.longestChain} · ${state.rocksSmashed} rocks smashed · ${state.moves} moves`;
   const badge = $("oBadge");
   if (state.mode === "daily") {
     badge.hidden = false;
@@ -250,7 +327,15 @@ function gameOver() {
   }
   $("shareOut").textContent = shareText(state, d, { url: location.origin + location.pathname, dayStreak: streak });
   $("share").textContent = "Copy result to share";
-  track({ name: "game_over", mode: state.mode, score: state.score, moves: state.moves, topTile: state.topTile, level: levelOf(state) });
+  track({
+    name: "game_over",
+    mode: state.mode,
+    score: state.score,
+    moves: state.moves,
+    topTile: state.topTile,
+    level: levelOf(state),
+    rocksSmashed: state.rocksSmashed,
+  });
   renderLabel();
   render();
   overEl.hidden = false;
@@ -278,7 +363,7 @@ function openTutorial() {
     { step: $("howStep"), title: $("howTitle"), demo: $("howDemo"), text: $("howText"), next: $<HTMLButtonElement>("howNext") },
     tileColor,
     () => {
-      save("tutorial", true);
+      save("tutorial-v2", true);
       track({ name: "tutorial_done" });
     },
   );
@@ -313,4 +398,4 @@ $("share").addEventListener("click", async () => {
 });
 
 start("daily");
-if (!load<boolean>("tutorial", false)) openTutorial();
+if (!load<boolean>("tutorial-v2", false)) openTutorial();

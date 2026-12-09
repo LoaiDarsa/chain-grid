@@ -33,6 +33,7 @@
       <div class="meter">
         <span class="chip" id="lvl">Level 1</span>
         <div class="bar" aria-hidden="true"><i id="lvlBar"></i></div>
+        <span class="chip rockchip" id="rock" hidden>Rock in 6</span>
         <span class="chip heat" id="mult">Streak ×1</span>
       </div>
       <div class="boardwrap">
@@ -60,8 +61,8 @@
       </div>
       <div class="card">
         <h2>Fair dealer</h2>
-        <p class="fair">Tiles are random with fixed, published odds that change only with your level. Nothing depends on your score, your skill or which ad is loaded.</p>
-        <div class="sched" id="sched"></div>
+        <p class="fair">Tiles are random with fixed, published odds that change only with your level. Rocks land on a random empty square, shown 2 moves ahead. Nothing depends on your score, your skill or which ad is loaded.</p>
+        <details class="odds-details"><summary>See all odds and rock timing</summary><div class="sched" id="sched"></div></details>
       </div>
     </aside>
   </main>

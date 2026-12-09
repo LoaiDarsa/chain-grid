@@ -40,6 +40,35 @@ export function fanfare(): void {
   withAudio((t) => [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.25, 0.08, "square")));
 }
 
+/** Low thud when a rock lands. */
+export function thud(): void {
+  withAudio((t) => {
+    tone(110, t, 0.25, 0.16, "sine");
+    tone(70, t + 0.02, 0.3, 0.12, "sine");
+  });
+}
+
+/** Crunchy crack when a rock is smashed. */
+export function crack(): void {
+  withAudio((t) => {
+    tone(900, t, 0.06, 0.06, "sawtooth");
+    tone(520, t + 0.03, 0.1, 0.06, "square");
+  });
+}
+
+/** Two soft beats, played each move while the board is in danger. */
+export function heartbeat(): void {
+  withAudio((t) => {
+    tone(60, t, 0.14, 0.2, "sine");
+    tone(55, t + 0.18, 0.16, 0.16, "sine");
+  });
+}
+
+/** Tick for the rock countdown. */
+export function tick(urgent: boolean): void {
+  withAudio((t) => tone(urgent ? 1200 : 800, t, 0.05, 0.05, "square"));
+}
+
 export function vibrate(pattern: number | number[]): void {
   try {
     navigator.vibrate?.(pattern);
@@ -57,6 +86,7 @@ function restartAnimation(el: HTMLElement, cls: string): void {
 export const pop = (el: HTMLElement) => restartAnimation(el, "pop");
 export const shake = (el: HTMLElement) => restartAnimation(el, "shake");
 export const bump = (el: HTMLElement) => restartAnimation(el, "bump");
+export const drop = (el: HTMLElement) => restartAnimation(el, "drop");
 
 let toastTimer = 0;
 export function toast(el: HTMLElement, text: string, ms = 750): void {

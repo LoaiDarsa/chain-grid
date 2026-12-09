@@ -8,7 +8,7 @@ export type GameEvent =
   | { name: "move"; chain: number; moves: number; streak: number }
   | { name: "level_up"; level: number; moves: number }
   | { name: "tile_unlocked"; tile: number }
-  | { name: "game_over"; mode: string; score: number; moves: number; topTile: number; level: number }
+  | { name: "game_over"; mode: string; score: number; moves: number; topTile: number; level: number; rocksSmashed: number }
   | { name: "undo_ad_completed" }
   | { name: "share_clicked"; mode: string }
   | { name: "tutorial_done" };

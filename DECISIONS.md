@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-09: Suspense update: rocks, smashing, faster curve, danger mode
+Loai's playtest: "still slow, too many 1s, no suspense." Diagnosis: nothing threatened the player.
+- **Rocks** start at Level 2 and drop every 6 → 4 → 3 → 2 moves (L2→L5). A countdown chip shows "Rock in N";
+  the landing square (uniformly random among empty squares) is revealed 2 moves ahead and pulses red.
+  If the player fills it, a new square is revealed. Rocks use a SEPARATE random stream, so they can never
+  change the tiles dealt (tested).
+- **Smashing**: a merge smashes rocks touching the square where the merged tile lands (+25 each).
+  We first tried "touching any tile of the group" but simulation showed it was too easy (good bot: 103+ moves).
+- **Curve** (STAGES): L1 0 (1/2/3, no rocks) · L2 deal 10 · L3 25 · L4 45 (5s appear) · L5 70. Fewer 1s throughout.
+- **Danger mode** at ≤5 empty squares: red pulse, heartbeat sound, "Danger: N squares left!".
+- Faster merge animations.
+- Simulation (`npm run sim`, 2,000 games per bot): casual bot median 55 moves (~2.5 min), good bot median 85
+  (~4 min), 92% of good games reach Level 5. Revisit with real player data.
+
 ## 2026-12-09: Pace via published levels, hot-streak multiplier, celebrations
 - Levels: deal-index schedule in `STAGES` (L1 = 1s/2s only, L2 adds 3s at deal 18, L3 adds 4s at deal 45,
   L4 more 4s at deal 75). Start easy for quick early wins, then the board fills faster. Depends only on how

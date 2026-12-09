@@ -6,7 +6,8 @@ into the next number up, and merges can chain. Fill the board and it's over.
 **Play:** https://loaidarsa.github.io/chain-grid/
 
 - **Daily puzzle:** everyone gets the same tiles today. Share your result without spoilers.
-- **Levels and streaks:** starts easy, speeds up; merge on moves in a row to multiply points.
+- **Levels, rocks and streaks:** starts easy, then rocks start falling faster every level. Merge next to a rock
+  to smash it. Merge on moves in a row to multiply points.
 - **Fair dealer:** tiles are random with a fixed, published odds schedule per level. Nothing is rigged.
 
 ## Develop

@@ -1,13 +1,16 @@
 /**
  * Board rules. Pure functions only: no DOM, no randomness, no globals.
  *
- * The board is a flat array of SIZE*SIZE cells; 0 means empty, n>0 is a tile.
- * Rule: after placing a tile, if it touches (up/down/left/right) at least
- * two other tiles of the same value as one connected group of 3+, the whole
- * group merges into ONE tile of value+1 at the placed cell. That can chain.
+ * The board is a flat array of SIZE*SIZE cells: 0 = empty, ROCK (-1) = rock,
+ * n > 0 = a tile. Rule: after placing a tile, if it is part of a connected
+ * group (up/down/left/right) of MIN_GROUP+ equal tiles, the whole group merges
+ * into ONE tile of value+1 at the placed cell. That can chain. Every merge
+ * smashes the rocks touching the square where the merged tile lands.
  */
 export const SIZE = 5;
 export const MIN_GROUP = 3;
+export const ROCK = -1;
+export const ROCK_POINTS = 25;
 
 export type Board = number[];
 
@@ -20,6 +23,8 @@ export interface MergeStep {
   to: number;
   /** 1 for the first merge of a move, 2 for the second, and so on. */
   chain: number;
+  /** Rocks smashed by this merge. */
+  smashed: number[];
   points: number;
 }
 
@@ -44,10 +49,10 @@ export function neighbors(i: number): number[] {
   return out;
 }
 
-/** All cells connected to `start` that hold the same value (flood fill). */
+/** All cells connected to `start` that hold the same tile value (flood fill). */
 export function connectedGroup(board: Board, start: number): number[] {
   const value = board[start];
-  if (!value) return [];
+  if (value <= 0) return [];
   const seen = new Set([start]);
   const stack = [start];
   while (stack.length) {
@@ -80,13 +85,23 @@ export function placeAndResolve(board: Board, at: number, tile: number): PlaceRe
     if (group.length < MIN_GROUP) break;
     const from = next[at];
     const to = from + 1;
+    const smashed = neighbors(at).filter((n) => next[n] === ROCK).sort((a, b) => a - b);
     for (const cell of group) next[cell] = 0;
+    for (const cell of smashed) next[cell] = 0;
     next[at] = to;
-    const p = scoreFor(to, group.length, chain);
+    const p = scoreFor(to, group.length, chain) + smashed.length * ROCK_POINTS;
     points += p;
-    steps.push({ group, at, from, to, chain, points: p });
+    steps.push({ group, at, from, to, chain, smashed, points: p });
   }
   return { board: next, steps, points };
+}
+
+export function emptyCells(board: Board): number[] {
+  const out: number[] = [];
+  board.forEach((v, i) => {
+    if (v === 0) out.push(i);
+  });
+  return out;
 }
 
 export function isFull(board: Board): boolean {

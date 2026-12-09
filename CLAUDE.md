@@ -12,6 +12,8 @@ Read this first in every session. It is the shared brain of the project.
 A quick (2–4 minute), fair, ad-supported merge puzzle for university students and office workers.
 - Core loop: place the given tile on a 5×5 board; 3+ touching equal tiles merge into one tile of value+1
   at the placed cell; merges can chain. Board full = game over.
+- Suspense: from Level 2, rocks drop on a schedule (countdown + landing square revealed 2 moves ahead).
+  A merge smashes rocks touching the square where the merged tile lands. 5 levels; danger mode at ≤5 empty squares.
 - Hook: **Daily puzzle** (same tile sequence for everyone, seeded by local date) + Wordle-style share text.
 - Money: **rewarded ads** (player's choice: undo/continue), later capped interstitials and a "remove ads" purchase.
 - Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad value),
@@ -21,7 +23,8 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 
 ## Non-negotiable principles
 1. **The dealer is fair.** Tiles come only from the published `STAGES` schedule (by deal index) + the seeded RNG. Never let board, score,
-   history, spend or ads influence what is dealt. The "no rigging" test in `tests/engine.test.ts` must stay.
+   history, spend or ads influence what is dealt. Rocks use their own RNG stream and land on a uniformly random
+   empty square, never an adversarially chosen one. The "no rigging" test in `tests/engine.test.ts` must stay.
 2. **No dark patterns.** Rewarded ads are opt-in. No fake scores, no forced losses, no hidden difficulty.
    Any adaptive help must be disclosed to the player.
 3. **Not aimed at children.** Design and market for 13+ / adults (Google Play Families policy otherwise applies).
@@ -41,6 +44,7 @@ index.html    Vite entry
 
 ## Commands
 - `npm run dev` local dev server · `npm run check` type-check + tests · `npm run build` production build
+- `npm run sim` balance simulator: bots play thousands of games; use it before changing `STAGES` or rock rules
 - Deploy: push to `main` → GitHub Actions runs checks, builds and publishes to GitHub Pages:
   https://loaidarsa.github.io/chain-grid/
 

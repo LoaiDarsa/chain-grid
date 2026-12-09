@@ -11,6 +11,7 @@ export function shareText(state: GameState, date: Date, opts: { url?: string; da
     `Score ${state.score} · top tile ${state.topTile} · best chain ×${state.longestChain}`,
     bar,
   ];
+  if (state.rocksSmashed > 0) lines.push(`🪨 ${state.rocksSmashed} rocks smashed`);
   if (state.mode === "daily" && opts.dayStreak && opts.dayStreak > 1) lines.push(`🔥 ${opts.dayStreak}-day streak`);
   if (opts.url) lines.push(opts.url);
   return lines.join("\n");
