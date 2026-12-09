@@ -1,5 +1,5 @@
 import "./styles.css";
-import { emptyCells, ROCK, sizeOf } from "./engine/board";
+import { blastArea, emptyCells, ROCK, sizeOf } from "./engine/board";
 import { nextStage, stageFor, STAGES } from "./engine/dealer";
 import {
   canUndo,
@@ -12,13 +12,14 @@ import {
   playMove,
   streakMultiplier,
   undo,
+  useBomb,
   useHammer,
   useSwap,
   type GameState,
   type Mode,
   type MoveResult,
 } from "./engine/game";
-import { goalText, rewardText } from "./engine/goals";
+import { goalText, rewardText, type Reward } from "./engine/goals";
 import { PERKS, type PerkId } from "./engine/perks";
 import { randomSeed } from "./engine/rng";
 import { shareText } from "./engine/share";
@@ -27,8 +28,10 @@ import { track } from "./ui/analytics";
 import {
   banner,
   blip,
-  clearBanners,
+  boom,
   bump,
+  chime,
+  clearBanners,
   crack,
   drop,
   fanfare,
@@ -44,14 +47,15 @@ import {
   toast,
   vibrate,
 } from "./ui/effects";
+import { GOAL_ICON, icon, PERK_ICON, TOOL_ICON } from "./ui/icons";
 import { load, save } from "./ui/storage";
-import { checkTrophies, loadLifetime, recordGame, TROPHIES, unlockedIds, type LifetimeStats, type RunStats } from "./ui/trophies";
 import { showTutorial } from "./ui/tutorial";
 
 const TILE_COLORS = ["", "#7be0b5", "#6cc6ff", "#b79cff", "#ff9bd0", "#ff7f6e", "#ffab52", "#ffd84d", "#bfe86b", "#56d6c9", "#ffffff"];
 const tileColor = (v: number) => TILE_COLORS[Math.min(v, TILE_COLORS.length - 1)];
 const ROCK_COLOR = "#8d8499";
 const DANGER_AT = 5;
+const COLLECTION_SIZE = 9;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const boardEl = $("board");
@@ -62,14 +66,13 @@ const overEl = $("over");
 const fx = new Particles($<HTMLCanvasElement>("fx"));
 const ads: AdProvider = new PlaceholderAds($("ad"), $("adCount"));
 
+type Aim = "hammer" | "bomb" | null;
 let state: GameState;
 let busy = false;
-let aiming = false;
+let aim: Aim = null;
 let best = load<number>("best", 0);
 let bestAtStart = 0;
 let celebratedBest = false;
-let lifetime: LifetimeStats = loadLifetime();
-let recordedRun: RunStats | null = null;
 let muted = load<boolean>("muted", false);
 let shownScore = 0;
 let cells: HTMLButtonElement[] = [];
@@ -88,12 +91,13 @@ function paintTile(el: HTMLElement, v: number) {
   el.style.background = v > 0 ? tileColor(v) : "";
 }
 
-/** Center of a cell, relative to `host`. */
-function cellCenter(i: number, host: HTMLElement, pad = 0) {
-  const c = cells[i].getBoundingClientRect();
+/** Center of an element, relative to `host`. */
+function centerOf(el: Element, host: HTMLElement, pad = 0) {
+  const c = el.getBoundingClientRect();
   const h = host.getBoundingClientRect();
   return { x: c.left - h.left + c.width / 2 + pad, y: c.top - h.top + c.height / 2 + pad };
 }
+const cellCenter = (i: number, host: HTMLElement, pad = 0) => centerOf(cells[i], host, pad);
 const fxAt = (i: number) => cellCenter(i, boardEl.parentElement!, 40);
 
 /* ---------- Helpers ---------- */
@@ -102,15 +106,7 @@ const today = () => new Date();
 const dailyBestKey = () => `daily-${state.seed}`;
 const playedDays = () => load<number[]>("days", []);
 const currentDayStreak = () => dayStreak(playedDays(), dailyNumber(today()));
-const runStats = (): RunStats => ({
-  topTile: state.topTile,
-  level: levelOf(state),
-  board: sizeOf(state.board),
-  rocks: state.rocksSmashed,
-  goals: state.goalsDone,
-  chain: state.longestChain,
-  streak: state.streak,
-});
+const bestTileEver = () => Math.max(load<number>("discovered", 3), state?.topTile ?? 0);
 
 let scoreAnim = 0;
 function setScore(to: number) {
@@ -148,25 +144,15 @@ function renderSchedule(level: number) {
   ).join("");
 }
 
-function renderTrophies() {
-  const have = new Set(unlockedIds());
-  $("trophyCount").textContent = `${have.size}/${TROPHIES.length}`;
-  const list = $("trophyList");
-  list.replaceChildren(
-    ...TROPHIES.map((t) => {
-      const li = document.createElement("li");
-      li.className = have.has(t.id) ? "got" : "";
-      const mark = document.createElement("span");
-      mark.className = "mark";
-      const name = document.createElement("b");
-      name.textContent = t.name;
-      const text = document.createElement("span");
-      const prog = !have.has(t.id) && t.progress ? t.progress(lifetime) : null;
-      text.textContent = prog ? `${t.text} (${Math.min(prog[0], prog[1])}/${prog[1]})` : t.text;
-      li.append(mark, name, text);
-      return li;
-    }),
-  );
+function renderCollection() {
+  const top = bestTileEver();
+  $("collection").innerHTML = Array.from({ length: COLLECTION_SIZE }, (_, k) => {
+    const v = k + 1;
+    return v <= top
+      ? `<span style="background:${tileColor(v)}" title="You've made a ${v}">${v}</span>`
+      : `<span class="locked" title="Make a ${v} to unlock">${icon("lock", 20)}</span>`;
+  }).join("");
+  $("collectionNote").textContent = top >= COLLECTION_SIZE ? `All ${COLLECTION_SIZE} collected!` : `Make a ${top + 1} to unlock the next one.`;
 }
 
 function renderLabel() {
@@ -174,20 +160,8 @@ function renderLabel() {
   const lab = $("label");
   const danger = !state.over && free <= DANGER_AT;
   lab.classList.toggle("alert", danger);
-  if (danger) {
-    lab.textContent = free === 1 ? "1 square left!" : `${free} squares left!`;
-    return;
-  }
-  if (state.mode === "daily") {
-    const streak = currentDayStreak();
-    const todayBest = load<number>(dailyBestKey(), 0);
-    const parts = [`Daily #${dailyNumber(today())}`];
-    if (streak > 1) parts.push(`${streak}-day streak`);
-    if (todayBest) parts.push(`best ${todayBest}`);
-    lab.textContent = parts.join(" · ");
-  } else {
-    lab.textContent = "Endless";
-  }
+  if (danger) lab.textContent = free === 1 ? "1 square left!" : `${free} squares left!`;
+  else lab.textContent = state.mode === "daily" ? `Daily #${dailyNumber(today())}` : "Endless";
 }
 
 function renderGoal() {
@@ -196,20 +170,29 @@ function renderGoal() {
   bar.classList.toggle("idle", !g);
   bar.classList.toggle("urgent", !!g && g.movesLeft <= 3);
   if (!g) {
-    $("goalText").textContent = state.over ? "No goal" : `Next goal in ${state.goalGap} move${state.goalGap === 1 ? "" : "s"}`;
-    $("goalBar").style.width = "0%";
+    $("goalIcon").innerHTML = "";
+    $("goalText").textContent = state.over ? "" : state.goalGap <= 1 ? "Next goal next move" : `Next goal in ${state.goalGap} moves`;
     $("goalLeft").textContent = "";
-    $("goalReward").textContent = "";
+    $("goalReward").innerHTML = "";
     return;
   }
+  $("goalIcon").innerHTML = icon(GOAL_ICON[g.kind], 22);
   $("goalText").textContent = goalText(g);
   $("goalBar").style.width = `${Math.round((g.progress / g.target) * 100)}%`;
   $("goalLeft").textContent = `${g.movesLeft} left`;
-  $("goalReward").textContent = rewardText(g);
+  $("goalReward").innerHTML = icon(TOOL_ICON[g.reward], 24, `Reward: ${rewardText(g)}`);
+}
+
+function renderTool(id: "hammer" | "bomb" | "swap", count: number, enabled: boolean) {
+  const el = $<HTMLButtonElement>(id);
+  el.innerHTML = `${icon(TOOL_ICON[id], 30)}${count > 0 ? `<b>${count}</b>` : ""}`;
+  el.disabled = !enabled;
+  if (id !== "swap") el.setAttribute("aria-pressed", String(aim === id));
 }
 
 function render() {
   if (cells.length !== state.board.length) buildCells(sizeOf(state.board));
+  const n = sizeOf(state.board);
   state.board.forEach((v, i) => {
     const c = cells[i];
     const rock = v === ROCK;
@@ -220,7 +203,6 @@ function render() {
     c.classList.toggle("warn", warn);
     if (warn) c.dataset.n = String(state.rockIn);
     else delete c.dataset.n;
-    const n = sizeOf(state.board);
     const what = rock ? "rock" : v ? "tile " + v : warn ? `empty, rock lands here in ${state.rockIn}` : "empty";
     c.setAttribute("aria-label", `Row ${Math.floor(i / n) + 1}, column ${(i % n) + 1}, ${what}`);
   });
@@ -230,9 +212,8 @@ function render() {
   $("best").textContent = String(best);
   $("sMoves").textContent = String(state.moves);
   $("sTop").textContent = String(state.topTile);
-  $("sChain").textContent = state.longestChain ? `×${state.longestChain}` : "0";
   $("sGoals").textContent = String(state.goalsDone);
-  $("perkList").textContent = state.perks.length ? `Perks: ${state.perks.map((p) => PERKS[p].name).join(", ")}` : "";
+  $("perkList").innerHTML = state.perks.map((p) => `<span>${icon(PERK_ICON[p], 22)}${PERKS[p].name}</span>`).join("");
 
   // Pace: level chip + progress to the next level.
   const level = levelOf(state);
@@ -244,34 +225,33 @@ function render() {
   $("lvlBar").style.width = `${Math.round(progress * 100)}%`;
   renderSchedule(level);
 
-  // Hot streak.
-  $("mult").textContent = `Streak ×${streakMultiplier(state.streak + 1)}`;
-  $("mult").title = "Merge on moves in a row to multiply your points";
+  // Combo: only visible while it's going.
+  const combo = $("combo");
+  combo.hidden = state.streak < 2;
+  if (state.streak >= 2) combo.innerHTML = `${icon("flame", 18)}×${streakMultiplier(state.streak)}`;
   consoleEl.style.setProperty("--heat", String(Math.min(state.streak / 5, 1)));
 
   // Threat.
   const rockChip = $("rock");
   rockChip.hidden = state.rockIn === null;
   if (state.rockIn !== null) {
-    const per = state.rockTargets.length > 1 ? `${state.rockTargets.length} rocks` : "Rock";
-    rockChip.textContent = `${per} in ${state.rockIn}`;
+    const count = Math.max(state.rockTargets.length, stage.rocksPerDrop ?? 1);
+    rockChip.innerHTML = `${icon("rock", 20)}${count > 1 ? `×${count} ` : ""}in ${state.rockIn}`;
   }
   rockChip.classList.toggle("hot", state.rockIn !== null && state.rockIn <= 2);
   consoleEl.classList.toggle("danger", !state.over && emptyCells(state.board).length <= DANGER_AT);
 
   // Goal + tools.
   renderGoal();
-  $("hammerN").textContent = String(state.hammers);
-  $("swapN").textContent = String(state.swaps);
-  ($("hammer") as HTMLButtonElement).disabled = busy || state.hammers <= 0;
-  ($("swap") as HTMLButtonElement).disabled = busy || state.over || state.swaps <= 0 || state.current === state.next;
-  $("hammer").setAttribute("aria-pressed", String(aiming));
-  boardEl.classList.toggle("aiming", aiming);
+  renderTool("hammer", state.hammers, !busy && state.hammers > 0);
+  renderTool("bomb", state.bombs, !busy && state.bombs > 0);
+  renderTool("swap", state.swaps, !busy && !state.over && state.swaps > 0 && state.current !== state.next);
+  boardEl.classList.toggle("aiming", aim !== null);
+  if (aim !== "bomb") clearBlast();
 
   ($("undo") as HTMLButtonElement).disabled = !canUndo(state) || busy;
   $("oUndo").hidden = !canUndo(state);
-  $("oHammer").hidden = state.hammers <= 0;
-  $("oHammer").textContent = `Use a Hammer and keep going (${state.hammers} left)`;
+  $("oRescue").hidden = state.hammers + state.bombs <= 0;
   $("mute").textContent = muted ? "Sound off" : "Sound on";
   $("mute").setAttribute("aria-pressed", String(muted));
   renderLabel();
@@ -282,11 +262,9 @@ function render() {
 function start(mode: Mode) {
   state = newGame(mode, mode === "daily" ? dailySeed(today()) : randomSeed());
   busy = false;
-  aiming = false;
+  aim = null;
   bestAtStart = best;
   celebratedBest = false;
-  recordedRun = null;
-  lifetime = loadLifetime();
   shownScore = 0;
   $("score").textContent = "0";
   $("mDaily").setAttribute("aria-pressed", String(mode === "daily"));
@@ -297,7 +275,7 @@ function start(mode: Mode) {
   buildCells(sizeOf(state.board));
   track({ name: "game_start", mode });
   render();
-  renderTrophies();
+  renderCollection();
 }
 
 async function place(index: number) {
@@ -353,6 +331,7 @@ async function place(index: number) {
       vibrate([10, 20, 40]);
     }
   }
+  if (result.state.streak >= 3 && steps.length) toast(toastEl, `Combo ×${streakMultiplier(result.state.streak)}!`, 700);
 
   state = result.state;
   if (result.grew) await showGrowth(result);
@@ -374,10 +353,9 @@ async function place(index: number) {
   }
   if (!state.over && emptyCells(state.board).length <= DANGER_AT) setTimeout(heartbeat, 250);
 
-  handleGoal(result);
+  await handleGoal(result);
   if (!result.grew) celebrate(result.levelUp, result.level);
   else celebrateUnlocks();
-  awardTrophies();
 
   if (state.score > best) {
     best = state.score;
@@ -405,7 +383,7 @@ async function showGrowth(result: MoveResult) {
       c.style.animationDelay = "";
     }, 900);
   });
-  banner(bannerEl, `The board grows to ${grew.to}×${grew.to}!`, levelIntro(result.level), 2000);
+  banner(bannerEl, `The board grows to ${grew.to}×${grew.to}!`, levelIntro(result.level), 2000, icon("room", 44));
   fanfare();
   fx.confetti(90);
   vibrate([30, 40, 60]);
@@ -413,7 +391,42 @@ async function showGrowth(result: MoveResult) {
   await sleep(450);
 }
 
-function handleGoal(result: MoveResult) {
+/** A reward icon bursts out of the goal bar and flies into its toolbar button. */
+async function flyReward(reward: Reward) {
+  const from = $("goalReward").getBoundingClientRect();
+  const to = $(reward).getBoundingClientRect();
+  const el = document.createElement("div");
+  el.className = "fly";
+  el.innerHTML = icon(TOOL_ICON[reward], 44);
+  document.body.append(el);
+  const x0 = from.left + from.width / 2 - 22;
+  const y0 = from.top + from.height / 2 - 22;
+  const x1 = to.left + to.width / 2 - 22;
+  const y1 = to.top + to.height / 2 - 22;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced && el.animate) {
+    const anim = el.animate(
+      [
+        { transform: `translate(${x0}px, ${y0}px) scale(.4) rotate(0deg)`, opacity: 0 },
+        { transform: `translate(${x0}px, ${y0 - 40}px) scale(1.8) rotate(-12deg)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - 60}px) scale(1.4) rotate(8deg)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${x1}px, ${y1}px) scale(.7) rotate(0deg)`, opacity: 1 },
+      ],
+      { duration: 900, easing: "cubic-bezier(.45,0,.3,1)" },
+    );
+    await anim.finished.catch(() => undefined);
+  }
+  el.remove();
+  const tool = $(reward);
+  tool.classList.remove("gain");
+  void tool.offsetWidth;
+  tool.classList.add("gain");
+  const p = centerOf(tool, boardEl.parentElement!, 40);
+  fx.burst(p.x, p.y, "#ffd84d", 26, 1);
+  chime();
+}
+
+async function handleGoal(result: MoveResult) {
   const gr = result.goalResult;
   const bar = $("goal");
   if (gr?.status === "done") {
@@ -421,18 +434,17 @@ function handleGoal(result: MoveResult) {
     bar.classList.remove("win");
     void bar.offsetWidth;
     bar.classList.add("win");
-    toast(toastEl, `Goal done! ${rewardText(g)}`, 1100);
     fanfare();
     vibrate([20, 30, 50]);
-    const tool = g.reward === "hammer" ? $("hammer") : g.reward === "swap" ? $("swap") : null;
-    if (tool) {
-      tool.classList.remove("gain");
-      void tool.offsetWidth;
-      tool.classList.add("gain");
-    }
-    const r = bar.getBoundingClientRect();
-    const h = consoleEl.getBoundingClientRect();
-    if (g.reward === "points") floatText(consoleEl, r.left - h.left + r.width / 2, r.top - h.top, `+${g.bonus}`, true);
+    banner(bannerEl, `You won a ${rewardText(g)}!`, toolHint(g.reward), 1500, icon(TOOL_ICON[g.reward], 44));
+    // Show the reward on the bar for the flight, then the bar clears.
+    bar.classList.remove("idle");
+    $("goalIcon").innerHTML = icon(GOAL_ICON[g.kind], 22);
+    $("goalText").textContent = "Goal complete!";
+    $("goalLeft").textContent = "";
+    $("goalBar").style.width = "100%";
+    $("goalReward").innerHTML = icon(TOOL_ICON[g.reward], 24);
+    await flyReward(g.reward);
     track({ name: "goal_done", kind: g.kind, reward: g.reward });
   } else if (gr?.status === "failed") {
     toast(toastEl, "Goal missed", 800);
@@ -446,19 +458,23 @@ function handleGoal(result: MoveResult) {
   }
 }
 
+function toolHint(r: Reward) {
+  return r === "hammer" ? "Smash any rock or tile." : r === "bomb" ? "Blow up a 3×3 area." : "Trade your Now and Next tiles.";
+}
+
 function levelIntro(level: number): string {
   const s = STAGES.find((x) => x.level === level)!;
   const prev = STAGES.find((x) => x.level === level - 1)!;
   const fresh = s.odds.map(([t]) => t).filter((t) => !prev.odds.some(([u]) => u === t));
   const tiles = fresh.length ? `${fresh.join(", ")}s join the deck. ` : "";
-  if (prev.rockEvery === null && s.rockEvery) return `Rocks start falling! Merge right next to a rock to smash it.`;
-  if ((s.rocksPerDrop ?? 1) > 1) return `Rock storm: ${rockText(s)}. Survive as long as you can!`;
+  if (prev.rockEvery === null && s.rockEvery) return "Rocks start falling! Merge right next to a rock to smash it.";
+  if ((s.rocksPerDrop ?? 1) > (prev.rocksPerDrop ?? 1)) return `Rock storm: ${rockText(s)}. Survive!`;
   return `${tiles}Now ${rockText(s)}.`;
 }
 
 function celebrate(levelUp: boolean, level: number) {
   if (levelUp) {
-    banner(bannerEl, `Level ${level}`, levelIntro(level));
+    banner(bannerEl, `Level ${level}`, levelIntro(level), 1600, icon("rock", 44));
     fanfare();
     fx.confetti(70);
     track({ name: "level_up", level, moves: state.moves });
@@ -471,11 +487,12 @@ function celebrateUnlocks() {
   const discovered = load<number>("discovered", 3);
   if (state.topTile > discovered) {
     save("discovered", state.topTile);
-    banner(bannerEl, "New tile unlocked!", `You made your first ${state.topTile}. Can you reach ${state.topTile + 1}?`);
+    banner(bannerEl, `New tile: ${state.topTile}!`, `Added to your collection. Can you make a ${state.topTile + 1}?`, 1800, icon("tileUp", 44));
     fanfare();
     fx.confetti(90);
     vibrate([30, 40, 60]);
     track({ name: "tile_unlocked", tile: state.topTile });
+    renderCollection();
     return;
   }
   if (!celebratedBest && bestAtStart > 0 && state.score > bestAtStart) {
@@ -483,14 +500,6 @@ function celebrateUnlocks() {
     toast(toastEl, "New best!", 1100);
     fx.confetti(40);
   }
-}
-
-function awardTrophies() {
-  const fresh = checkTrophies(lifetime, runStats());
-  if (!fresh.length) return;
-  banner(bannerEl, "Trophy unlocked!", fresh.map((t) => `${t.name}: ${t.text}`).join(" · "), 2000);
-  fresh.forEach((t) => track({ name: "trophy", id: t.id }));
-  renderTrophies();
 }
 
 function showPerks() {
@@ -502,6 +511,7 @@ function showPerks() {
     ...offer.map((id) => {
       const b = document.createElement("button");
       b.className = "perkcard";
+      b.innerHTML = icon(PERK_ICON[id], 48);
       const name = document.createElement("b");
       name.textContent = PERKS[id].name;
       const text = document.createElement("span");
@@ -520,8 +530,9 @@ function pickPerk(id: PerkId, offer: PerkId[]) {
   if (!next) return;
   state = next;
   $("perk").hidden = true;
-  toast(toastEl, PERKS[id].name, 900);
-  blip(4);
+  banner(bannerEl, PERKS[id].name, id === "toolkit" ? "One of each tool!" : "Active for the rest of this game.", 1200, icon(PERK_ICON[id], 44));
+  if (id === "toolkit") chime();
+  else blip(4);
   track({ name: "perk_chosen", perk: id, offered: offer });
   render();
   if (state.over) setTimeout(gameOver, 300);
@@ -536,20 +547,13 @@ function gameOver() {
     if (!days.includes(n)) save("days", [...days, n].slice(-60));
     streak = currentDayStreak();
   }
-  const run = runStats();
-  lifetime = recordGame(run, recordedRun, streak);
-  recordedRun = run;
-  awardTrophies();
-
   $("oScore").textContent = String(state.score);
-  $("oSub").textContent = `Level ${levelOf(state)} · ${sizeOf(state.board)}×${sizeOf(state.board)} board · top tile ${state.topTile} · ${state.goalsDone} goals · ${state.rocksSmashed} rocks smashed`;
+  $("oSub").textContent = `Level ${levelOf(state)} · top tile ${state.topTile} · ${state.goalsDone} goals`;
   const badge = $("oBadge");
   if (state.mode === "daily") {
     badge.hidden = false;
     badge.textContent =
-      streak > 1
-        ? `${streak}-day streak! Keep it alive with Daily #${dailyNumber(d) + 1} tomorrow`
-        : `Come back tomorrow for Daily #${dailyNumber(d) + 1} to start a streak`;
+      streak > 1 ? `${streak} days in a row! Come back tomorrow for Daily #${dailyNumber(d) + 1}` : `New Daily tomorrow: #${dailyNumber(d) + 1}`;
   } else if (celebratedBest) {
     badge.hidden = false;
     badge.textContent = "New personal best!";
@@ -568,41 +572,64 @@ function gameOver() {
     rocksSmashed: state.rocksSmashed,
   });
   render();
+  renderCollection();
   overEl.hidden = false;
-  (state.hammers > 0 ? $("oHammer") : $("again")).focus();
+  (state.hammers + state.bombs > 0 ? $("oRescue") : $("again")).focus();
 }
 
-/* ---------- Boosters ---------- */
+/* ---------- Tools ---------- */
 
-function toggleHammer() {
-  if (busy || state.hammers <= 0) return;
-  aiming = !aiming;
-  if (aiming) toast(toastEl, "Tap a rock or tile to smash it", 1200);
+function toggleAim(tool: "hammer" | "bomb") {
+  const count = tool === "hammer" ? state.hammers : state.bombs;
+  if (busy || count <= 0) return;
+  aim = aim === tool ? null : tool;
+  if (aim) toast(toastEl, aim === "hammer" ? "Tap a rock or tile to smash it" : "Tap where to drop the bomb", 1200);
   render();
 }
 
-async function hammerAt(index: number) {
+function clearBlast() {
+  for (const c of cells) c.classList.remove("blast");
+}
+
+function previewBlast(i: number) {
+  clearBlast();
+  if (aim !== "bomb") return;
+  for (const c of blastArea(i, sizeOf(state.board))) cells[c].classList.add("blast");
+}
+
+async function useToolAt(index: number) {
+  const tool = aim!;
   const wasOver = state.over;
-  const next = useHammer(state, index);
+  const next = tool === "hammer" ? useHammer(state, index) : useBomb(state, index);
   if (!next) {
-    toast(toastEl, "Tap a rock or a tile", 700);
+    toast(toastEl, tool === "hammer" ? "Tap a rock or a tile" : "Nothing to blow up there", 800);
     return;
   }
   busy = true;
-  aiming = false;
-  const cell = cells[index];
-  const wasRock = state.board[index] === ROCK;
-  cell.classList.add("smash");
-  const p = fxAt(index);
-  fx.burst(p.x, p.y, wasRock ? ROCK_COLOR : tileColor(state.board[index]), 26, 1.4);
-  crack();
+  aim = null;
+  const area = tool === "hammer" ? [index] : blastArea(index, sizeOf(state.board)).filter((c) => state.board[c] !== 0);
+  for (const c of area) {
+    cells[c].classList.add("smash");
+    const p = fxAt(c);
+    fx.burst(p.x, p.y, state.board[c] === ROCK ? ROCK_COLOR : tileColor(state.board[c]), tool === "bomb" ? 18 : 26, tool === "bomb" ? 1.7 : 1.4);
+  }
+  if (tool === "bomb") {
+    boom();
+    const flash = document.createElement("div");
+    flash.className = "flash";
+    consoleEl.append(flash);
+    setTimeout(() => flash.remove(), 400);
+    vibrate([40, 30, 80]);
+  } else {
+    crack();
+    vibrate([20, 30, 40]);
+  }
   shake(consoleEl);
-  vibrate([20, 30, 40]);
-  await sleep(260);
-  cell.classList.remove("smash");
+  await sleep(tool === "bomb" ? 320 : 260);
+  for (const c of area) cells[c].classList.remove("smash");
   state = next;
   busy = false;
-  track({ name: "booster_used", booster: "hammer", rescue: wasOver });
+  track({ name: "booster_used", booster: tool, rescue: wasOver });
   if (wasOver) toast(toastEl, "Saved! Keep going", 1000);
   render();
 }
@@ -622,7 +649,7 @@ function doSwap() {
 async function watchAdThenUndo() {
   if (busy || !canUndo(state)) return;
   busy = true;
-  aiming = false;
+  aim = null;
   overEl.hidden = true;
   render();
   const rewarded = await ads.showRewarded();
@@ -641,7 +668,7 @@ function openTutorial() {
     { step: $("howStep"), title: $("howTitle"), demo: $("howDemo"), text: $("howText"), next: $<HTMLButtonElement>("howNext") },
     tileColor,
     () => {
-      save("tutorial-v3", true);
+      save("tutorial-v4", true);
       track({ name: "tutorial_done" });
     },
   );
@@ -653,15 +680,21 @@ boardEl.addEventListener("click", (e) => {
   const cell = (e.target as HTMLElement).closest<HTMLElement>(".cell");
   if (!cell) return;
   const i = Number(cell.dataset.i);
-  if (aiming) hammerAt(i);
+  if (aim) useToolAt(i);
   else place(i);
 });
-$("hammer").addEventListener("click", toggleHammer);
+boardEl.addEventListener("pointerover", (e) => {
+  const cell = (e.target as HTMLElement).closest<HTMLElement>(".cell");
+  if (cell && aim === "bomb") previewBlast(Number(cell.dataset.i));
+});
+boardEl.addEventListener("pointerleave", clearBlast);
+$("hammer").addEventListener("click", () => toggleAim("hammer"));
+$("bomb").addEventListener("click", () => toggleAim("bomb"));
 $("swap").addEventListener("click", doSwap);
-$("oHammer").addEventListener("click", () => {
+$("oRescue").addEventListener("click", () => {
   overEl.hidden = true;
-  aiming = true;
-  toast(toastEl, "Tap a rock or tile to smash it", 1400);
+  aim = state.bombs > 0 ? "bomb" : "hammer";
+  toast(toastEl, aim === "bomb" ? "Tap where to drop the bomb" : "Tap a rock or tile to smash it", 1400);
   render();
 });
 $("mDaily").addEventListener("click", () => start("daily"));
@@ -688,11 +721,11 @@ $("share").addEventListener("click", async () => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && aiming) {
-    aiming = false;
+  if (e.key === "Escape" && aim) {
+    aim = null;
     render();
   }
 });
 
 start("daily");
-if (!load<boolean>("tutorial-v3", false)) openTutorial();
+if (!load<boolean>("tutorial-v4", false)) openTutorial();

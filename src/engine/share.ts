@@ -15,7 +15,7 @@ export function shareText(state: GameState, date: Date, opts: { url?: string; da
   if (state.rocksSmashed > 0) extras.push(`🪨 ${state.rocksSmashed} rocks smashed`);
   if (state.goalsDone > 0) extras.push(`🎯 ${state.goalsDone} goals`);
   if (extras.length) lines.push(extras.join(" · "));
-  if (state.mode === "daily" && opts.dayStreak && opts.dayStreak > 1) lines.push(`🔥 ${opts.dayStreak}-day streak`);
+  if (state.mode === "daily" && opts.dayStreak && opts.dayStreak > 1) lines.push(`🔥 ${opts.dayStreak} days in a row`);
   if (opts.url) lines.push(opts.url);
   return lines.join("\n");
 }

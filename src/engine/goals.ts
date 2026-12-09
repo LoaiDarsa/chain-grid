@@ -9,8 +9,9 @@
 import type { MergeStep } from "./board";
 import { nextRandom, type RngState } from "./rng";
 
-export type GoalKind = "make" | "smash" | "chain" | "big" | "streak" | "score" | "room";
-export type Reward = "hammer" | "swap" | "points";
+export type GoalKind = "make" | "smash" | "chain" | "streak" | "score" | "room";
+/** Goals always pay out a tool, so a reward is something you can see and use. */
+export type Reward = "hammer" | "bomb" | "swap";
 
 export interface Goal {
   kind: GoalKind;
@@ -19,8 +20,6 @@ export interface Goal {
   movesLeft: number;
   window: number;
   reward: Reward;
-  /** Points awarded for a "points" reward. */
-  bonus: number;
 }
 
 export type GoalStatus = "active" | "done" | "failed";
@@ -44,12 +43,13 @@ type Pool = ReadonlyArray<readonly [GoalKind, number]>;
 const POOLS: Record<number, Pool> = {
   1: [["make", 3], ["streak", 2], ["score", 120]],
   2: [["make", 4], ["smash", 1], ["chain", 2], ["streak", 2], ["score", 250]],
-  3: [["make", 4], ["smash", 2], ["chain", 2], ["big", 4], ["streak", 3], ["score", 400], ["room", 14]],
-  4: [["make", 5], ["smash", 2], ["chain", 2], ["big", 4], ["streak", 3], ["score", 600], ["room", 14]],
-  5: [["make", 5], ["smash", 3], ["chain", 2], ["big", 4], ["streak", 3], ["score", 800], ["room", 20]],
+  3: [["make", 4], ["smash", 2], ["chain", 2], ["streak", 3], ["score", 400], ["room", 14]],
+  4: [["make", 5], ["smash", 2], ["chain", 2], ["streak", 3], ["score", 600], ["room", 14]],
+  5: [["make", 5], ["smash", 3], ["chain", 2], ["streak", 3], ["score", 800], ["room", 20]],
 };
 const WINDOW: Record<number, number> = { 1: 10, 2: 12, 3: 12, 4: 12, 5: 12 };
-const REWARDS: Reward[] = ["hammer", "swap", "points"];
+/** Bombs are the big prize, so they are rarer: 40% Hammer, 40% Swap, 20% Bomb. */
+const REWARDS: Reward[] = ["hammer", "hammer", "swap", "swap", "bomb"];
 
 function pick<T>(rng: RngState, items: readonly T[]): [T, RngState] {
   const [r, next] = nextRandom(rng);
@@ -64,7 +64,7 @@ export function makeGoal(rng: RngState, level: number): [Goal, RngState] {
   [[kind, target], rng] = pick(rng, pool);
   [reward, rng] = pick(rng, REWARDS);
   const window = WINDOW[Math.min(Math.max(level, 1), 5)];
-  return [{ kind, target, progress: 0, movesLeft: window, window, reward, bonus: 100 * level }, rng];
+  return [{ kind, target, progress: 0, movesLeft: window, window, reward }, rng];
 }
 
 /** Apply one move to a goal. Returns the updated goal and whether it is done, failed or still running. */
@@ -79,9 +79,6 @@ export function progressGoal(goal: Goal, f: MoveFacts): { goal: Goal; status: Go
       break;
     case "chain":
       progress = Math.max(progress, f.steps.length);
-      break;
-    case "big":
-      progress = Math.max(progress, ...f.steps.map((s) => s.group.length), 0);
       break;
     case "streak":
       progress = f.streak;
@@ -107,10 +104,8 @@ export function goalText(g: Pick<Goal, "kind" | "target">): string {
       return g.target === 1 ? "Smash a rock" : `Smash ${g.target} rocks`;
     case "chain":
       return `Chain ×${g.target}`;
-    case "big":
-      return `Merge ${g.target}+ at once`;
     case "streak":
-      return `Merge ${g.target} in a row`;
+      return `Combo ×${g.target}`;
     case "score":
       return `Score ${g.target}`;
     case "room":
@@ -118,6 +113,7 @@ export function goalText(g: Pick<Goal, "kind" | "target">): string {
   }
 }
 
-export function rewardText(g: Pick<Goal, "reward" | "bonus">): string {
-  return g.reward === "hammer" ? "Hammer" : g.reward === "swap" ? "Swap" : `+${g.bonus} points`;
+export const REWARD_NAMES: Record<Reward, string> = { hammer: "Hammer", bomb: "Bomb", swap: "Swap" };
+export function rewardText(g: Pick<Goal, "reward">): string {
+  return REWARD_NAMES[g.reward];
 }

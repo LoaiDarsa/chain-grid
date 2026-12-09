@@ -36,7 +36,8 @@ export const STAGES: ReadonlyArray<Stage> = [
   { level: 3, fromDeal: 22, boardSize: 6, rockEvery: 2, odds: [[1, 0.33], [2, 0.3], [3, 0.22], [4, 0.15]] },
   { level: 4, fromDeal: 40, boardSize: 6, rockEvery: 2, odds: [[1, 0.3], [2, 0.28], [3, 0.22], [4, 0.15], [5, 0.05]] },
   { level: 5, fromDeal: 60, boardSize: 7, rockEvery: 1, odds: [[1, 0.28], [2, 0.26], [3, 0.22], [4, 0.16], [5, 0.08]] },
-  { level: 6, fromDeal: 85, boardSize: 7, rockEvery: 1, rocksPerDrop: 2, odds: [[1, 0.26], [2, 0.25], [3, 0.22], [4, 0.17], [5, 0.1]] },
+  { level: 6, fromDeal: 80, boardSize: 7, rockEvery: 1, rocksPerDrop: 2, odds: [[1, 0.26], [2, 0.25], [3, 0.22], [4, 0.17], [5, 0.1]] },
+  { level: 7, fromDeal: 105, boardSize: 7, rockEvery: 1, rocksPerDrop: 3, odds: [[1, 0.26], [2, 0.25], [3, 0.22], [4, 0.17], [5, 0.1]] },
 ];
 
 export function stageFor(dealIndex: number): Stage {

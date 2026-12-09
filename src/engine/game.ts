@@ -1,4 +1,5 @@
 import {
+  blastArea,
   emptyBoard,
   emptyCells,
   growBoard,
@@ -65,6 +66,7 @@ interface Core {
   /** Perks offered after the board grew; the player must pick one before the next move. */
   perkOffer: PerkId[] | null;
   hammers: number;
+  bombs: number;
   swaps: number;
 }
 
@@ -98,8 +100,6 @@ export interface MoveResult {
   goalResult: { goal: Goal; status: "done" | "failed" } | null;
   /** A goal that appeared on this move. */
   newGoal: Goal | null;
-  /** Points from a completed goal's reward. */
-  goalBonus: number;
 }
 
 /** Current level: the stage of the most recently dealt tile. */
@@ -140,6 +140,7 @@ export function newGame(mode: Mode, seed: RngState): GameState {
     perks: [],
     perkOffer: null,
     hammers: 0,
+    bombs: 0,
     swaps: 0,
     undosLeft: UNDOS_PER_GAME,
     previous: null,
@@ -201,8 +202,7 @@ export function playMove(state: GameState, at: number): MoveResult | null {
   const placedTile = state.current;
   const merged = placeAndResolve(state.board, at, placedTile, { smashDiagonal: has(state, "breaker") });
   const { steps } = merged;
-  const bigBonus = has(state, "bigMerge") ? steps.filter((s) => s.group.length >= 4).reduce((n, s) => n + s.points, 0) : 0;
-  const basePoints = merged.points + bigBonus;
+  const basePoints = merged.points;
 
   // Streak (with the optional Streak Shield).
   let streak: number;
@@ -257,8 +257,8 @@ export function playMove(state: GameState, at: number): MoveResult | null {
   let goalGap = state.goalGap;
   let goalsDone = state.goalsDone;
   let hammers = state.hammers;
+  let bombs = state.bombs;
   let swaps = state.swaps;
-  let goalBonus = 0;
   let goalResult: MoveResult["goalResult"] = null;
   let newGoal: Goal | null = null;
   if (goal) {
@@ -269,8 +269,8 @@ export function playMove(state: GameState, at: number): MoveResult | null {
       if (r.status === "done") {
         goalsDone++;
         if (r.goal.reward === "hammer") hammers = Math.min(hammers + 1, MAX_BOOSTERS);
-        else if (r.goal.reward === "swap") swaps = Math.min(swaps + 1, MAX_BOOSTERS);
-        else goalBonus = r.goal.bonus;
+        else if (r.goal.reward === "bomb") bombs = Math.min(bombs + 1, MAX_BOOSTERS);
+        else swaps = Math.min(swaps + 1, MAX_BOOSTERS);
       }
       goal = null;
       goalGap = GOAL_GAP;
@@ -289,7 +289,7 @@ export function playMove(state: GameState, at: number): MoveResult | null {
     dealt,
     current: state.next,
     next: newNext,
-    score: state.score + points + goalBonus,
+    score: state.score + points,
     moves: state.moves + 1,
     topTile,
     longestChain: Math.max(state.longestChain, steps.length),
@@ -305,6 +305,7 @@ export function playMove(state: GameState, at: number): MoveResult | null {
     goalsDone,
     perkOffer,
     hammers,
+    bombs,
     swaps,
     previous: core(state),
     over: isFull(board),
@@ -324,20 +325,43 @@ export function playMove(state: GameState, at: number): MoveResult | null {
     rocksSmashed,
     goalResult,
     newGoal,
-    goalBonus,
   };
 }
 
-/** Pick one of the offered perks. Toolkit pays out immediately. */
+/** Pick one of the offered perks. Toolkit pays out one of each tool immediately. */
 export function choosePerk(state: GameState, perk: PerkId): GameState | null {
   if (!state.perkOffer?.includes(perk)) return null;
   const toolkit = perk === "toolkit";
+  const add = (n: number) => (toolkit ? Math.min(n + 1, MAX_BOOSTERS) : n);
   return {
     ...state,
     perks: toolkit ? state.perks : [...state.perks, perk],
     perkOffer: null,
-    hammers: toolkit ? Math.min(state.hammers + 2, MAX_BOOSTERS) : state.hammers,
-    swaps: toolkit ? Math.min(state.swaps + 1, MAX_BOOSTERS) : state.swaps,
+    hammers: add(state.hammers),
+    bombs: add(state.bombs),
+    swaps: add(state.swaps),
+  };
+}
+
+/** Bomb: clear the target square and everything around it (3×3). Not a move. Works even on a full board. */
+export function useBomb(state: GameState, cell: number): GameState | null {
+  if (state.bombs <= 0 || state.perkOffer || cell < 0 || cell >= state.board.length) return null;
+  const area = blastArea(cell, sizeOf(state.board));
+  if (area.every((c) => state.board[c] === 0)) return null;
+  const board = state.board.slice();
+  let rocks = 0;
+  for (const c of area) {
+    if (board[c] === ROCK) rocks++;
+    board[c] = 0;
+  }
+  return {
+    ...state,
+    board,
+    bombs: state.bombs - 1,
+    rocksSmashed: state.rocksSmashed + rocks,
+    rockTargets: state.rockTargets,
+    previous: core(state),
+    over: false,
   };
 }
 

@@ -1,9 +1,11 @@
-/** First-visit "How to play": short cards with tiny tile demos. */
+/** First-visit "How to play": short cards with tiny tile demos and icons. */
+import { icon, type IconName } from "./icons";
+
 interface Card {
   title: string;
   text: string;
-  /** Tiles to show; 0 = empty cell, -1 = arrow, -2 = rock. */
-  demo: number[];
+  /** Tiles to show; 0 = empty cell, -1 = arrow, -2 = rock, or an icon name. */
+  demo: Array<number | IconName>;
 }
 
 const CARDS: Card[] = [
@@ -18,19 +20,19 @@ const CARDS: Card[] = [
     demo: [1, 1, 1, -1, 2],
   },
   {
-    title: "Chain it, streak it",
-    text: "A new tile can merge again for a chain. Merge on moves in a row to build a streak worth up to ×3 points.",
-    demo: [2, 2, 1, -1, 3],
+    title: "Chain it, combo it",
+    text: "A new tile can merge again for a chain. Merge on several moves in a row for a Combo: up to ×3 points.",
+    demo: [2, 2, 1, -1, 3, "flame"],
   },
   {
     title: "Watch out for rocks",
-    text: "From Level 2 rocks fall, faster every level. The pulsing square shows where the next one lands. Merge right next to a rock to smash it. Fill the board and it's game over.",
+    text: "From Level 2 rocks fall, faster every level. A pulsing red square shows where the next one lands. Merge right next to a rock to smash it. Fill the board and it's over.",
     demo: [-2, 1, 1, 1, -1, 2],
   },
   {
-    title: "Goals, tools and a growing board",
-    text: "Goals pop up as you play. Beat one before its moves run out to win a Hammer (smash any rock or tile) or a Swap (trade Now and Next). The board grows bigger twice, and each time you pick a perk.",
-    demo: [3, 3, 3, -1, 4],
+    title: "Win tools from goals",
+    text: "Beat a goal before its moves run out to win a tool. Hammer smashes one square, Bomb blows up a 3×3 area, Swap trades Now and Next. The board also grows twice, and each time you pick a perk.",
+    demo: ["target", -1, "hammer", "bomb", "swap"],
   },
 ];
 
@@ -49,6 +51,10 @@ export function showTutorial(
     els.demo.replaceChildren(
       ...card.demo.map((v) => {
         const el = document.createElement("span");
+        if (typeof v === "string") {
+          el.innerHTML = icon(v, 48);
+          return el;
+        }
         if (v === -1) {
           el.className = "arrow";
           el.textContent = "→";

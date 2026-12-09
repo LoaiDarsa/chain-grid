@@ -27,6 +27,7 @@ import {
   REVEAL_ROCK_AT,
   streakMultiplier,
   undo,
+  useBomb,
   useHammer,
   useSwap,
   type GameState,
@@ -358,7 +359,7 @@ describe("game", () => {
   it("builds a spoiler-free share text", () => {
     const s = { ...newGame("daily", 1), score: 1230, topTile: 5, longestChain: 3, rocksSmashed: 4, goalsDone: 2 };
     const text = shareText(s, new Date(2026, 11, 9), { dayStreak: 4 });
-    for (const bit of ["Daily #9", "Score 1230", "×3", "4-day streak", "4 rocks", "2 goals"]) expect(text).toContain(bit);
+    for (const bit of ["Daily #9", "Score 1230", "×3", "4 days in a row", "4 rocks", "2 goals"]) expect(text).toContain(bit);
   });
 });
 
@@ -399,17 +400,17 @@ describe("board growth and perks", () => {
   });
 
   it("offers perks the player doesn't own (Toolkit can repeat)", () => {
-    const [offer] = offerPerks(9, ["breaker", "shield", "slowRocks"]);
+    const [offer] = offerPerks(9, ["breaker", "shield"]);
     expect(offer).toHaveLength(3);
-    for (const p of offer) expect(["bigMerge", "lookout", "toolkit"]).toContain(p);
+    for (const p of offer) expect(["slowRocks", "lookout", "toolkit"]).toContain(p);
     const [all] = offerPerks(9, PERK_IDS);
     expect(all).toEqual(["toolkit"]);
   });
 
-  it("Toolkit gives boosters, other perks are kept", () => {
+  it("Toolkit gives one of each tool, other perks are kept", () => {
     const base: GameState = { ...newGame("endless", 1), perkOffer: ["toolkit", "shield", "lookout"] };
     const t = choosePerk(base, "toolkit")!;
-    expect([t.hammers, t.swaps, t.perks]).toEqual([2, 1, []]);
+    expect([t.hammers, t.bombs, t.swaps, t.perks]).toEqual([1, 1, 1, []]);
     expect(choosePerk(base, "shield")!.perks).toEqual(["shield"]);
     expect(choosePerk(base, "breaker")).toBeNull();
   });
@@ -422,14 +423,6 @@ describe("board growth and perks", () => {
     expect(s.streak).toBe(1);
     s = playMove({ ...s, current: 4 }, 20)!.state; // second miss, streak ends
     expect(s.streak).toBe(0);
-  });
-
-  it("Big Merges doubles the points of 4+ tile merges", () => {
-    const b = board(["1....", "1....", ".1...", ".....", "....."]);
-    const plain = playMove({ ...newGame("endless", 5), board: b, current: 1 }, 10)!;
-    const big = playMove({ ...newGame("endless", 5), board: b, current: 1, perks: ["bigMerge"] }, 10)!;
-    expect(plain.steps[0].group).toHaveLength(4);
-    expect(big.basePoints).toBe(plain.basePoints * 2);
   });
 
   it("Slow Rocks and Lookout change the rock timing", () => {
@@ -447,8 +440,15 @@ describe("board growth and perks", () => {
 
 describe("goals", () => {
   const facts = (over: Partial<Parameters<typeof progressGoal>[1]> = {}) => ({ steps: [], points: 0, streak: 0, empties: 10, ...over });
-  const g = (kind: Goal["kind"], target: number, window = 5): Goal => ({ kind, target, progress: 0, movesLeft: window, window, reward: "hammer", bonus: 100 });
+  const g = (kind: Goal["kind"], target: number, window = 5): Goal => ({ kind, target, progress: 0, movesLeft: window, window, reward: "hammer" });
   const merge = (to: number, size = 3, smashed: number[] = []) => ({ group: Array.from({ length: size }, (_, i) => i), at: 0, from: to - 1, to, chain: 1, smashed, points: 10 });
+
+  it("always reward a tool", () => {
+    for (let seed = 1; seed < 200; seed++) {
+      const [goal] = makeGoal(seed, 1 + (seed % 5));
+      expect(["hammer", "bomb", "swap"]).toContain(goal.reward);
+    }
+  });
 
   it("are deterministic for a seed and level", () => {
     expect(makeGoal(123, 3)).toEqual(makeGoal(123, 3));
@@ -464,7 +464,6 @@ describe("goals", () => {
     expect([sm.status, sm.goal.progress]).toEqual(["active", 1]);
     expect(progressGoal(sm.goal, facts({ steps: [merge(2, 3, [6])] })).status).toBe("done");
     expect(progressGoal(g("chain", 2), facts({ steps: [merge(2), { ...merge(3), chain: 2 }] })).status).toBe("done");
-    expect(progressGoal(g("big", 4), facts({ steps: [merge(2, 4)] })).status).toBe("done");
     expect(progressGoal(g("streak", 3), facts({ streak: 3 })).status).toBe("done");
     expect(progressGoal(g("score", 100), facts({ points: 120 })).status).toBe("done");
     expect(progressGoal(g("room", 12), facts({ empties: 12 })).status).toBe("done");
@@ -496,6 +495,17 @@ describe("boosters", () => {
     expect([s.board[7], s.hammers, s.over, s.rocksSmashed, s.moves, s.dealt]).toEqual([0, 0, false, 1, full.moves, full.dealt]);
     expect(useHammer(s, 3)).toBeNull(); // no hammers left
     expect(useHammer({ ...s, hammers: 1 }, 7)).toBeNull(); // empty square
+  });
+
+  it("Bomb clears a 3×3 area (smaller at edges), isn't a move, and can rescue a full board", () => {
+    const full: GameState = { ...newGame("endless", 3), board: Array(25).fill(2).map((v, i) => (i === 6 || i === 24 ? ROCK : v)), over: true, bombs: 1 };
+    const s = useBomb(full, 12)!;
+    expect(emptyCells(s.board)).toEqual([6, 7, 8, 11, 12, 13, 16, 17, 18]);
+    expect([s.bombs, s.over, s.rocksSmashed, s.moves]).toEqual([0, false, 1, full.moves]);
+    const corner = useBomb({ ...full, bombs: 1 }, 0)!;
+    expect(emptyCells(corner.board)).toEqual([0, 1, 5, 6]);
+    expect(useBomb({ ...newGame("endless", 3), bombs: 1 }, 12)).toBeNull(); // nothing to blow up
+    expect(useBomb({ ...full, bombs: 0 }, 12)).toBeNull();
   });
 
   it("Swap exchanges Now and Next without touching the dealer", () => {

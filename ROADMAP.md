@@ -13,7 +13,8 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Suspense update: rocks with countdown + revealed landing square, smashing, 5 levels, danger mode, heartbeat
 - [x] Balance simulator (`npm run sim`)
 - [x] Step-up update: growing board (5→6→7), goals with rewards, Hammer/Swap tools, perks, rock storm, trophies
-- [ ] Loai playtests the step-up update and gives feedback on feel
+- [x] Loai playtest → simplify: collection instead of trophies, Combo naming, icons, Bomb, reward fly-in
+- [ ] Loai playtests the simplified build; next candidates: background music that speeds up with level, theme pass
 
 ## Milestone 2: Make it ours and make it stick
 - [x] Twist chosen: rocks + growing board + goals/perks ("survive and grow")
@@ -23,7 +24,7 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Daily streak counter (in label, game-over and share text)
 - [ ] Daily: one attempt per day, countdown to next puzzle
 - [ ] Juice pass 2: tile slide-in animation, better sound design, tune level thresholds after playtests
-- [ ] Settings: sound, reduced motion, colour-blind friendly tile palette
+- [ ] Settings: sound, music, reduced motion, colour-blind friendly tile palette
 
 ## Milestone 3: Measure
 - [ ] Privacy-friendly analytics (sessions, D1/D7 retention, where players quit)

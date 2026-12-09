@@ -16,7 +16,7 @@ export type GameEvent =
   | { name: "perk_chosen"; perk: string; offered: string[] }
   | { name: "goal_done"; kind: string; reward: string }
   | { name: "goal_failed"; kind: string }
-  | { name: "booster_used"; booster: "hammer" | "swap"; rescue: boolean }
+  | { name: "booster_used"; booster: "hammer" | "bomb" | "swap"; rescue: boolean }
   | { name: "trophy"; id: string };
 
 export function track(event: GameEvent): void {

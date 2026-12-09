@@ -75,6 +75,11 @@ export function diagonals(i: number, size: number): number[] {
   return out;
 }
 
+/** The cell plus everything around it (up to a 3×3 square), for the Bomb. */
+export function blastArea(i: number, size: number): number[] {
+  return [i, ...neighbors(i, size), ...diagonals(i, size)].sort((a, b) => a - b);
+}
+
 /** All cells connected to `start` that hold the same tile value (flood fill). */
 export function connectedGroup(board: Board, start: number): number[] {
   const value = board[start];

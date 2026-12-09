@@ -2,6 +2,24 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-09: Simpler screen, icons for everything, exciting rewards
+Loai's playtest: trophies and "weird streaks" felt complicated; rewards weren't exciting; suggested icons for
+helpers (like Brick Out does) so players learn them by sight.
+- **Removed trophies (15).** Replaced by a single "Your tiles" collection (tiles 1–9, locked ones shown with a lock).
+  Making a new tile was already the strongest moment; now it's the long-term goal too.
+- **One word per streak.** In-game multiplier is called **Combo** and only appears (flame badge by the score) while
+  active. The daily streak only appears on the game-over screen and share text as "N days in a row".
+- Fewer stats (no longest chain), shorter goal text, shorter fair-dealer text, dropped the Big Merges perk and the
+  "merge 4+ at once" goal.
+- **Icons**: one hand-drawn SVG per tool, goal kind, perk, rock and combo (`src/ui/icons.ts`), used on buttons, goal
+  bar, perk cards, banners and the tutorial.
+- **New tool: Bomb** (clears a 3×3 area; can rescue a full board). Goals now always pay a tool: 40% Hammer,
+  40% Swap, 20% Bomb (the big prize). Toolkit gives one of each.
+- **Reward moment**: "You won a Bomb!" banner with the icon, then the icon flies from the goal bar into its toolbar
+  button with sparkles and a chime.
+- Tools made games longer, so a Level 7 "mega storm" (3 rocks every move, from deal 105) caps marathon runs;
+  Level 6 storm moved to deal 80. Sim (600 games, both bots use rescues): casual median 82 moves, good median 129.
+
 ## 2026-12-09: Step-up update: growing board, goals, tools, perks, trophies, rock storm
 Loai asked for (1) a grid that grows over time and (2) small periodic targets, with features chosen from research.
 

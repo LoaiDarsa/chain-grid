@@ -25,7 +25,7 @@
   <main class="stage">
     <section class="console" id="console" aria-label="Game board">
       <div class="hud">
-        <div><small>Score</small><b id="score">0</b></div>
+        <div class="scorebox"><small>Score</small><b id="score">0</b><span class="combo" id="combo" hidden></span></div>
         <div class="slot"><small>Now</small><div id="cur" class="tile tnow"></div></div>
         <div class="slot"><small>Next</small><div id="nxt" class="tile tnext"></div></div>
         <div class="r"><small>Best</small><b id="best">0</b></div>
@@ -33,11 +33,11 @@
       <div class="meter">
         <span class="chip" id="lvl">Level 1</span>
         <div class="bar" aria-hidden="true"><i id="lvlBar"></i></div>
-        <span class="chip rockchip" id="rock" hidden>Rock in 6</span>
-        <span class="chip heat" id="mult">Streak ×1</span>
+        <span class="chip rockchip" id="rock" hidden></span>
       </div>
       <div class="goalbar" id="goal" aria-live="polite">
-        <span class="gtext" id="goalText">First goal in 3 moves</span>
+        <span class="gicon" id="goalIcon"></span>
+        <span class="gtext" id="goalText">First goal soon</span>
         <span class="gprog" aria-hidden="true"><i id="goalBar"></i></span>
         <span class="gleft" id="goalLeft"></span>
         <span class="greward" id="goalReward"></span>
@@ -47,8 +47,9 @@
         <canvas id="fx" aria-hidden="true"></canvas>
       </div>
       <div class="foot">
-        <button class="tool" id="hammer" aria-pressed="false" title="Smash one rock or tile">Hammer <b id="hammerN">0</b></button>
-        <button class="tool" id="swap" title="Swap Now and Next">Swap <b id="swapN">0</b></button>
+        <button class="tool" id="hammer" aria-pressed="false" aria-label="Hammer: smash one rock or tile"></button>
+        <button class="tool" id="bomb" aria-pressed="false" aria-label="Bomb: blow up a 3 by 3 area"></button>
+        <button class="tool" id="swap" aria-label="Swap: trade Now and Next"></button>
         <p class="lab" id="label"></p>
       </div>
       <div id="toast" class="toast" aria-live="polite"></div>
@@ -61,10 +62,9 @@
         <dl>
           <dt>Moves</dt><dd id="sMoves">0</dd>
           <dt>Top tile</dt><dd id="sTop">0</dd>
-          <dt>Longest chain</dt><dd id="sChain">0</dd>
           <dt>Goals done</dt><dd id="sGoals">0</dd>
         </dl>
-        <p class="perks" id="perkList"></p>
+        <div class="perks" id="perkList"></div>
         <button class="btn pri" id="undo">Undo move (watch ad)</button>
         <div class="row">
           <button class="btn sec" id="restart">Restart</button>
@@ -72,13 +72,14 @@
         </div>
       </div>
       <div class="card">
-        <h2>Trophies <span class="count" id="trophyCount">0/0</span></h2>
-        <details class="odds-details"><summary>See all trophies</summary><ul class="trophies" id="trophyList"></ul></details>
+        <h2>Your tiles</h2>
+        <div class="collection" id="collection"></div>
+        <p class="sub small" id="collectionNote"></p>
       </div>
       <div class="card">
         <h2>Fair dealer</h2>
-        <p class="fair">Tiles are random with fixed, published odds that change only with your level. Rocks land on random empty squares, shown before they fall. Goals and perk choices come from the same daily seed for everyone. Nothing depends on your score, your skill or which ad is loaded.</p>
-        <details class="odds-details"><summary>See all odds, rocks and board sizes</summary><div class="sched" id="sched"></div></details>
+        <p class="fair">Tiles and rocks are random with published odds, the same for everyone. Nothing depends on your score or on ads.</p>
+        <details class="odds-details"><summary>See the odds for each level</summary><div class="sched" id="sched"></div></details>
       </div>
     </aside>
   </main>
@@ -90,7 +91,7 @@
       <div class="final" id="oScore">0</div>
       <p class="sub" id="oSub"></p>
       <p class="badge" id="oBadge" hidden></p>
-      <button class="btn pri" id="oHammer" hidden>Use a Hammer and keep going</button>
+      <button class="btn pri" id="oRescue" hidden>Keep going with a tool</button>
       <pre id="shareOut"></pre>
       <button class="btn pri" id="share">Copy result to share</button>
       <button class="btn sec" id="oUndo">Undo move (watch ad)</button>
@@ -102,7 +103,6 @@
     <div class="modal perkmodal" role="dialog" aria-modal="true" aria-labelledby="perkTitle">
       <p class="step" id="perkSize">The board grew</p>
       <h2 id="perkTitle">Pick a perk</h2>
-      <p class="sub">It lasts for the rest of this game.</p>
       <div class="perkcards" id="perkCards"></div>
     </div>
   </div>

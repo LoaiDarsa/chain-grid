@@ -35,6 +35,20 @@ export function blip(step: number): void {
   withAudio((t) => tone(330 * Math.pow(1.26, step), t, 0.2));
 }
 
+/** Sparkly rising chime for rewards. */
+export function chime(): void {
+  withAudio((t) => [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.06, 0.3, 0.07, "triangle")));
+}
+
+/** Deep boom for the Bomb. */
+export function boom(): void {
+  withAudio((t) => {
+    tone(80, t, 0.5, 0.22, "sine");
+    tone(55, t + 0.03, 0.6, 0.18, "sine");
+    tone(300, t, 0.12, 0.08, "sawtooth");
+  });
+}
+
 /** Little rising arpeggio for level-ups and unlocks. */
 export function fanfare(): void {
   withAudio((t) => [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.25, 0.08, "square")));
@@ -97,10 +111,11 @@ export function toast(el: HTMLElement, text: string, ms = 750): void {
 }
 
 /** Big announcements play one at a time, in order, so they never overlap. */
-const bannerQueue: Array<{ el: HTMLElement; title: string; text: string; ms: number }> = [];
+const bannerQueue: Array<{ el: HTMLElement; title: string; text: string; ms: number; iconSvg?: string }> = [];
 let bannerBusy = false;
-export function banner(el: HTMLElement, title: string, text: string, ms = 1600): void {
-  bannerQueue.push({ el, title, text, ms });
+/** `iconSvg` must be one of our own static icons (never user or remote content). */
+export function banner(el: HTMLElement, title: string, text: string, ms = 1600, iconSvg?: string): void {
+  bannerQueue.push({ el, title, text, ms, iconSvg });
   if (!bannerBusy) nextBanner();
 }
 function nextBanner() {
@@ -110,8 +125,9 @@ function nextBanner() {
     return;
   }
   bannerBusy = true;
-  const { el, title, text, ms } = item;
+  const { el, title, text, ms, iconSvg } = item;
   el.replaceChildren();
+  if (iconSvg) el.insertAdjacentHTML("afterbegin", iconSvg);
   const b = document.createElement("b");
   b.textContent = title;
   el.append(b, text);

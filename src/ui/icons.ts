@@ -1,0 +1,90 @@
+/**
+ * Hand-drawn icon set. Every helper, reward, goal and perk has ONE picture,
+ * used everywhere it appears (button, goal bar, perk card, tutorial, reward
+ * animation), so players learn them by sight.
+ * All icons: 32×32 viewBox, flat candy colours, dark outline to match the tiles.
+ */
+const L = "#2a1536"; // outline
+
+const svg = (body: string, size: number, label?: string) =>
+  `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 32 32" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'} xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+
+const PATHS = {
+  hammer: `<g transform="rotate(-35 16 16)">
+      <rect x="14" y="11" width="4.5" height="19" rx="2" fill="#d99a5b" stroke="${L}" stroke-width="2"/>
+      <path d="M6 5.5h17l3.5 2.5v4l-3.5 2.5H6a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 6 5.5z" fill="#b9b3c4" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="7.5" y="7.5" width="13" height="2.5" rx="1.2" fill="#fff" opacity=".55"/>
+    </g>`,
+  bomb: `<circle cx="14" cy="19" r="10" fill="#3b2d4a" stroke="${L}" stroke-width="2"/>
+    <circle cx="10.5" cy="15.5" r="3" fill="#fff" opacity=".35"/>
+    <rect x="17" y="6.5" width="6" height="5" rx="1.5" transform="rotate(35 20 9)" fill="#8d8499" stroke="${L}" stroke-width="2"/>
+    <path d="M22 7c1.5-2.5 3.5-3 5-2" fill="none" stroke="${L}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M27.5 1.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#ffd84d" stroke="${L}" stroke-width="1.2"/>`,
+  swap: `<path d="M6 12a9 9 0 0 1 16-5" fill="none" stroke="#ff4f8b" stroke-width="4" stroke-linecap="round"/>
+    <path d="M24 2.5l-1 6.5-6.5-1.5z" fill="#ff4f8b" stroke="${L}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M26 20a9 9 0 0 1-16 5" fill="none" stroke="#6cc6ff" stroke-width="4" stroke-linecap="round"/>
+    <path d="M8 29.5l1-6.5 6.5 1.5z" fill="#6cc6ff" stroke="${L}" stroke-width="1.5" stroke-linejoin="round"/>`,
+  rock: `<path d="M5 22l3-10 7-5 9 3 4 9-3 7-12 1z" fill="#8d8499" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M10 13l5-3 5 2" fill="none" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
+    <path d="M17 17l3 3-2 4" fill="none" stroke="${L}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  flame: `<path d="M16 29c-6 0-9-4-9-9 0-6 5-8 5-14 4 2 6 5 6 8 1-1 2-3 2-5 3 3 5 6 5 11 0 5-3 9-9 9z" fill="#ff7f6e" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M16 27c-3 0-4.5-2-4.5-4.5 0-3 2.5-4 3-7 2.5 2 5.5 3.5 5.5 7 0 2.5-1.5 4.5-4 4.5z" fill="#ffd84d"/>`,
+  star: `<path d="M16 3l3.9 8 8.6 1.2-6.3 6 1.6 8.6L16 22.7l-7.8 4.1 1.6-8.6-6.3-6 8.6-1.2z" fill="#ffd84d" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>`,
+  tileUp: `<rect x="5" y="7" width="22" height="22" rx="6" fill="#7be0b5" stroke="${L}" stroke-width="2"/>
+    <path d="M16 23V12M11 16.5l5-5 5 5" fill="none" stroke="${L}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  smash: `<path d="M7 24l2.5-8 6-4 7 2.5 3 7-2.5 5.5-10 .5z" fill="#8d8499" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M16 3v5M25 6l-3 4M7 6l3 4M29 14h-4M3 14h4" stroke="#ff4f8b" stroke-width="2.5" stroke-linecap="round"/>`,
+  chain: `<rect x="3" y="11" width="15" height="10" rx="5" fill="none" stroke="#b79cff" stroke-width="4"/>
+    <rect x="14" y="11" width="15" height="10" rx="5" fill="none" stroke="#6cc6ff" stroke-width="4"/>
+    <rect x="3" y="11" width="15" height="10" rx="5" fill="none" stroke="${L}" stroke-width="1" opacity=".5"/>`,
+  room: `<rect x="9" y="9" width="14" height="14" rx="3" fill="#6cc6ff" stroke="${L}" stroke-width="2"/>
+    <path d="M4 9V4h5M23 4h5v5M28 23v5h-5M9 28H4v-5" fill="none" stroke="${L}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  pickaxe: `<rect x="14.5" y="9" width="4" height="21" rx="1.8" transform="rotate(-40 16.5 19)" fill="#d99a5b" stroke="${L}" stroke-width="2"/>
+    <path d="M4 12C9 4 20 2 28 7c-6-1-12 0-17 3z" fill="#b9b3c4" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>`,
+  shield: `<path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#b79cff" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M16 23c-3 0-4.5-2-4.5-4.5 0-3 2.5-4 3-7 2.5 2 5.5 3.5 5.5 7 0 2.5-1.5 4.5-4 4.5z" fill="#ffd84d" stroke="${L}" stroke-width="1.5" stroke-linejoin="round"/>`,
+  snail: `<path d="M3 26h22c3 0 4-2 4-4l-3-1" fill="#bfe86b" stroke="${L}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="14" cy="17" r="8.5" fill="#ffab52" stroke="${L}" stroke-width="2"/>
+    <path d="M14 17m-4 0a4 4 0 1 0 4-4" fill="none" stroke="${L}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M25 21l1-8M27.5 21.5l3-7" stroke="${L}" stroke-width="1.6" stroke-linecap="round"/>`,
+  eye: `<path d="M2.5 16C6 9.5 11 6.5 16 6.5S26 9.5 29.5 16C26 22.5 21 25.5 16 25.5S6 22.5 2.5 16z" fill="#fff" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="16" cy="16" r="6" fill="#56d6c9" stroke="${L}" stroke-width="2"/>
+    <circle cx="16" cy="16" r="2.5" fill="${L}"/><circle cx="18" cy="14" r="1.2" fill="#fff"/>`,
+  toolbox: `<path d="M11 10V6.5h10V10" fill="none" stroke="${L}" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="3" y="10" width="26" height="17" rx="3" fill="#ff7f6e" stroke="${L}" stroke-width="2"/>
+    <path d="M3 16h26" stroke="${L}" stroke-width="2"/>
+    <rect x="13" y="13.5" width="6" height="5" rx="1.5" fill="#ffd84d" stroke="${L}" stroke-width="1.6"/>`,
+  lock: `<path d="M10 14v-3a6 6 0 0 1 12 0v3" fill="none" stroke="currentColor" stroke-width="3"/>
+    <rect x="7" y="14" width="18" height="14" rx="3" fill="currentColor"/>`,
+  target: `<circle cx="16" cy="16" r="13" fill="#fff" stroke="${L}" stroke-width="2"/>
+    <circle cx="16" cy="16" r="8.5" fill="#ff4f8b" stroke="${L}" stroke-width="2"/>
+    <circle cx="16" cy="16" r="4" fill="#fff" stroke="${L}" stroke-width="2"/>`,
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function icon(name: IconName, size = 24, label?: string): string {
+  return svg(PATHS[name], size, label);
+}
+
+/** The picture for each tool / reward. */
+export const TOOL_ICON = { hammer: "hammer", bomb: "bomb", swap: "swap" } as const satisfies Record<string, IconName>;
+
+/** The picture for each goal kind. */
+export const GOAL_ICON = {
+  make: "tileUp",
+  smash: "smash",
+  chain: "chain",
+  streak: "flame",
+  score: "star",
+  room: "room",
+} as const satisfies Record<string, IconName>;
+
+/** The picture for each perk. */
+export const PERK_ICON = {
+  breaker: "pickaxe",
+  shield: "shield",
+  slowRocks: "snail",
+  lookout: "eye",
+  toolkit: "toolbox",
+} as const satisfies Record<string, IconName>;
