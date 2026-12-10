@@ -2,6 +2,39 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-10: v2: waves, rule-based rocks, charged tools, Supernova, daily puzzle, focused screen
+Loai's playtest: rocks too fast and placed at random; Swap should trade two board tiles; Daily didn't feel daily;
+Endless should breathe ("start slowly, then a huge rush, then pace down, then up again, gradually harder"); the info
+around the board was messy; perks were silly; tools should be earned by a logic; wanted a board-clearing special.
+His rule: "randomness for the user experience, not randomness in how the code generates features".
+Choices he made: Daily = crafted puzzle board; Swap = neighbours only; rocks = creep in from the edges;
+tools = charge from actions.
+- **Pacing = waves** (heartbeat pacing, as in Left 4 Dead's director / Uncharted's peaks and valleys):
+  Calm (no rocks) → Build-up → Rush (fast rocks, hardest tiles) → Breather (no rocks, easy tiles), repeat; each wave
+  tightens. Fixed by deal index only, so still a fair dealer and fully shown in the pause menu. Board grows to 6×6 at
+  wave 2 and 7×7 at wave 4 (each with a perk).
+- **Rock rule** (replaces "uniformly random empty square"): rocks land on the first empty square of a fixed order,
+  outer ring first, clockwise from a corner chosen by the seed. Never looks at tile values, never aims at the player.
+  A ghost rock + countdown badge shows the exact square in advance.
+- **Tools charge from actions**: Hammer 3 charges (1 per rock smashed), Bomb 2 (1 per chain merge), Swap 10 (1 per
+  merge). Max 3 each. Goals removed. **Swap** trades two neighbouring squares (tile–tile or tile–empty, never rocks)
+  and merges right away.
+- **Supernova**: wipes the whole board; every tile scores value² × 15, rocks 25. Charge: +1 per merge, +2 per chain
+  merge, +(Combo−1) per Combo move. Costs 20, then +15 each use, so it is a planned big moment, not a panic button.
+- **Perks** now change how you play: Chain Reactor, Rock Crusher, Second Wind (one free Supernova when the board
+  fills), Long Breather, Nova Core, Merge Master (4+ merges jump two numbers).
+- **Daily puzzle**: date-seeded 5×5 board, the whole tile queue visible, one goal (smash every rock / make N /
+  chain N merges in one move; rotates by day). A beam-search solver proves each puzzle solvable and sets par;
+  difficulty follows the week (Mon–Tue gentle, Wed–Fri medium, weekend tough), like NYT puzzles.
+  Stars: 3 at par, 2 within par+2, 1 otherwise. Free undo/restart; optional rewarded-ad hint shows one solving move.
+  Streak counts days solved. 90 simulated days: no fallbacks, worst build ~1s (cached per day).
+- **Focused screen**: only the console. Pause menu holds Restart, Home, How to play, Sound, Guide and the
+  fair-dealer schedule. Stats, collection and the daily card live on Home. Phase/perk banners are a slim strip over
+  the top bar, never over the board. Taps during animations are buffered (one tap).
+- **Balance** (`npm run sim`, 1,000 games/bot): casual median 96 moves (p10 78, p90 117), good median 138
+  (p10 101, p90 179); 46–64% of games end during a Rush. Rocks dropped ~68 / 148 per game; tools earned per game
+  ~2 / ~4 each; Supernovas 0.9 / 1.5. Revisit with real player data (games may be ~1 min longer than v1).
+
 ## 2026-12-09: Home screen, picture tutorial, Guide panel
 Loai: the tutorial's "empty square" looked wrong and the rock card implied rocks merge; asked for tool explanations
 on the side instead of the fair-dealer box, and for an entrance screen informed by other games.

@@ -12,28 +12,33 @@ Read this first in every session. It is the shared brain of the project.
 A quick (2–4 minute), fair, ad-supported merge puzzle for university students and office workers.
 - Core loop: place the given tile on a 5×5 board; 3+ touching equal tiles merge into one tile of value+1
   at the placed cell; merges can chain. Board full = game over.
-- Suspense: from Level 2, rocks drop on a schedule (countdown + landing squares revealed ahead). A merge smashes
-  rocks touching the square where the merged tile lands. 7 levels; L6 storm (2 rocks/move), L7 mega storm (3).
-  Danger mode at ≤5 empty squares.
-- Growth and choices: the board grows 5×5 → 6×6 (L3) → 7×7 (L5); each growth offers 3 perks (pick 1).
-- Goals: short targets with a move deadline; every goal pays a tool (Hammer, Bomb 3×3, Swap) that flies into the
-  toolbar. Long-term layer: the "Your tiles" collection (1–9). In-game streak is called **Combo**.
-- Entrance: a home screen (logo, animated demo, one big Play button, 3 stats). Tutorial = before/after mini boards.
-  Side panel: This run, Your tiles, Guide (icon legend). Fair-dealer note is a small line under the panel.
+- Pacing (Endless): waves of Calm → Build-up → Rush → Breather, each wave tougher (`src/engine/dealer.ts`).
+  Rocks follow the rock rule: first empty square, outer ring first, clockwise from a seeded corner; a ghost rock +
+  countdown shows where. A merge smashes rocks touching its landing square. Danger mode at ≤5 empty squares.
+- Growth and choices: the board grows 5×5 → 6×6 (wave 2) → 7×7 (wave 4); each growth offers 3 perks (pick 1).
+- Tools charge from actions (Hammer ← rocks smashed, Bomb ← chains, Swap ← merges; Swap trades two neighbours).
+  Supernova wipes the board for value² points, charged by merges/chains/Combos, costlier each use.
+  Long-term layer: the "Your tiles" collection (1–9). In-game streak is called **Combo**.
+- Daily puzzle: a crafted, solver-verified 5×5 board with the whole tile queue shown and one goal; par + stars;
+  Mon–Tue gentle, Wed–Fri medium, weekend tough (`src/engine/puzzle.ts`).
+- Screens: Home (Play, daily card, stats, collection) → focused game screen (console only) with a pause menu
+  (Restart, Home, How to play, Sound, Guide, fair-dealer schedule). Tutorial = before/after mini boards.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
   everywhere. Add new UI only when it earns its space.
-- Hook: **Daily puzzle** (same tile sequence for everyone, seeded by local date) + Wordle-style share text.
-- Money: **rewarded ads** (player's choice: undo/continue), later capped interstitials and a "remove ads" purchase.
+- Hook: **Daily puzzle** (same puzzle for everyone, seeded by local date) + Wordle-style share text with stars.
+- Money: **rewarded ads** (player's choice: Endless undo, puzzle hint), later capped interstitials and "remove ads".
 - Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad value),
   honesty is our selling point.
 - Not original as a mechanic (Triple Town 2010; number versions exist, e.g. Number Merge Master on Y8).
   Our edge is daily + share + fairness + feel + a distinctive theme. Never copy another game's look.
 
 ## Non-negotiable principles
-1. **The dealer is fair.** Tiles come only from the published `STAGES` schedule (by deal index) + the seeded RNG. Never let board, score,
-   history, spend or ads influence what is dealt. Rocks use their own RNG stream and land on a uniformly random
-   empty square, never an adversarially chosen one. Goals and perk offers use a third stream (goalRng).
-   Hammer, Bomb and Swap are earned in play only and never change what the dealer deals. The "no rigging" test in `tests/engine.test.ts` must stay.
+1. **The dealer is fair.** Tiles come only from the published wave schedule (by deal index) + the seeded RNG. Never let board, score,
+   history, spend or ads influence what is dealt. Rocks follow the published rock rule (fixed order from a seeded
+   corner); they never look at tile values or aim at the player. Perk offers use their own stream (perkRng).
+   Tools and Supernova are earned in play only and never change what the dealer deals. Features follow rules,
+   not dice ("randomness for the experience, not for how features are generated"). The "no rigging" test in
+   `tests/engine.test.ts` must stay.
 2. **No dark patterns.** Rewarded ads are opt-in. No fake scores, no forced losses, no hidden difficulty.
    Any adaptive help must be disclosed to the player.
 3. **Not aimed at children.** Design and market for 13+ / adults (Google Play Families policy otherwise applies).
@@ -41,8 +46,8 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 
 ## Architecture
 ```
-src/engine/   pure game logic (rng, dealer, board rules + growth, goals, perks, game state + undo, share text)
-src/ui/       browser-only helpers (ads interface, analytics, effects, icons, mini boards, storage, tutorial)
+src/engine/   pure game logic (rng, dealer/waves, board rules + rock rule, perks, game state + undo, daily puzzle + solver, share text)
+src/ui/       browser-only helpers (ads, analytics, board view, effects, icons, mini boards, storage, tutorial)
 scripts/      balance simulator
 src/main.ts   wires UI to engine, animations, event handlers
 src/styles.css
@@ -54,7 +59,7 @@ index.html    Vite entry
 
 ## Commands
 - `npm run dev` local dev server · `npm run check` type-check + tests · `npm run build` production build
-- `npm run sim` balance simulator: bots play thousands of games; use it before changing `STAGES` or rock rules
+- `npm run sim` balance simulator: bots play thousands of games; use it before changing the wave schedule, rock rule, tool costs or Supernova
 - Deploy: push to `main` → GitHub Actions runs checks, builds and publishes to GitHub Pages:
   https://loaidarsa.github.io/chain-grid/
 

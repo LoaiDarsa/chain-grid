@@ -15,7 +15,8 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Step-up update: growing board (5→6→7), goals with rewards, Hammer/Swap tools, perks, rock storm, trophies
 - [x] Loai playtest → simplify: collection instead of trophies, Combo naming, icons, Bomb, reward fly-in
 - [x] Home screen, picture tutorial (before/after mini boards), Guide panel, clearer Swap icon
-- [ ] Loai playtests; next candidates: background music that speeds up with level, theme pass
+- [x] v2: wave pacing, edge-creep rocks, charged tools, neighbour Swap, Supernova, new perks, focused screen + pause menu
+- [ ] Loai playtests v2; next candidates: background music that follows the waves, theme pass
 
 ## Milestone 2: Make it ours and make it stick
 - [x] Twist chosen: rocks + growing board + goals/perks ("survive and grow")
@@ -23,7 +24,7 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [ ] Distinctive theme, name and logo (rename from working title "Chain Grid" if needed)
 - [x] First-time tutorial (3 cards) + How to play link
 - [x] Daily streak counter (in label, game-over and share text)
-- [ ] Daily: one attempt per day, countdown to next puzzle
+- [x] Daily puzzle: crafted, solver-verified, par + stars, weekday difficulty, hint via rewarded ad, countdown
 - [ ] Juice pass 2: tile slide-in animation, better sound design, tune level thresholds after playtests
 - [ ] Settings: sound, music, reduced motion, colour-blind friendly tile palette
 

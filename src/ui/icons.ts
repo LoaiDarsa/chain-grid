@@ -58,11 +58,41 @@ const PATHS = {
     <rect x="13" y="13.5" width="6" height="5" rx="1.5" fill="#ffd84d" stroke="${L}" stroke-width="1.6"/>`,
   lock: `<path d="M10 14v-3a6 6 0 0 1 12 0v3" fill="none" stroke="currentColor" stroke-width="3"/>
     <rect x="7" y="14" width="18" height="14" rx="3" fill="currentColor"/>`,
-  warn: `<rect x="3" y="3" width="26" height="26" rx="7" fill="#53316a" stroke="#ff5a5a" stroke-width="3"/>
-    <text x="16" y="22" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="16" fill="#ff8a8a">2</text>`,
+  warn: `<rect x="2" y="4" width="26" height="26" rx="7" fill="#53316a" stroke="#ff5a5a" stroke-width="2.5" stroke-dasharray="4 3"/>
+    <path d="M9 23l2-6 4-3 5 2 2 5-2 4-7 .5z" fill="#8d8499" opacity=".6"/>
+    <circle cx="25" cy="7" r="6" fill="#ff4f4f"/>
+    <text x="25" y="10.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="10" fill="#fff">2</text>`,
   target: `<circle cx="16" cy="16" r="13" fill="#fff" stroke="${L}" stroke-width="2"/>
     <circle cx="16" cy="16" r="8.5" fill="#ff4f8b" stroke="${L}" stroke-width="2"/>
     <circle cx="16" cy="16" r="4" fill="#fff" stroke="${L}" stroke-width="2"/>`,
+  nova: `<circle cx="16" cy="16" r="7" fill="#fff" stroke="${L}" stroke-width="2"/>
+    <path d="M16 1.5l2.2 7.3L25 4.6l-3.6 6.6 8.1.8-7.2 3.9 6.3 5-7.9-1 1.3 7.9-5.8-5.6L16 30.5l-1.4-7.7-5.8 5.6 1.3-7.9-7.9 1 6.3-5-7.2-3.9 8.1-.8L6.8 4.6l6.9 4.2z" fill="#ffd84d" stroke="${L}" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="16" cy="16" r="5" fill="#fff6c2"/>`,
+  pause: `<rect x="8" y="6" width="6" height="20" rx="2" fill="currentColor"/><rect x="18" y="6" width="6" height="20" rx="2" fill="currentColor"/>`,
+  leaf: `<path d="M6 26C5 14 13 5 27 5c0 14-8 22-20 21z" fill="#7be0b5" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M7 25C12 19 17 14 23 9" fill="none" stroke="${L}" stroke-width="2" stroke-linecap="round"/>`,
+  rise: `<path d="M4 24l8-8 5 5 10-11" fill="none" stroke="#ffab52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 9h8v8" fill="none" stroke="#ffab52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  bolt: `<path d="M18 2L6 18h8l-2 12 13-17h-8z" fill="#ffd84d" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>`,
+  wind: `<path d="M3 12h17a4 4 0 1 0-4-4M3 18h22a4 4 0 1 1-4 4M3 24h9" fill="none" stroke="#6cc6ff" stroke-width="3.2" stroke-linecap="round"/>`,
+  heart: `<path d="M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z" fill="#ff7f6e" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M9 12a3 3 0 0 1 3-3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/>`,
+  jump: `<rect x="5" y="13" width="16" height="16" rx="4.5" fill="#b79cff" stroke="${L}" stroke-width="2"/>
+    <path d="M13 24v-6M10 20.5l3-3 3 3" fill="none" stroke="${L}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 13V4M20.5 7.5l3.5-3.5 3.5 3.5M20.5 12.5l3.5-3.5 3.5 3.5" fill="none" stroke="#ff4f8b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  bulb: `<path d="M16 3a9 9 0 0 0-5 16.5V23h10v-3.5A9 9 0 0 0 16 3z" fill="#ffd84d" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 26.5h8M13.5 29.5h5" stroke="${L}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M12.5 10a4 4 0 0 1 3.5-2.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
+  undo: `<path d="M11 6L4 13l7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M5 13h13a8 8 0 0 1 0 16h-4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>`,
+  restart: `<path d="M26 16a10 10 0 1 1-3-7.1" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M24 3v6.5h-6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  home: `<path d="M4 15L16 4l12 11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 13v14h16V13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>`,
+  calendar: `<rect x="4" y="6" width="24" height="22" rx="4" fill="#fff" stroke="${L}" stroke-width="2"/>
+    <path d="M4 12.5h24" stroke="${L}" stroke-width="2"/><rect x="4" y="6" width="24" height="6.5" rx="3" fill="#ff4f8b" stroke="${L}" stroke-width="2"/>
+    <path d="M10 3.5v5M22 3.5v5" stroke="${L}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M11 20.5l3.5 3.5 7-7" fill="none" stroke="#3aa877" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -74,21 +104,18 @@ export function icon(name: IconName, size = 24, label?: string): string {
 /** The picture for each tool / reward. */
 export const TOOL_ICON = { hammer: "hammer", bomb: "bomb", swap: "swap" } as const satisfies Record<string, IconName>;
 
-/** The picture for each goal kind. */
-export const GOAL_ICON = {
-  make: "tileUp",
-  smash: "smash",
-  chain: "chain",
-  streak: "flame",
-  score: "star",
-  room: "room",
-} as const satisfies Record<string, IconName>;
+/** The picture for each daily puzzle goal. */
+export const GOAL_ICON = { rocks: "smash", make: "tileUp", chain: "chain" } as const satisfies Record<string, IconName>;
 
 /** The picture for each perk. */
 export const PERK_ICON = {
-  breaker: "pickaxe",
-  shield: "shield",
-  slowRocks: "snail",
-  lookout: "eye",
-  toolkit: "toolbox",
+  chainReactor: "chain",
+  rockCrusher: "pickaxe",
+  secondWind: "heart",
+  longBreather: "snail",
+  novaCore: "nova",
+  mergeMaster: "jump",
 } as const satisfies Record<string, IconName>;
+
+/** The picture for each pacing phase. */
+export const PHASE_ICON = { calm: "leaf", build: "rise", rush: "bolt", breather: "wind" } as const satisfies Record<string, IconName>;

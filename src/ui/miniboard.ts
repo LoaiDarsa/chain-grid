@@ -20,7 +20,7 @@ export function miniBoard(pic: Picture, tap?: [row: number, col: number], label?
       if (ch === "#") cell.classList.add("rock");
       else if (ch === "w") {
         cell.classList.add("warn");
-        cell.textContent = "2";
+        cell.dataset.n = "2";
       } else if (ch !== ".") {
         cell.classList.add("on");
         cell.textContent = ch;

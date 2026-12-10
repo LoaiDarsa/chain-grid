@@ -43,20 +43,21 @@ const CARDS: Card[] = [
     after: ["...", ".3.", "..."],
   },
   {
-    title: "Smash the rocks",
-    text: "From Level 2, rocks fall on the board. A red square shows where the next one lands. Rocks never merge: make a merge right next to a rock to smash it. If the board fills up, it's game over.",
+    title: "Rocks come in waves",
+    text: "Calm, Build-up, Rush, Breather, and again a bit harder. Rocks creep in from the edges; a red square shows where the next one lands. Merge right next to a rock to smash it. Board full = game over.",
     now: 1,
     before: [".#.", "1.1", "..w"],
     tap: [1, 1],
     after: ["...", ".2.", "..w"],
   },
   {
-    title: "Win tools from goals",
-    text: "Beat a goal before its moves run out to win a tool. The board also grows bigger twice, and each time you pick a perk.",
+    title: "Charge your tools",
+    text: "Smashing rocks charges the Hammer, chains charge the Bomb, merges charge Swap. Fill the Supernova bar to wipe the whole board for big points.",
     icons: [
-      ["hammer", "Smash 1 square"],
-      ["bomb", "Blow up 3×3"],
-      ["swap", "Trade Now and Next"],
+      ["hammer", "Hammer: smash 1 square"],
+      ["bomb", "Bomb: blow up 3×3"],
+      ["swap", "Swap 2 neighbours"],
+      ["nova", "Supernova: clear all"],
     ],
   },
 ];
