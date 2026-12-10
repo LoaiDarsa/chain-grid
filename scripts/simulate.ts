@@ -1,17 +1,19 @@
 /**
- * Balance simulator: bots play thousands of games so we can tune difficulty
- * without guessing. Run: npm run sim [games]
+ * Balance simulator: bots play thousands of Endless games so we can tune the
+ * wave pacing without guessing. Run: npm run sim [games]
  *
  *  - "casual" bot: places next to a matching tile if it can, otherwise random;
- *    picks perks at random and never uses boosters.
+ *    random perks; only uses tools / Supernova when the board is full.
  *  - "good" bot: one-move lookahead (points, smashed rocks, open space,
- *    adjacency), uses Hammer when nearly full and Swap when it helps.
+ *    adjacency, avoids revealed rock squares), uses tools and Supernova sensibly.
  *
- * Targets (see DECISIONS.md): casual ~3 min, good ~4–5 min, most good games see
- * the biggest board, goals completed often enough to feel rewarding (~40–65%).
+ * Targets (DECISIONS.md, v2): casual median ~60–80 moves (~3 min), good ~110–150
+ * (~5 min); most good games reach the 7×7 board; tools earned a few times a game
+ * each; Supernova used ~1–2 times by good players.
  */
 import { blastArea, emptyCells, neighbors, placeAndResolve, ROCK, sizeOf } from "../src/engine/board";
-import { choosePerk, has, levelOf, newGame, playMove, useBomb, useHammer, useSwap, type GameState } from "../src/engine/game";
+import { PHASE_LABEL } from "../src/engine/dealer";
+import { canNova, choosePerk, has, newGame, phaseOf, playMove, useBomb, useHammer, useNova, useSwap, type GameState, type Tool } from "../src/engine/game";
 import { PERK_IDS, type PerkId } from "../src/engine/perks";
 import { nextRandom } from "../src/engine/rng";
 
@@ -19,8 +21,20 @@ type Rand = () => number;
 interface Bot {
   place: (s: GameState, rand: Rand) => number;
   perk: (offer: PerkId[], rand: Rand) => PerkId;
-  /** Optional free actions before placing (boosters). */
-  act?: (s: GameState) => GameState;
+  /** Free actions before placing (tools, Supernova). */
+  act: (s: GameState) => GameState;
+}
+
+/** Last-ditch rescue when the board is full. */
+function rescue(s: GameState): GameState {
+  if (!s.over) return s;
+  if (canNova(s)) return useNova(s)!.state;
+  if (s.tools.bomb > 0) {
+    const rock = s.board.findIndex((v) => v === ROCK);
+    return useBomb(s, rock >= 0 ? rock : Math.floor(s.board.length / 2)) ?? s;
+  }
+  if (s.tools.hammer > 0) return useHammer(s, Math.max(0, s.board.findIndex((v) => v === ROCK))) ?? s;
+  return s;
 }
 
 const casual: Bot = {
@@ -32,30 +46,20 @@ const casual: Bot = {
     return pool[Math.floor(rand() * pool.length)];
   },
   perk: (offer, rand) => offer[Math.floor(rand() * offer.length)],
-  act: (s) => {
-    if (!s.over) return s;
-    if (s.bombs > 0) {
-      const rock = s.board.findIndex((v) => v === ROCK);
-      return useBomb(s, rock >= 0 ? rock : Math.floor(s.board.length / 2)) ?? s;
-    }
-    if (s.hammers > 0) return useHammer(s, Math.max(0, s.board.findIndex((v) => v === ROCK))) ?? s;
-    return s;
-  },
+  act: rescue,
 };
 
 function value(s: GameState, i: number, tile: number) {
   const n = sizeOf(s.board);
-  const r = placeAndResolve(s.board, i, tile, { smashDiagonal: has(s, "breaker") });
+  const r = placeAndResolve(s.board, i, tile, { bigJump: has(s, "mergeMaster") });
   let v = r.points * 2 + r.steps.reduce((k, st) => k + st.smashed.length, 0) * 60;
   v += emptyCells(r.board).length * 8;
   if (!r.steps.length) v += neighbors(i, n).filter((x) => s.board[x] === tile).length * 15;
-  if (s.rockTargets.includes(i)) v += 5;
-  v -= neighbors(i, n).filter((x) => r.board[x] === ROCK).length * 3;
+  if (s.rockTargets.includes(i)) v -= 10;
   return v;
 }
-const bestFor = (s: GameState, tile: number) => Math.max(...emptyCells(s.board).map((i) => value(s, i, tile)));
 
-const PERK_RANK: PerkId[] = ["breaker", "slowRocks", "toolkit", "shield", "lookout"];
+const PERK_RANK: PerkId[] = ["secondWind", "mergeMaster", "novaCore", "longBreather", "chainReactor", "rockCrusher"];
 const good: Bot = {
   place: (s, rand) => {
     let best = -Infinity;
@@ -71,26 +75,41 @@ const good: Bot = {
   },
   perk: (offer) => PERK_RANK.find((p) => offer.includes(p)) ?? offer[0],
   act: (s) => {
-    if (s.swaps > 0 && s.current !== s.next && bestFor(s, s.next) > bestFor(s, s.current) + 60) s = useSwap(s) ?? s;
-    if (s.bombs > 0 && emptyCells(s.board).length <= 3) {
-      const n = sizeOf(s.board);
+    const n = sizeOf(s.board);
+    const free = () => emptyCells(s.board).length;
+    // Swap: take a neighbour swap that merges right now.
+    if (s.tools.swap > 0) {
+      for (let a = 0; a < s.board.length && s.tools.swap > 0; a++) {
+        for (const b of neighbors(a, n)) {
+          if (b < a) continue;
+          const r = useSwap(s, a, b);
+          if (r && r.steps.length) {
+            s = r.state;
+            break;
+          }
+        }
+      }
+    }
+    // Supernova: fire when it's crowded (more tiles = more points).
+    if (canNova(s) && free() <= Math.max(4, Math.floor(n * n * 0.2))) s = useNova(s)!.state;
+    if (s.tools.bomb > 0 && free() <= 3) {
       let best = -1;
-      let bestRocks = 0;
+      let bestScore = 0;
       s.board.forEach((_, i) => {
         const area = blastArea(i, n);
-        const rocks = area.filter((c) => s.board[c] === ROCK).length * 3 + area.filter((c) => s.board[c] > 0 && s.board[c] <= 2).length;
-        if (rocks > bestRocks) {
-          bestRocks = rocks;
+        const sc = area.filter((c) => s.board[c] === ROCK).length * 3 + area.filter((c) => s.board[c] > 0 && s.board[c] <= 2).length;
+        if (sc > bestScore) {
+          bestScore = sc;
           best = i;
         }
       });
       if (best >= 0) s = useBomb(s, best) ?? s;
     }
-    if (s.hammers > 0 && emptyCells(s.board).length <= 2) {
+    if (s.tools.hammer > 0 && free() <= 2) {
       const rock = s.board.findIndex((v) => v === ROCK);
       if (rock >= 0) s = useHammer(s, rock) ?? s;
     }
-    return s;
+    return rescue(s);
   },
 };
 
@@ -102,52 +121,61 @@ function run(name: string, bot: Bot, games: number) {
     return r;
   };
   const moves: number[] = [];
-  const levels = new Map<number, number>();
+  const endWave = new Map<number, number>();
+  const endPhase = new Map<string, number>();
   const sizes = new Map<number, number>();
+  const toolsEarned: Record<Tool, number> = { hammer: 0, bomb: 0, swap: 0 };
   let dangerMoves = 0;
   let totalMoves = 0;
+  let dropped = 0;
   let smashed = 0;
   let topTiles = 0;
-  let goalsDone = 0;
-  let goalsSeen = 0;
+  let novas = 0;
+  let scores = 0;
   const perkPicks = new Map<string, number>();
   for (let g = 0; g < games; g++) {
-    let s = newGame("endless", 10_000 + g);
+    let s = newGame(10_000 + g);
     for (;;) {
       if (s.perkOffer) {
         const p = bot.perk(s.perkOffer, rand);
         perkPicks.set(p, (perkPicks.get(p) ?? 0) + 1);
         s = choosePerk(s, p)!;
       }
-      if (bot.act) s = bot.act(s);
+      s = bot.act(s);
       if (s.over) break;
       const r = playMove(s, bot.place(s, rand))!;
-      if (r.goalResult) goalsSeen++;
+      for (const t of r.toolsGained) toolsEarned[t]++;
+      dropped += r.rocksDropped.length;
       s = r.state;
       totalMoves++;
       if (emptyCells(s.board).length <= 5) dangerMoves++;
-      if (s.over && bot.act) s = bot.act(s); // a hammer can rescue a full board
+      if (s.over) s = bot.act(s);
       if (s.over) break;
     }
     moves.push(s.moves);
-    levels.set(levelOf(s), (levels.get(levelOf(s)) ?? 0) + 1);
+    const ph = phaseOf(s);
+    endWave.set(ph.wave, (endWave.get(ph.wave) ?? 0) + 1);
+    endPhase.set(PHASE_LABEL[ph.name], (endPhase.get(PHASE_LABEL[ph.name]) ?? 0) + 1);
     sizes.set(sizeOf(s.board), (sizes.get(sizeOf(s.board)) ?? 0) + 1);
     smashed += s.rocksSmashed;
     topTiles += s.topTile;
-    goalsDone += s.goalsDone;
+    novas += s.novasUsed;
+    scores += s.score;
   }
   moves.sort((a, b) => a - b);
   const pct = (p: number) => moves[Math.floor(p * (moves.length - 1))];
-  const dist = (m: Map<number, number>, label: string) =>
-    [...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, n]) => `${label}${k} ${Math.round((n / games) * 100)}%`).join(" ");
-  console.log(`${name}: moves p10/p50/p90 ${pct(0.1)}/${pct(0.5)}/${pct(0.9)} | final ${dist(levels, "L")} | board ${dist(sizes, "")}`);
+  const share = (m: Map<string | number, number>, label = "") =>
+    [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, n]) => `${label}${k} ${Math.round((n / games) * 100)}%`).join(" ");
+  const per = (x: number) => (x / games).toFixed(1);
+  console.log(`${name}: moves p10/p50/p90 ${pct(0.1)}/${pct(0.5)}/${pct(0.9)} | avg score ${Math.round(scores / games)} | board ${share(sizes)}`);
+  console.log(`   ends in wave ${share(endWave, "W")} | ends during ${share(endPhase)}`);
   console.log(
-    `   top tile ${(topTiles / games).toFixed(1)} | rocks smashed ${(smashed / games).toFixed(1)}/game | danger ${Math.round((dangerMoves / totalMoves) * 100)}% of moves` +
-      ` | goals ${(goalsDone / games).toFixed(1)}/game, ${Math.round((goalsDone / Math.max(goalsSeen, 1)) * 100)}% completed`,
+    `   rocks dropped ${per(dropped)} smashed ${per(smashed)} /game | danger ${Math.round((dangerMoves / totalMoves) * 100)}% of moves | top tile ${per(topTiles)}`,
   );
+  console.log(`   tools earned /game: hammer ${per(toolsEarned.hammer)} bomb ${per(toolsEarned.bomb)} swap ${per(toolsEarned.swap)} | Supernovas ${per(novas)}`);
   if (name === "good") console.log(`   perks picked: ${PERK_IDS.map((p) => `${p} ${perkPicks.get(p) ?? 0}`).join(", ")}`);
 }
 
-const games = Number(process.argv[2] ?? 2000);
+const games = Number(process.argv[2] ?? 1000);
 run("casual", casual, games);
 run("good", good, games);

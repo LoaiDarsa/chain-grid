@@ -1,26 +1,26 @@
 /**
  * Perks: when the board grows, the player picks 1 of 3 perks for the rest of
- * the run (a light take on the "choose an upgrade" loop that makes every run
- * feel different). Offers come from the goal stream, so Daily players all get
- * the same three choices; what they pick is up to them.
+ * the run. Each perk changes HOW you play (which tools you lean on, how you
+ * handle rocks), not just a number. Offers come from their own seeded stream.
  */
 import { nextRandom, type RngState } from "./rng";
 
-export type PerkId = "breaker" | "shield" | "slowRocks" | "lookout" | "toolkit";
+export type PerkId = "chainReactor" | "rockCrusher" | "secondWind" | "longBreather" | "novaCore" | "mergeMaster";
 
 export const PERKS: Record<PerkId, { name: string; text: string }> = {
-  breaker: { name: "Rock Breaker", text: "Merges also smash rocks diagonal to where the merge lands." },
-  shield: { name: "Combo Shield", text: "Your combo survives one move without a merge." },
-  slowRocks: { name: "Slow Rocks", text: "Rocks fall one move later than normal." },
-  lookout: { name: "Lookout", text: "See where rocks will land 4 moves ahead instead of 2." },
-  toolkit: { name: "Toolkit", text: "Get a Hammer, a Bomb and a Swap right now." },
+  chainReactor: { name: "Chain Reactor", text: "Chains charge your Bomb twice as fast." },
+  rockCrusher: { name: "Rock Crusher", text: "Smashing rocks charges your Hammer twice as fast and scores double." },
+  secondWind: { name: "Second Wind", text: "Once this game, a full board fires a free Supernova instead of ending." },
+  longBreather: { name: "Long Breather", text: "After each Rush, rocks wait 4 extra moves before falling again." },
+  novaCore: { name: "Nova Core", text: "Your Supernova charges 50% faster." },
+  mergeMaster: { name: "Merge Master", text: "Merging 4 or more tiles at once jumps two numbers, not one." },
 };
 
 export const PERK_IDS = Object.keys(PERKS) as PerkId[];
 
 /** Three different perks the player doesn't have yet (fewer if not enough are left). */
 export function offerPerks(rng: RngState, owned: readonly PerkId[]): [PerkId[], RngState] {
-  const pool = PERK_IDS.filter((p) => !owned.includes(p) || p === "toolkit");
+  const pool = PERK_IDS.filter((p) => !owned.includes(p));
   const offer: PerkId[] = [];
   while (offer.length < 3 && pool.length) {
     const [r, next] = nextRandom(rng);

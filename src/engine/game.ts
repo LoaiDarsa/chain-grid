@@ -1,44 +1,60 @@
 import {
+  areAdjacent,
   blastArea,
   emptyBoard,
-  emptyCells,
   growBoard,
   isFull,
+  nextRockSquares,
   placeAndResolve,
+  resolveAt,
   ROCK,
+  ROCK_POINTS,
   sizeOf,
   START_SIZE,
   type Board,
   type MergeStep,
 } from "./board";
-import { dealTile, pickCell, stageFor } from "./dealer";
-import { FIRST_GOAL_AFTER, GOAL_GAP, makeGoal, progressGoal, type Goal } from "./goals";
+import { dealTile, phaseAt, type Phase } from "./dealer";
 import { offerPerks, type PerkId } from "./perks";
 import { nextRandom, type RngState } from "./rng";
 
-export type Mode = "daily" | "endless";
-
 /**
- * Hot streak: merging on consecutive moves multiplies that move's points.
- * Index = streak length after the move (1 = this is the first merging move).
+ * Endless mode engine. Everything that decides features follows a published
+ * rule: waves (dealer.ts), where rocks land (board.ts rockOrder), how tools
+ * charge (TOOL_COST below), and the Supernova cost. Only the tiles dealt and
+ * the perk offers are random, from seeded streams.
  */
-export const STREAK_MULTIPLIERS = [1, 1, 1.5, 2, 2.5, 3] as const;
-export function streakMultiplier(streak: number): number {
-  return STREAK_MULTIPLIERS[Math.min(Math.max(streak, 0), STREAK_MULTIPLIERS.length - 1)];
+
+/** Combo: merging on consecutive moves multiplies that move's points. Index = combo length. */
+export const COMBO_MULTIPLIERS = [1, 1, 1.5, 2, 2.5, 3] as const;
+export function comboMultiplier(streak: number): number {
+  return COMBO_MULTIPLIERS[Math.min(Math.max(streak, 0), COMBO_MULTIPLIERS.length - 1)];
 }
 
-/** The rock landing square is normally revealed when the countdown reaches this number. */
+/** Rock landing squares are revealed when the countdown reaches this number. */
 export const REVEAL_ROCK_AT = 2;
-/** With the Lookout perk. */
-export const LOOKOUT_REVEAL_AT = 4;
-export const MAX_BOOSTERS = 3;
+export const MAX_TOOLS = 3;
 export const UNDOS_PER_GAME = 1;
+/** Long Breather: rocks stay quiet this many moves at the start of each Build-up. */
+export const LONG_BREATHER_MOVES = 4;
+
+export type Tool = "hammer" | "bomb" | "swap";
+/**
+ * Tools charge from matching actions:
+ *  Hammer ← each rock smashed by a merge, Bomb ← each chain merge (2nd+ merge of a move),
+ *  Swap ← each merge.
+ */
+export const TOOL_COST: Record<Tool, number> = { hammer: 3, bomb: 2, swap: 10 };
+
+/** Supernova: charged by merges, chains and Combos; each use costs more. */
+export const NOVA_FIRST_COST = 20;
+export const NOVA_COST_STEP = 15;
+export const NOVA_TILE_POINTS = 15;
 
 /** Everything about a run that a move can change (and undo restores). */
 interface Core {
   board: Board;
   rng: RngState;
-  /** How many tiles have been dealt so far (drives the level schedule). */
   dealt: number;
   current: number;
   next: number;
@@ -47,34 +63,26 @@ interface Core {
   topTile: number;
   longestChain: number;
   streak: number;
-  /** Streak Shield perk: whether the current streak already used its free miss. */
-  shieldUsed: boolean;
-  /** Separate random stream for rocks, so rocks never affect the tiles dealt. */
-  rockRng: RngState;
-  /** Moves until the next rock drops, or null when rocks are not active yet. */
   rockIn: number | null;
-  /** Where the next rock(s) will land (revealed ahead of time); empty until revealed. */
   rockTargets: number[];
   rocksSmashed: number;
-  /** Separate random stream for goals and perk offers. */
-  goalRng: RngState;
-  goal: Goal | null;
-  /** Moves until the next goal appears (when there is no goal). */
-  goalGap: number;
-  goalsDone: number;
+  perkRng: RngState;
   perks: PerkId[];
-  /** Perks offered after the board grew; the player must pick one before the next move. */
   perkOffer: PerkId[] | null;
-  hammers: number;
-  bombs: number;
-  swaps: number;
+  tools: Record<Tool, number>;
+  charge: Record<Tool, number>;
+  nova: number;
+  novaCost: number;
+  novasUsed: number;
+  secondWindUsed: boolean;
 }
 
 export interface GameState extends Core {
-  mode: Mode;
+  mode: "endless";
   seed: RngState;
+  /** Which corner the rock wall starts from (0–3), fixed per game. */
+  rockCorner: number;
   undosLeft: number;
-  /** State before the last action, or null if there is nothing to undo. */
   previous: Core | null;
   over: boolean;
 }
@@ -84,40 +92,36 @@ export interface MoveResult {
   placedAt: number;
   placedTile: number;
   steps: MergeStep[];
-  /** Points from merges before the streak multiplier. */
   basePoints: number;
   multiplier: number;
-  /** Points actually added to the score by merges (goal bonuses are separate). */
   points: number;
-  level: number;
-  levelUp: boolean;
-  /** Board growth this move: old and new size, and how old cells map to new ones. */
+  phase: Phase;
+  /** A new phase began on this move. */
+  phaseChanged: boolean;
   grew: { from: number; to: number; map: (i: number) => number } | null;
-  /** Cells where rocks dropped at the end of this move. */
   rocksDropped: number[];
   rocksSmashed: number;
-  /** A goal that finished on this move. */
-  goalResult: { goal: Goal; status: "done" | "failed" } | null;
-  /** A goal that appeared on this move. */
-  newGoal: Goal | null;
-}
-
-/** Current level: the stage of the most recently dealt tile. */
-export function levelOf(state: Pick<GameState, "dealt">): number {
-  return stageFor(state.dealt - 1).level;
+  /** Tools that became ready on this move. */
+  toolsGained: Tool[];
+  /** The Supernova just became ready. */
+  novaReady: boolean;
+  /** Second Wind fired a free Supernova on this move. */
+  secondWind: boolean;
 }
 
 export const has = (s: Pick<Core, "perks">, perk: PerkId) => s.perks.includes(perk);
+export const phaseOf = (s: Pick<Core, "dealt">) => phaseAt(s.dealt - 1);
 
-export function newGame(mode: Mode, seed: RngState): GameState {
+export function newGame(seed: RngState): GameState {
   let rng = seed;
   let current: number;
   let next: number;
   [current, rng] = dealTile(rng, 0);
   [next, rng] = dealTile(rng, 1);
   return {
-    mode,
+    mode: "endless",
     seed,
+    rockCorner: Math.floor(nextRandom(seed ^ 0x2545f491)[0] * 4),
     rng,
     dealt: 2,
     board: emptyBoard(START_SIZE),
@@ -128,20 +132,18 @@ export function newGame(mode: Mode, seed: RngState): GameState {
     topTile: 0,
     longestChain: 0,
     streak: 0,
-    shieldUsed: false,
-    rockRng: nextRandom(seed ^ 0x2545f491)[1],
     rockIn: null,
     rockTargets: [],
     rocksSmashed: 0,
-    goalRng: nextRandom(seed ^ 0x5bd1e995)[1],
-    goal: null,
-    goalGap: FIRST_GOAL_AFTER,
-    goalsDone: 0,
+    perkRng: nextRandom(seed ^ 0x5bd1e995)[1],
     perks: [],
     perkOffer: null,
-    hammers: 0,
-    bombs: 0,
-    swaps: 0,
+    tools: { hammer: 0, bomb: 0, swap: 0 },
+    charge: { hammer: 0, bomb: 0, swap: 0 },
+    nova: 0,
+    novaCost: NOVA_FIRST_COST,
+    novasUsed: 0,
+    secondWindUsed: false,
     undosLeft: UNDOS_PER_GAME,
     previous: null,
     over: false,
@@ -149,203 +151,177 @@ export function newGame(mode: Mode, seed: RngState): GameState {
 }
 
 function core(s: GameState): Core {
-  const { mode: _m, seed: _s, undosLeft: _u, previous: _p, over: _o, ...rest } = s;
+  const { mode: _m, seed: _s, rockCorner: _c, undosLeft: _u, previous: _p, over: _o, ...rest } = s;
   return structuredClone(rest);
 }
 
-/**
- * Rock countdown after a move. Rocks start at the first level with a
- * `rockEvery`, count down once per move, drop on the revealed target squares,
- * then restart. Targets are uniformly random EMPTY squares, revealed ahead of
- * time; if the player fills one, a new one is revealed.
- */
-function advanceRocks(
-  board: Board,
-  rock: Pick<Core, "rockRng" | "rockIn" | "rockTargets">,
-  rockEvery: number | null,
-  perDrop: number,
-  revealAt: number,
-): { board: Board; rockRng: RngState; rockIn: number | null; rockTargets: number[]; dropped: number[] } {
-  let { rockRng, rockIn } = rock;
-  const dropped: number[] = [];
-  if (rockEvery === null) return { board, rockRng, rockIn: null, rockTargets: [], dropped };
-
-  const reveal = (targets: number[]) => {
-    while (targets.length < perDrop) {
-      let cell: number | null;
-      [cell, rockRng] = pickCell(rockRng, emptyCells(board).filter((c) => !targets.includes(c)));
-      if (cell === null) break;
-      targets.push(cell);
+/** Add charge to tools; returns the tools that became ready. */
+function addCharge(s: Pick<Core, "tools" | "charge">, gains: Partial<Record<Tool, number>>): Tool[] {
+  const gained: Tool[] = [];
+  for (const tool of Object.keys(gains) as Tool[]) {
+    if (!gains[tool]) continue;
+    s.charge[tool] += gains[tool]!;
+    while (s.charge[tool] >= TOOL_COST[tool] && s.tools[tool] < MAX_TOOLS) {
+      s.charge[tool] -= TOOL_COST[tool];
+      s.tools[tool]++;
+      gained.push(tool);
     }
-    return targets;
-  };
-
-  rockIn = rockIn === null ? rockEvery : Math.min(rockIn - 1, rockEvery);
-  let targets = rock.rockTargets.filter((t) => board[t] === 0);
-  if (rockIn <= 0) {
-    targets = reveal(targets);
-    if (targets.length) {
-      board = board.slice();
-      for (const t of targets) board[t] = ROCK;
-      dropped.push(...targets);
-    }
-    rockIn = rockEvery;
-    targets = [];
+    if (s.tools[tool] >= MAX_TOOLS) s.charge[tool] = Math.min(s.charge[tool], TOOL_COST[tool]);
   }
-  if (rockIn <= revealAt) targets = reveal(targets);
-  return { board, rockRng, rockIn, rockTargets: targets, dropped };
+  return gained;
+}
+
+function chargeFromSteps(s: Pick<Core, "perks">, steps: MergeStep[], includeSwap = true): Partial<Record<Tool, number>> {
+  const rocks = steps.reduce((n, st) => n + st.smashed.length, 0);
+  const chains = steps.filter((st) => st.chain >= 2).length;
+  return {
+    hammer: rocks * (has(s, "rockCrusher") ? 2 : 1),
+    bomb: chains * (has(s, "chainReactor") ? 2 : 1),
+    swap: includeSwap ? steps.length : 0,
+  };
+}
+
+function resolveOpts(s: Pick<Core, "perks">) {
+  return { bigJump: has(s, "mergeMaster"), rockPoints: ROCK_POINTS * (has(s, "rockCrusher") ? 2 : 1) };
+}
+
+/** Is the rock clock running at this deal index? (Long Breather keeps the start of each Build-up quiet.) */
+function rockEveryAt(s: Pick<Core, "perks">, dealIndex: number): Phase["rockEvery"] {
+  const p = phaseAt(dealIndex);
+  if (p.rockEvery === null) return null;
+  if (has(s, "longBreather") && p.name === "build" && dealIndex - p.fromDeal < LONG_BREATHER_MOVES) return null;
+  return p.rockEvery;
 }
 
 /** Returns null if the move is not allowed (game over, cell taken, or a perk choice is pending). */
 export function playMove(state: GameState, at: number): MoveResult | null {
   if (state.over || state.perkOffer || state.board[at] !== 0) return null;
+  const s: Core = core(state);
   const placedTile = state.current;
-  const merged = placeAndResolve(state.board, at, placedTile, { smashDiagonal: has(state, "breaker") });
+  const merged = placeAndResolve(s.board, at, placedTile, resolveOpts(s));
   const { steps } = merged;
-  const basePoints = merged.points;
 
-  // Streak (with the optional Streak Shield).
-  let streak: number;
-  let shieldUsed: boolean;
-  if (steps.length) {
-    streak = state.streak + 1;
-    shieldUsed = streak === 1 ? false : state.shieldUsed;
-  } else if (state.streak > 0 && has(state, "shield") && !state.shieldUsed) {
-    streak = state.streak;
-    shieldUsed = true;
-  } else {
-    streak = 0;
-    shieldUsed = false;
-  }
-  const multiplier = steps.length > 0 ? streakMultiplier(streak) : 1;
-  const points = Math.round(basePoints * multiplier);
+  // Combo.
+  s.streak = steps.length ? s.streak + 1 : 0;
+  const multiplier = steps.length ? comboMultiplier(s.streak) : 1;
+  const points = Math.round(merged.points * multiplier);
+  s.score += points;
 
-  // Deal the next tile (fair dealer: depends only on seed + deal index).
-  const [newNext, rng] = dealTile(state.rng, state.dealt);
-  const dealt = state.dealt + 1;
-  const stage = stageFor(dealt - 1);
-  const levelUp = stage.level > levelOf(state);
+  // Tools charge from what you did.
+  const toolsGained = addCharge(s, chargeFromSteps(s, steps));
 
-  // Board growth: a relief moment, then a perk choice.
+  // Supernova charge: +1 per merge, +2 more per chain merge, and +1 per Combo step beyond ×1.
+  const before = s.nova;
+  const chains = steps.filter((st) => st.chain >= 2).length;
+  let novaGain = steps.length + chains * 2 + (steps.length && s.streak >= 2 ? s.streak - 1 : 0);
+  if (has(s, "novaCore")) novaGain = Math.round(novaGain * 1.5);
+  s.nova = Math.min(s.nova + novaGain, s.novaCost);
+  const novaReady = before < s.novaCost && s.nova >= s.novaCost;
+
+  // Deal (fair dealer: seed + deal index only).
+  const prevPhase = phaseAt(s.dealt - 1);
+  const [newNext, rng] = dealTile(s.rng, s.dealt);
+  s.rng = rng;
+  s.dealt++;
+  s.current = state.next;
+  s.next = newNext;
+  const phase = phaseAt(s.dealt - 1);
+
+  // Growth at the start of a bigger wave: relief, then a perk choice.
   let board = merged.board;
-  let rockTargets = state.rockTargets;
   let grew: MoveResult["grew"] = null;
-  let goalRng = state.goalRng;
-  let perkOffer: PerkId[] | null = null;
   const oldSize = sizeOf(board);
-  if (stage.boardSize > oldSize) {
+  if (phase.boardSize > oldSize) {
     const offset = oldSize % 2 === 1 ? 0 : 1; // 5→6 grows right/bottom, 6→7 grows left/top
-    const g = growBoard(board, stage.boardSize, Math.min(offset, stage.boardSize - oldSize));
+    const g = growBoard(board, phase.boardSize, Math.min(offset, phase.boardSize - oldSize));
     board = g.board;
-    rockTargets = rockTargets.map(g.map);
-    grew = { from: oldSize, to: stage.boardSize, map: g.map };
-    [perkOffer, goalRng] = offerPerks(goalRng, state.perks);
+    grew = { from: oldSize, to: phase.boardSize, map: g.map };
+    [s.perkOffer, s.perkRng] = offerPerks(s.perkRng, s.perks);
   }
 
-  // Rocks.
-  const rocks = advanceRocks(
-    board,
-    { rockRng: state.rockRng, rockIn: state.rockIn, rockTargets },
-    stage.rockEvery === null ? null : stage.rockEvery + (has(state, "slowRocks") ? 1 : 0),
-    stage.rocksPerDrop ?? 1,
-    has(state, "lookout") ? LOOKOUT_REVEAL_AT : REVEAL_ROCK_AT,
-  );
-  board = rocks.board;
-
-  // Goals.
-  let goal = state.goal;
-  let goalGap = state.goalGap;
-  let goalsDone = state.goalsDone;
-  let hammers = state.hammers;
-  let bombs = state.bombs;
-  let swaps = state.swaps;
-  let goalResult: MoveResult["goalResult"] = null;
-  let newGoal: Goal | null = null;
-  if (goal) {
-    const r = progressGoal(goal, { steps, points, streak, empties: emptyCells(board).length });
-    if (r.status === "active") goal = r.goal;
-    else {
-      goalResult = { goal: r.goal, status: r.status };
-      if (r.status === "done") {
-        goalsDone++;
-        if (r.goal.reward === "hammer") hammers = Math.min(hammers + 1, MAX_BOOSTERS);
-        else if (r.goal.reward === "bomb") bombs = Math.min(bombs + 1, MAX_BOOSTERS);
-        else swaps = Math.min(swaps + 1, MAX_BOOSTERS);
-      }
-      goal = null;
-      goalGap = GOAL_GAP;
+  // Rocks: they follow the rock rule (creep in from the edges).
+  const every = rockEveryAt(s, s.dealt - 1);
+  const rocksDropped: number[] = [];
+  if (every === null) {
+    s.rockIn = null;
+    s.rockTargets = [];
+  } else {
+    s.rockIn = s.rockIn === null ? every : Math.min(s.rockIn - 1, every);
+    if (s.rockIn <= 0) {
+      const land = nextRockSquares(board, state.rockCorner, phase.rocksPerDrop);
+      board = board.slice();
+      for (const c of land) board[c] = ROCK;
+      rocksDropped.push(...land);
+      s.rockIn = every;
     }
-  } else if (--goalGap <= 0) {
-    [newGoal, goalRng] = makeGoal(goalRng, stage.level);
-    goal = newGoal;
+    s.rockTargets = s.rockIn <= REVEAL_ROCK_AT ? nextRockSquares(board, state.rockCorner, phase.rocksPerDrop) : [];
+  }
+  s.board = board;
+
+  s.moves++;
+  s.topTile = Math.max(s.topTile, placedTile, ...steps.map((st) => st.to));
+  s.longestChain = Math.max(s.longestChain, steps.length);
+  const rocksSmashed = steps.reduce((n, st) => n + st.smashed.length, 0);
+  s.rocksSmashed += rocksSmashed;
+
+  // Second Wind: one free board clear instead of game over.
+  let over = isFull(s.board);
+  let secondWind = false;
+  if (over && has(s, "secondWind") && !s.secondWindUsed) {
+    s.board = emptyBoard(sizeOf(s.board));
+    s.rockTargets = [];
+    s.secondWindUsed = true;
+    secondWind = true;
+    over = false;
   }
 
-  const topTile = Math.max(state.topTile, placedTile, ...steps.map((s) => s.to));
-  const rocksSmashed = steps.reduce((n, s) => n + s.smashed.length, 0);
-  const next: GameState = {
-    ...state,
-    board,
-    rng,
-    dealt,
-    current: state.next,
-    next: newNext,
-    score: state.score + points,
-    moves: state.moves + 1,
-    topTile,
-    longestChain: Math.max(state.longestChain, steps.length),
-    streak,
-    shieldUsed,
-    rockRng: rocks.rockRng,
-    rockIn: rocks.rockIn,
-    rockTargets: rocks.rockTargets,
-    rocksSmashed: state.rocksSmashed + rocksSmashed,
-    goalRng,
-    goal,
-    goalGap,
-    goalsDone,
-    perkOffer,
-    hammers,
-    bombs,
-    swaps,
-    previous: core(state),
-    over: isFull(board),
-  };
   return {
-    state: next,
+    state: { ...state, ...s, previous: core(state), over },
     placedAt: at,
     placedTile,
     steps,
-    basePoints,
+    basePoints: merged.points,
     multiplier,
     points,
-    level: stage.level,
-    levelUp,
+    phase,
+    phaseChanged: phase !== prevPhase,
     grew,
-    rocksDropped: rocks.dropped,
+    rocksDropped,
     rocksSmashed,
-    goalResult,
-    newGoal,
+    toolsGained,
+    novaReady,
+    secondWind,
   };
 }
 
-/** Pick one of the offered perks. Toolkit pays out one of each tool immediately. */
+/** Pick one of the offered perks. */
 export function choosePerk(state: GameState, perk: PerkId): GameState | null {
   if (!state.perkOffer?.includes(perk)) return null;
-  const toolkit = perk === "toolkit";
-  const add = (n: number) => (toolkit ? Math.min(n + 1, MAX_BOOSTERS) : n);
+  return { ...state, perks: [...state.perks, perk], perkOffer: null };
+}
+
+const usable = (s: GameState, tool: Tool) => s.tools[tool] > 0 && !s.perkOffer;
+
+/** Hammer: smash one rock or tile. Not a move (no tile dealt, rocks don't tick). Works even on a full board. */
+export function useHammer(state: GameState, cell: number): GameState | null {
+  if (!usable(state, "hammer") || !(state.board[cell] > 0 || state.board[cell] === ROCK)) return null;
+  const board = state.board.slice();
+  const wasRock = board[cell] === ROCK;
+  board[cell] = 0;
   return {
     ...state,
-    perks: toolkit ? state.perks : [...state.perks, perk],
-    perkOffer: null,
-    hammers: add(state.hammers),
-    bombs: add(state.bombs),
-    swaps: add(state.swaps),
+    board,
+    tools: { ...state.tools, hammer: state.tools.hammer - 1 },
+    rocksSmashed: state.rocksSmashed + (wasRock ? 1 : 0),
+    rockTargets: state.rockIn !== null && state.rockIn <= REVEAL_ROCK_AT ? state.rockTargets : [],
+    previous: core(state),
+    over: false,
   };
 }
 
 /** Bomb: clear the target square and everything around it (3×3). Not a move. Works even on a full board. */
 export function useBomb(state: GameState, cell: number): GameState | null {
-  if (state.bombs <= 0 || state.perkOffer || cell < 0 || cell >= state.board.length) return null;
+  if (!usable(state, "bomb") || cell < 0 || cell >= state.board.length) return null;
   const area = blastArea(cell, sizeOf(state.board));
   if (area.every((c) => state.board[c] === 0)) return null;
   const board = state.board.slice();
@@ -357,34 +333,84 @@ export function useBomb(state: GameState, cell: number): GameState | null {
   return {
     ...state,
     board,
-    bombs: state.bombs - 1,
+    tools: { ...state.tools, bomb: state.tools.bomb - 1 },
     rocksSmashed: state.rocksSmashed + rocks,
-    rockTargets: state.rockTargets,
     previous: core(state),
     over: false,
   };
 }
 
-/** Hammer: smash one rock or tile. Not a move (no tile dealt, rocks don't tick). Works even on a full board. */
-export function useHammer(state: GameState, cell: number): GameState | null {
-  if (state.hammers <= 0 || state.perkOffer || state.board[cell] === 0 || state.board[cell] === undefined) return null;
-  const board = state.board.slice();
-  const wasRock = board[cell] === ROCK;
-  board[cell] = 0;
+export interface SwapResult {
+  state: GameState;
+  steps: MergeStep[];
+  points: number;
+}
+
+/**
+ * Swap: trade two NEIGHBOURING squares (a tile with a tile, or a tile with an
+ * empty square). Any merge that creates happens straight away. Not a move.
+ */
+export function useSwap(state: GameState, a: number, b: number): SwapResult | null {
+  const size = sizeOf(state.board);
+  const va = state.board[a];
+  const vb = state.board[b];
+  if (!usable(state, "swap") || state.over || !areAdjacent(a, b, size)) return null;
+  if (va === ROCK || vb === ROCK || (va <= 0 && vb <= 0) || va === vb) return null;
+  const s = core(state);
+  let board = state.board.slice();
+  board[a] = vb;
+  board[b] = va;
+  const steps: MergeStep[] = [];
+  let points = 0;
+  for (const cell of [b, a]) {
+    if (board[cell] <= 0) continue;
+    const r = resolveAt(board, cell, resolveOpts(s));
+    board = r.board;
+    steps.push(...r.steps);
+    points += r.points;
+  }
+  s.board = board;
+  s.score += points;
+  s.tools.swap--;
+  s.topTile = Math.max(s.topTile, ...steps.map((st) => st.to));
+  s.rocksSmashed += steps.reduce((n, st) => n + st.smashed.length, 0);
+  addCharge(s, chargeFromSteps(s, steps, false));
+  if (s.rockIn !== null && s.rockIn <= REVEAL_ROCK_AT) {
+    s.rockTargets = nextRockSquares(board, state.rockCorner, phaseOf(s).rocksPerDrop);
+  }
+  return { state: { ...state, ...s, previous: core(state), over: false }, steps, points };
+}
+
+/** Supernova points for clearing this board: every tile scores value² × 15, every rock 25. */
+export function novaPoints(board: Board): number {
+  return board.reduce((sum, v) => sum + (v > 0 ? v * v * NOVA_TILE_POINTS : v === ROCK ? ROCK_POINTS : 0), 0);
+}
+
+export function canNova(state: GameState): boolean {
+  return state.nova >= state.novaCost && !state.perkOffer && state.board.some((v) => v !== 0);
+}
+
+/** Supernova: clear the WHOLE board and score every tile on it. Each use costs more charge. Not a move. */
+export function useNova(state: GameState): { state: GameState; points: number } | null {
+  if (!canNova(state)) return null;
+  const points = novaPoints(state.board);
+  const rocks = state.board.filter((v) => v === ROCK).length;
+  const board = emptyBoard(sizeOf(state.board));
   return {
-    ...state,
-    board,
-    hammers: state.hammers - 1,
-    rocksSmashed: state.rocksSmashed + (wasRock ? 1 : 0),
-    previous: core(state),
-    over: false,
+    points,
+    state: {
+      ...state,
+      board,
+      score: state.score + points,
+      rocksSmashed: state.rocksSmashed + rocks,
+      nova: 0,
+      novaCost: state.novaCost + NOVA_COST_STEP,
+      novasUsed: state.novasUsed + 1,
+      rockTargets: state.rockIn !== null && state.rockIn <= REVEAL_ROCK_AT ? nextRockSquares(board, state.rockCorner, phaseOf(state).rocksPerDrop) : [],
+      previous: core(state),
+      over: false,
+    },
   };
-}
-
-/** Swap: exchange the Now and Next tiles. Not a move, and it never changes what the dealer deals. */
-export function useSwap(state: GameState): GameState | null {
-  if (state.swaps <= 0 || state.over || state.perkOffer || state.current === state.next) return null;
-  return { ...state, current: state.next, next: state.current, swaps: state.swaps - 1, previous: core(state) };
 }
 
 export function canUndo(state: GameState): boolean {
@@ -393,18 +419,7 @@ export function canUndo(state: GameState): boolean {
 
 export function undo(state: GameState): GameState | null {
   if (!canUndo(state)) return null;
-  return {
-    ...state,
-    ...structuredClone(state.previous!),
-    undosLeft: state.undosLeft - 1,
-    previous: null,
-    over: false,
-  };
-}
-
-/** Daily seed: the local calendar date as YYYYMMDD, same for everyone that day. */
-export function dailySeed(date: Date): RngState {
-  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+  return { ...state, ...structuredClone(state.previous!), undosLeft: state.undosLeft - 1, previous: null, over: false };
 }
 
 /** Daily puzzle number, counting from launch day (Daily #1 = 1 Dec 2026). */
@@ -414,10 +429,12 @@ export function dailyNumber(date: Date): number {
   return Math.round((day.getTime() - LAUNCH_DAY.getTime()) / 86_400_000) + 1;
 }
 
-/**
- * Consecutive-day streak ending on `today`, given the daily numbers the
- * player has finished. A streak survives until the end of the next day.
- */
+/** Daily seed: the local calendar date as YYYYMMDD, same for everyone that day. */
+export function dailySeed(date: Date): RngState {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+/** Consecutive-day streak ending on `today`, given the daily numbers the player has solved. */
 export function dayStreak(playedDays: number[], today: number): number {
   const set = new Set(playedDays);
   let day = set.has(today) ? today : today - 1;

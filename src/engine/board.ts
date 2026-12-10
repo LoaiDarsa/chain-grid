@@ -5,11 +5,10 @@
  * ROCK (-1) = rock, n > 0 = a tile. The size is derived from the length, so
  * the board can grow during a run (5×5 → 6×6 → 7×7).
  *
- * Rule: after placing a tile, if it is part of a connected group
- * (up/down/left/right) of MIN_GROUP+ equal tiles, the whole group merges into
- * ONE tile of value+1 at the placed cell. That can chain. Every merge smashes
- * the rocks touching the square where the merged tile lands (also diagonally,
- * with the Rock Breaker perk).
+ * Rule: when a tile lands (placed or swapped), if it is part of a connected
+ * group (up/down/left/right) of MIN_GROUP+ equal tiles, the whole group merges
+ * into ONE tile of value+1 where it landed. That can chain. Every merge smashes
+ * the rocks touching the square where the merged tile lands.
  */
 export const START_SIZE = 5;
 export const MIN_GROUP = 3;
@@ -21,7 +20,7 @@ export type Board = number[];
 export interface MergeStep {
   /** Every cell in the merging group, including `at`. */
   group: number[];
-  /** Cell where the merged tile ends up (always the placed cell). */
+  /** Cell where the merged tile ends up. */
   at: number;
   from: number;
   to: number;
@@ -39,8 +38,10 @@ export interface PlaceResult {
 }
 
 export interface ResolveOptions {
-  /** Rock Breaker perk: also smash rocks diagonal to the landing square. */
-  smashDiagonal?: boolean;
+  /** Merge Master perk: groups of 4+ jump two numbers instead of one. */
+  bigJump?: boolean;
+  /** Rock points multiplier (Rock Crusher perk doubles them). */
+  rockPoints?: number;
 }
 
 export function sizeOf(board: Board): number {
@@ -60,6 +61,10 @@ export function neighbors(i: number, size: number): number[] {
   if (c > 0) out.push(i - 1);
   if (c < size - 1) out.push(i + 1);
   return out;
+}
+
+export function areAdjacent(a: number, b: number, size: number): boolean {
+  return neighbors(a, size).includes(b);
 }
 
 /** The up-to-4 diagonal neighbours of a cell. */
@@ -103,31 +108,38 @@ export function scoreFor(to: number, groupSize: number, chain: number): number {
   return to * groupSize * 10 * chain;
 }
 
-export function placeAndResolve(board: Board, at: number, tile: number, opts: ResolveOptions = {}): PlaceResult {
-  if (at < 0 || at >= board.length || board[at] !== 0) {
-    throw new Error(`Cell ${at} is not empty`);
-  }
+/** Resolve merges starting from a tile that already sits at `at` (after a placement or a swap). */
+export function resolveAt(board: Board, at: number, opts: ResolveOptions = {}): PlaceResult {
   const size = sizeOf(board);
   const next = board.slice();
-  next[at] = tile;
   const steps: MergeStep[] = [];
   let points = 0;
-
-  for (let chain = 1; ; chain++) {
+  const rockPts = opts.rockPoints ?? ROCK_POINTS;
+  for (let chain = 1; next[at] > 0; chain++) {
     const group = connectedGroup(next, at);
     if (group.length < MIN_GROUP) break;
     const from = next[at];
-    const to = from + 1;
-    const around = opts.smashDiagonal ? [...neighbors(at, size), ...diagonals(at, size)] : neighbors(at, size);
-    const smashed = around.filter((n) => next[n] === ROCK).sort((a, b) => a - b);
+    const to = from + (opts.bigJump && group.length >= 4 ? 2 : 1);
+    const smashed = neighbors(at, size)
+      .filter((n) => next[n] === ROCK)
+      .sort((a, b) => a - b);
     for (const cell of group) next[cell] = 0;
     for (const cell of smashed) next[cell] = 0;
     next[at] = to;
-    const p = scoreFor(to, group.length, chain) + smashed.length * ROCK_POINTS;
+    const p = scoreFor(to, group.length, chain) + smashed.length * rockPts;
     points += p;
     steps.push({ group, at, from, to, chain, smashed, points: p });
   }
   return { board: next, steps, points };
+}
+
+export function placeAndResolve(board: Board, at: number, tile: number, opts: ResolveOptions = {}): PlaceResult {
+  if (at < 0 || at >= board.length || board[at] !== 0) {
+    throw new Error(`Cell ${at} is not empty`);
+  }
+  const placed = board.slice();
+  placed[at] = tile;
+  return resolveAt(placed, at, opts);
 }
 
 export function emptyCells(board: Board): number[] {
@@ -154,4 +166,40 @@ export function growBoard(board: Board, newSize: number, offset: number): { boar
   const next = emptyBoard(newSize);
   board.forEach((v, i) => (next[map(i)] = v));
   return { board: next, map };
+}
+
+/**
+ * The rock rule: rocks creep in from the edges. Squares are ranked ring by
+ * ring (outer edge first), and within a ring clockwise from a starting corner.
+ * A rock always lands on the FIRST EMPTY square in that order, so the wall
+ * grows predictably around the border, refills gaps you smash first, and only
+ * moves inward once a ring is full. It never looks at your tiles' numbers.
+ */
+export function rockOrder(size: number, corner: number): number[] {
+  const order: number[] = [];
+  for (let d = 0; d < Math.ceil(size / 2); d++) {
+    const lo = d;
+    const hi = size - 1 - d;
+    const ring: number[] = [];
+    if (lo === hi) ring.push(lo * size + lo);
+    else {
+      for (let c = lo; c < hi; c++) ring.push(lo * size + c); // top, left→right
+      for (let r = lo; r < hi; r++) ring.push(r * size + hi); // right, top→bottom
+      for (let c = hi; c > lo; c--) ring.push(hi * size + c); // bottom, right→left
+      for (let r = hi; r > lo; r--) ring.push(r * size + lo); // left, bottom→top
+    }
+    const shift = ring.length > 1 ? ((corner % 4) * ring.length) / 4 : 0;
+    order.push(...ring.slice(shift), ...ring.slice(0, shift));
+  }
+  return order;
+}
+
+/** The next `count` squares where rocks will land, by the rock rule (skipping `exclude`). */
+export function nextRockSquares(board: Board, corner: number, count: number, exclude: number[] = []): number[] {
+  const out: number[] = [];
+  for (const cell of rockOrder(sizeOf(board), corner)) {
+    if (out.length >= count) break;
+    if (board[cell] === 0 && !exclude.includes(cell)) out.push(cell);
+  }
+  return out;
 }
