@@ -445,7 +445,8 @@ describe("tool charging", () => {
 
   it("Chain Reactor and Rock Crusher double their tool's charge", () => {
     const r = playMove(at(2, chainBoard, { current: 1, perks: ["chainReactor", "rockCrusher"] }), 12)!;
-    expect([r.state.charge.bomb, r.state.charge.hammer]).toEqual([2, 2]);
+    const total = (t: "bomb" | "hammer") => r.state.tools[t] * TOOL_COST[t] + r.state.charge[t];
+    expect([total("bomb"), total("hammer")]).toEqual([2, 2]);
     expect(r.points).toBe(playMove(at(2, chainBoard, { current: 1 }), 12)!.points + ROCK_POINTS); // rocks score double
   });
 });
@@ -494,13 +495,15 @@ describe("tools", () => {
 });
 
 describe("Supernova", () => {
-  it("charges only from Combos and chains", () => {
+  it("charges from merges, with big bonuses for chains and Combos", () => {
     const chain = playMove(at(2, ["..2..", "..2..", ".1.1.", ".....", "....."], { current: 1, streak: 2 }), 12)!;
-    expect(chain.state.nova).toBe(2 + 2); // one chain merge (+2) and a ×3 Combo (+2)
+    expect(chain.state.nova).toBe(2 + 2 + 2); // two merges (+2), one of them a chain (+2), a ×3 Combo (+2)
     const plain = playMove(at(2, [".....", ".....", ".1.1.", ".....", "....."], { current: 1 }), 12)!;
-    expect(plain.state.nova).toBe(0);
+    expect(plain.state.nova).toBe(1);
+    const miss = playMove(at(2, emptyBoard(5), { current: 1 }), 12)!;
+    expect(miss.state.nova).toBe(0);
     const core = playMove(at(2, ["..2..", "..2..", ".1.1.", ".....", "....."], { current: 1, streak: 2, perks: ["novaCore"] }), 12)!;
-    expect(core.state.nova).toBe(6);
+    expect(core.state.nova).toBe(9);
   });
 
   it("clears the whole board, scores every tile, and costs more each time", () => {
