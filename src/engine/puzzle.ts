@@ -26,6 +26,8 @@ export interface Puzzle {
   par: number;
   /** One known solution (cells to place on, in order). */
   solution: number[];
+  /** Journey only: Hard / Super Hard levels are marked on the map and pay more. */
+  label?: "normal" | "hard" | "superhard";
 }
 
 /** What kind of puzzle to build. */
@@ -324,4 +326,29 @@ export function puzzleHint(state: PuzzleState): number | null {
   if (state.solved || state.failed) return null;
   const path = solve(state.board, state.puzzle.queue, state.puzzle.goals, state.step, 300, state.done);
   return path ? path[0] : null;
+}
+
+/**
+ * Design check: how many tiles in a solution never take part in a merge
+ * ("parked" tiles). Designed levels have none: every tile you place matters.
+ * Also reports how many merges the winning move makes (the finale).
+ */
+export function auditSolution(p: Pick<Puzzle, "board" | "queue">, solution: readonly number[]): { parked: number; finale: number } {
+  let board = p.board.slice();
+  const origin = new Map<number, number>(); // cell -> move whose tile sits there
+  const used = new Set<number>();
+  let finale = 0;
+  solution.forEach((cell, m) => {
+    const r = placeAndResolve(board, cell, p.queue[m]);
+    origin.set(cell, m);
+    for (const st of r.steps)
+      for (const g of st.group) {
+        const o = origin.get(g);
+        if (o !== undefined) used.add(o);
+        origin.delete(g);
+      }
+    if (m === solution.length - 1) finale = r.steps.length;
+    board = r.board;
+  });
+  return { parked: solution.length - used.size, finale };
 }

@@ -27,14 +27,16 @@ import {
   type Tool,
 } from "./engine/game";
 import { PERKS, type PerkId } from "./engine/perks";
-import { BUILT_LEVELS, generateLevel, isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, worldAt, worldOf, type World } from "./engine/journey";
+import { isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, TOTAL_LEVELS, worldAt, worldOf, type World } from "./engine/journey";
+import { fullLives, gainLives, MAX_LIVES, nextHeartIn, settle, spendLife, type Lives } from "./engine/lives";
+import { chestProgress, chestReward, chestStars, CHEST_STARS, LABEL_WEIGHT, THEMES, type ThemeId } from "./engine/chests";
 import builtLevels from "./engine/levels.json";
-import { generatePuzzle, goalText, puzzleHint, puzzleMove, puzzleUndo, starsFor, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
+import { generatePuzzle, goalText, puzzleHint, puzzleMove, starsFor, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
 import { randomSeed } from "./engine/rng";
 import { shareDaily, shareEndless, shareLevel } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
 import { track } from "./ui/analytics";
-import { BoardView, paintTile, ROCK_COLOR, tileColor } from "./ui/boardview";
+import { BoardView, paintTile, ROCK_COLOR, setTheme, THEME_PALETTES, tileColor } from "./ui/boardview";
 import { banner, blip, boom, bump, chime, clearBanners, crack, drop, fanfare, floatText, heartbeat, Particles, pop, setMuted, shake, sleep, thud, tick, toast, vibrate } from "./ui/effects";
 import { GOAL_ICON, icon, PERK_ICON, PHASE_ICON, TOOL_ICON, type IconName } from "./ui/icons";
 import { miniBoard, paintMini, type Picture } from "./ui/miniboard";
@@ -57,6 +59,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const boardEl = $("board");
 const consoleEl = $("console");
 const toastEl = $("toast");
+const mapEl = $("map");
 const bannerEl = $("banner");
 const phaseBannerEl = $("pbanner");
 const fx = new Particles($<HTMLCanvasElement>("fx"));
@@ -143,7 +146,7 @@ async function flyIcon(name: IconName, from: DOMRect, toEl: HTMLElement) {
 }
 
 function showOnly(el: HTMLElement | null) {
-  for (const id of ["over", "pdone", "perk", "pause", "how", "worldIntro"]) $(id).hidden = $(id) !== el;
+  for (const id of ["over", "pdone", "perk", "pause", "how", "worldIntro", "pfail", "confirm", "nohearts", "chest", "themes"]) $(id).hidden = $(id) !== el;
 }
 
 function setMode(m: Mode) {
@@ -720,6 +723,9 @@ let levelAttempts = 0;
 const dayRecordKey = () => `puzzle-${dailySeed(today())}`;
 const dayRecord = (): DailyRecord => load<DailyRecord>(dayRecordKey(), { solved: false, stars: 0, moves: null, attempts: 0, hint: false });
 const journeyStars = () => load<number[]>("journey", []);
+const LEVELS = builtLevels as Puzzle[];
+const LABELS = LEVELS.map((l) => l.label ?? "normal");
+const inLevel = () => mode === "puzzle" && pzKind.kind === "level";
 
 /** Today's puzzle: built from the date (about a second at most), then cached for the day. */
 function todaysPuzzle(): Puzzle {
@@ -734,13 +740,87 @@ function todaysPuzzle(): Puzzle {
   return puzzle;
 }
 
-/** A Journey level: shipped pre-built for the first levels, built on the spot after that. */
-function levelPuzzle(level: number): Puzzle {
-  return level <= BUILT_LEVELS ? (builtLevels as Puzzle[])[level - 1] : generateLevel(level);
-}
-
 const TIER_NAME = ["Gentle", "Medium", "Tough"];
 const starRow = (n: number, size: number) => [1, 2, 3].map((k) => `<span class="${k <= n ? "" : "off"}">${icon("star", size)}</span>`).join("");
+
+/* ---------- Hearts ---------- */
+
+const now = () => Date.now();
+const hearts = (): Lives => settle(load<Lives>("lives", fullLives(now())), now());
+function setHearts(l: Lives) {
+  save("lives", l);
+  renderHearts();
+}
+function clock(ms: number) {
+  const t = Math.ceil(ms / 1000);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}
+function heartRow(n: number, size = 22) {
+  return Array.from({ length: MAX_LIVES }, (_, k) => `<span class="${k < n ? "" : "off"}">${icon("heart", size)}</span>`).join("");
+}
+/** Hearts chips on the map, the home screen and the out-of-hearts card. */
+function renderHearts() {
+  const l = hearts();
+  const wait = nextHeartIn(l, now());
+  const text = l.count >= MAX_LIVES ? "Full" : `+1 in ${clock(wait)}`;
+  for (const id of ["mapHearts", "homeHearts"]) {
+    const el = $(id);
+    el.innerHTML = `${icon("heart", 20)}<b>${l.count}</b><small>${text}</small>`;
+    el.setAttribute("aria-label", `${l.count} of ${MAX_LIVES} hearts. ${l.count >= MAX_LIVES ? "Full." : `Next heart in ${clock(wait)}.`}`);
+  }
+  $("nhClock").textContent = l.count > 0 ? "You have a heart again!" : `Next heart in ${clock(wait)}`;
+  ($("nhPlay") as HTMLButtonElement).hidden = l.count <= 0;
+  if (!$("pfail").hidden) renderFailHearts();
+}
+setInterval(() => {
+  if (!mapEl.hidden || !homeEl.hidden || !$("nohearts").hidden || !$("pfail").hidden) renderHearts();
+}, 1000);
+
+/**
+ * An attempt in progress is remembered, so closing the page mid-level counts
+ * like quitting (otherwise a refresh would be a free restart).
+ */
+const ATTEMPT_KEY = "attempt";
+function markAttempt(moved: boolean) {
+  if (inLevel()) save(ATTEMPT_KEY, { level: (pzKind as { level: number }).level, moved });
+}
+function clearAttempt() {
+  save(ATTEMPT_KEY, null);
+}
+function settleAbandonedAttempt() {
+  const a = load<{ level: number; moved: boolean } | null>(ATTEMPT_KEY, null);
+  if (a?.moved) {
+    const l = spendLife(hearts(), now());
+    if (l) setHearts(l);
+  }
+  clearAttempt();
+}
+
+/** Does leaving / restarting now cost a heart? (A Journey level with tiles placed and not solved.) */
+const attemptAtStake = () => inLevel() && !!pz && pz.step > 0 && !pz.solved && !pz.failed;
+
+function loseHeart() {
+  const l = spendLife(hearts(), now());
+  if (l) setHearts(l);
+  clearAttempt();
+}
+
+/* ---------- Confirm card ---------- */
+let confirmYes: (() => void) | null = null;
+function confirmCard(title: string, text: string, yes: string, onYes: () => void) {
+  $("cfTitle").textContent = title;
+  $("cfText").textContent = text;
+  $("cfYes").textContent = yes;
+  confirmYes = onYes;
+  showOnly($("confirm"));
+  $("cfNo").focus();
+}
+
+/* ---------- Puzzle screen ---------- */
+
+function hintStock() {
+  return load<number>("hints", 0);
+}
 
 function renderPuzzle() {
   if (!pz) return;
@@ -760,19 +840,24 @@ function renderPuzzle() {
   $("queue").innerHTML = p.queue
     .map((t, k) => `<span class="${k < pz!.step ? "used" : k === pz!.step && !pz!.solved ? "now" : ""}" style="background:${tileColor(t)}">${t}</span>`)
     .join("");
-  ($("pUndo") as HTMLButtonElement).disabled = busy || !pz.history.length || pz.solved;
-  ($("pRestart") as HTMLButtonElement).disabled = busy || !pz.history.length;
+  const level = inLevel();
+  ($("pRestart") as HTMLButtonElement).disabled = busy || !pz.step || pz.solved;
+  $("pRestart").innerHTML = `${icon("restart", 22)}Restart${level && attemptAtStake() ? ` <small>−1 ${icon("heart", 14)}</small>` : ""}`;
   ($("pHint") as HTMLButtonElement).disabled = busy || pz.solved || pz.failed;
+  const stock = hintStock();
+  $("pHint").innerHTML = `${icon("bulb", 22)}Hint <small>${stock ? `×${stock}` : "(ad)"}</small>`;
   const lab = $("label");
   lab.classList.toggle("alert", pz.failed);
-  const where = pzKind.kind === "level" ? `Level ${pzKind.level}` : TIER_NAME[p.tier];
+  const label = level ? pz.puzzle.label : undefined;
+  const where = level ? `Level ${(pzKind as { level: number }).level}${label === "hard" ? " · Hard" : label === "superhard" ? " · Super Hard" : ""}` : TIER_NAME[p.tier];
   lab.textContent = pz.failed
     ? pz.board.includes(0)
-      ? "Out of tiles. Undo or restart to try again."
-      : "Board full. Undo or restart to try again."
+      ? "Out of tiles."
+      : "Board full."
     : pz.solved
       ? "Solved!"
       : `${where} · solve it in ${p.par} moves for 3 stars`;
+  consoleEl.dataset.label = label ?? "";
 }
 
 function startPuzzleMode(resume = true) {
@@ -781,7 +866,7 @@ function startPuzzleMode(resume = true) {
   showOnly(null);
   busy = false;
   aim = null;
-  const p = pzKind.kind === "daily" ? todaysPuzzle() : levelPuzzle(pzKind.level);
+  const p = pzKind.kind === "daily" ? todaysPuzzle() : LEVELS[pzKind.level - 1];
   if (!resume || !pz || pz.puzzle !== p) {
     pz = startPuzzle(p);
     hintCell = null;
@@ -792,6 +877,7 @@ function startPuzzleMode(resume = true) {
       track({ name: "puzzle_start", day: dailyNumber(today()), attempt: rec.attempts + 1 });
     } else {
       levelAttempts++;
+      markAttempt(false);
       track({ name: "level_start", level: pzKind.level, attempt: levelAttempts });
     }
   }
@@ -805,6 +891,7 @@ async function puzzlePlace(index: number) {
   if (!r) return;
   busy = true;
   hintCell = null;
+  if (pz.step === 0) markAttempt(true);
   const shown = pz.board.slice();
   shown[index] = pz.puzzle.queue[pz.step];
   view.paint(shown);
@@ -821,13 +908,34 @@ async function puzzlePlace(index: number) {
   }
   if (!pz.solved && !pz.failed) playPendingTap();
   if (pz.solved) await puzzleSolved();
-  else if (pz.failed) {
-    thud();
-    shake(consoleEl);
-    toast(toastEl, pz.board.includes(0) ? "Out of tiles" : "Board full", 900);
-    if (pzKind.kind === "daily") track({ name: "puzzle_failed", day: dailyNumber(today()), attempt: dayRecord().attempts });
-    else track({ name: "level_failed", level: pzKind.level, attempt: levelAttempts });
+  else if (pz.failed) await puzzleFailed();
+}
+
+async function puzzleFailed() {
+  thud();
+  shake(consoleEl);
+  const why = pz!.board.includes(0) ? "Out of tiles" : "Board full";
+  toast(toastEl, why, 900);
+  if (pzKind.kind === "daily") {
+    track({ name: "puzzle_failed", day: dailyNumber(today()), attempt: dayRecord().attempts });
+    return; // the Daily is free: restart from the button below the board
   }
+  loseHeart();
+  track({ name: "level_failed", level: pzKind.level, attempt: levelAttempts });
+  await sleep(800);
+  $("pfTitle").textContent = `${why}!`;
+  $("pfSub").textContent = `Level ${pzKind.level} needs ${pz!.puzzle.par} well-placed tiles. Look for where each merge lands.`;
+  renderFailHearts();
+  showOnly($("pfail"));
+  ($("pfRetry").hidden ? $("pfAd") : $("pfRetry")).focus();
+}
+
+function renderFailHearts() {
+  const l = hearts();
+  $("pfHearts").innerHTML = heartRow(l.count, 26);
+  $("pfRetry").hidden = l.count <= 0;
+  $("pfAd").hidden = l.count > 0;
+  $("pfWait").textContent = l.count > 0 ? `${l.count} heart${l.count === 1 ? "" : "s"} left` : `Out of hearts. Next one in ${clock(nextHeartIn(l, now()))}`;
 }
 
 async function puzzleSolved() {
@@ -854,6 +962,7 @@ async function puzzleSolved() {
   $("pdStars").innerHTML = starRow(stars, 52);
   $("pdSub").textContent = `${moves} moves · par ${p.par} · ${rec.attempts <= 1 ? "first try" : `try ${rec.attempts}`}${usedHint ? " · used a hint" : ""}`;
   $("pdBadge").textContent = streak > 1 ? `${streak} days in a row! New puzzle in ${untilTomorrow()}` : `New puzzle in ${untilTomorrow()}`;
+  $("pdChest").innerHTML = "";
   $("pdShareOut").textContent = shareDaily(
     { goals: p.goals, par: p.par, moves: rec.moves, stars: rec.stars, attempts: rec.attempts, usedHint: rec.hint },
     today(),
@@ -867,13 +976,95 @@ async function puzzleSolved() {
   $("pdShare").focus();
 }
 
+/* ---------- Star chests ---------- */
+
+const chestWeighted = () => chestStars(journeyStars(), LABELS);
+function chestBar(weighted = chestWeighted()) {
+  const { into } = chestProgress(weighted);
+  return `${icon("chest", 26)}<span class="cbar"><i style="width:${Math.round((into / CHEST_STARS) * 100)}%"></i></span><small>${into}/${CHEST_STARS}</small>`;
+}
+
+/** Open every chest the player has earned but not opened yet, one after the other. */
+async function openPendingChests() {
+  for (;;) {
+    const opened = load<number>("chestsOpened", 0);
+    if (chestProgress(chestWeighted()).earned <= opened) return;
+    await showChest(opened + 1);
+  }
+}
+
+function showChest(n: number): Promise<void> {
+  const r = chestReward(n);
+  return new Promise((resolve) => {
+    $("chTitle").textContent = `Star chest ${n}`;
+    $("chIcon").innerHTML = icon("chest", 96);
+    $("chIcon").classList.remove("open");
+    $("chRewards").innerHTML = "";
+    $("chGo").textContent = "Open it!";
+    $("chGo").onclick = () => {
+      if (!$("chIcon").classList.contains("open")) {
+        $("chIcon").classList.add("open");
+        fanfare();
+        fx.confetti(120);
+        vibrate([30, 40, 80]);
+        const items: string[] = [];
+        if (r.hints) items.push(`<li>${icon("bulb", 34)}<b>+${r.hints}</b> hint${r.hints > 1 ? "s" : ""}</li>`);
+        if (r.hearts) items.push(`<li>${icon("heart", 34)}<b>${r.hearts >= MAX_LIVES ? "Full" : `+${r.hearts}`}</b> heart${r.hearts > 1 ? "s" : ""}</li>`);
+        if (r.theme) items.push(`<li>${icon("palette", 34)}<b>${THEME_PALETTES[r.theme].name}</b> tile theme</li>`);
+        $("chRewards").innerHTML = items.join("");
+        $("chGo").textContent = r.theme ? "Collect & try the theme" : "Collect";
+        return;
+      }
+      save("chestsOpened", n);
+      save("hints", hintStock() + r.hints);
+      setHearts(gainLives(hearts(), now(), r.hearts));
+      if (r.theme) {
+        save("themes", [...new Set([...unlockedThemes(), r.theme])]);
+        applyTheme(r.theme);
+      }
+      track({ name: "chest_opened", chest: n });
+      showOnly(null);
+      resolve();
+    };
+    showOnly($("chest"));
+    $("chGo").focus();
+  });
+}
+
+/* ---------- Themes ---------- */
+
+const unlockedThemes = (): ThemeId[] => ["candy", ...load<ThemeId[]>("themes", [])];
+function applyTheme(id: ThemeId) {
+  setTheme(id);
+  save("theme", id);
+  if (mode === "endless" && state) renderEndless();
+  else renderPuzzle();
+  renderHome();
+}
+function showThemes() {
+  const have = unlockedThemes();
+  const current = load<ThemeId>("theme", "candy");
+  $("thList").innerHTML = THEMES.map((id, i) => {
+    const open = have.includes(id);
+    const swatch = THEME_PALETTES[id].colors.slice(0, 6).map((c, k) => `<span style="background:${c}">${k + 1}</span>`).join("");
+    return `<button class="theme ${id === current ? "on" : ""}" data-theme="${id}" ${open ? "" : "disabled"}>
+      <b>${THEME_PALETTES[id].name}</b><span class="sw">${swatch}</span><small>${open ? (id === current ? "In use" : "Tap to use") : `${icon("lock", 14)} Star chest ${i * 2}`}</small></button>`;
+  }).join("");
+  showOnly($("themes"));
+}
+
+/* ---------- Level complete ---------- */
+
 async function levelSolved(level: number, stars: number, moves: number, par: number) {
   const all = journeyStars();
   const before = all[level - 1] ?? 0;
+  const weightedBefore = chestWeighted();
   all[level - 1] = Math.max(before, stars);
   save("journey", all);
+  clearAttempt();
   const total = journeyProgress(all).total;
   const worldDone = stepInWorld(level) === LEVELS_PER_WORLD - 1 && before === 0;
+  const gained = chestWeighted() - weightedBefore;
   track({ name: "level_complete", level, stars, moves, par, attempts: levelAttempts, hint: usedHint });
   if (worldDone) track({ name: "world_complete", world: worldOf(level).index + 1 });
   await sleep(700);
@@ -881,10 +1072,16 @@ async function levelSolved(level: number, stars: number, moves: number, par: num
   $("pdTitle").textContent = worldDone ? `${worldOf(level).name} complete!` : stars === 3 ? `Level ${level}: perfect!` : `Level ${level} done!`;
   $("pdStars").innerHTML = starRow(stars, 52);
   $("pdSub").textContent = `${moves} moves · par ${par}${stars > before && before ? " · new best!" : ""}${usedHint ? " · used a hint" : ""}`;
-  $("pdBadge").textContent = worldDone ? `New world unlocked: ${worldOf(level + 1).name}` : `${total} stars on your Journey`;
+  const weight = LABEL_WEIGHT[LABELS[level - 1]];
+  $("pdBadge").textContent = worldDone
+    ? `New world unlocked: ${worldOf(level + 1).name}`
+    : gained > 0
+      ? `+${gained} chest star${gained > 1 ? "s" : ""}${weight > 1 ? ` (×${weight}, ${LABELS[level - 1] === "hard" ? "Hard" : "Super Hard"} level)` : ""}`
+      : `${total} stars on your Journey`;
+  $("pdChest").innerHTML = chestBar();
   $("pdShareOut").textContent = shareLevel(level, worldOf(level).name, stars, moves, par, { url: location.origin + location.pathname, totalStars: total });
   $("pdShare").textContent = "Copy result to share";
-  $("pdNext").hidden = false;
+  $("pdNext").hidden = level >= TOTAL_LEVELS;
   $("pdNext").textContent = `Next: level ${level + 1}`;
   $("pdRetry").textContent = stars < 3 ? "Replay for 3 stars" : "Play it again";
   $("pdEndless").textContent = "Journey map";
@@ -894,37 +1091,67 @@ async function levelSolved(level: number, stars: number, moves: number, par: num
     fanfare();
   }
   $("pdNext").focus();
+  await sleep(500);
+  await openPendingChests();
+  showOnly($("pdone"));
+  $("pdChest").innerHTML = chestBar();
 }
 
-function puzzleBack() {
-  if (busy || !pz) return;
-  const back = puzzleUndo(pz);
-  if (!back) return;
-  pz = back;
-  hintCell = null;
-  blip(1);
-  renderPuzzle();
-}
+/* ---------- Restart, leave, hint ---------- */
 
 function puzzleRestart() {
   if (busy) return;
+  if (attemptAtStake()) {
+    confirmCard("Restart this level?", "This attempt counts as a loss: you lose a heart.", "Restart (−1 heart)", () => {
+      loseHeart();
+      retryLevel();
+    });
+    return;
+  }
+  if (inLevel()) return retryLevel();
   startPuzzleMode(false);
   blip(2);
 }
 
-async function puzzleHintAd() {
+/** Start the current Journey level again (needs a heart). */
+function retryLevel() {
+  if (!inLevel()) return;
+  const level = (pzKind as { level: number }).level;
+  if (hearts().count <= 0) return showNoHearts(level);
+  startPuzzleMode(false);
+  blip(2);
+}
+
+/** Leave the puzzle screen; a Journey attempt in progress costs a heart. */
+function leavePuzzle(to: () => void) {
+  if (attemptAtStake()) {
+    confirmCard("Leave this level?", "You've placed tiles, so leaving counts as a loss: you lose a heart.", "Leave (−1 heart)", () => {
+      loseHeart();
+      to();
+    });
+    return;
+  }
+  clearAttempt();
+  to();
+}
+
+async function puzzleHintUse() {
   if (busy || !pz || pz.solved || pz.failed) return;
-  busy = true;
-  renderPuzzle();
-  $("adWhy").textContent = "Your hint unlocks when the countdown ends.";
-  const rewarded = await ads.showRewarded();
-  busy = false;
-  if (!rewarded || !pz) return renderPuzzle();
-  track({ name: "hint_ad_completed" });
+  const stock = hintStock();
+  if (stock > 0) save("hints", stock - 1);
+  else {
+    busy = true;
+    renderPuzzle();
+    $("adWhy").textContent = "Your hint unlocks when the countdown ends.";
+    const rewarded = await ads.showRewarded();
+    busy = false;
+    if (!rewarded || !pz) return renderPuzzle();
+    track({ name: "hint_ad_completed" });
+  }
   const h = puzzleHint(pz);
   usedHint = true;
   if (h === null) {
-    toast(toastEl, "No solution from here. Undo a move", 1400);
+    toast(toastEl, "No solution from here. Restart to try again", 1600);
     hintCell = null;
   } else {
     hintCell = h;
@@ -933,22 +1160,50 @@ async function puzzleHintAd() {
   renderPuzzle();
 }
 
+/* ---------- Out of hearts ---------- */
+
+let noHeartsLevel = 1;
+function showNoHearts(level: number) {
+  noHeartsLevel = level;
+  $("nhIcon").innerHTML = icon("heartbreak", 64);
+  renderHearts();
+  showOnly($("nohearts"));
+  $("nhAd").focus();
+}
+async function heartFromAd(after: () => void) {
+  $("adWhy").textContent = "Your heart arrives when the countdown ends.";
+  showOnly(null);
+  const ok = await ads.showRewarded();
+  if (ok) {
+    setHearts(gainLives(hearts(), now(), 1));
+    track({ name: "heart_ad_completed" });
+    toast(toastEl, "+1 heart", 900);
+  }
+  after();
+}
+
 /* =====================================================================
    JOURNEY MAP
    ===================================================================== */
 
-const mapEl = $("map");
-
 /** Open a level; the first level of a world starts with that world's intro card. */
 function openLevel(level: number) {
   if (!isOpen(journeyStars(), level)) return;
+  if (hearts().count <= 0) {
+    if (mapEl.hidden) showMap();
+    return showNoHearts(level);
+  }
   hideHome();
   mapEl.hidden = true;
   pzKind = { kind: "level", level };
   levelAttempts = 0;
   pz = null;
   startPuzzleMode(false);
+  const label = LABELS[level - 1];
   if (stepInWorld(level) === 0 && !(journeyStars()[level - 1] > 0)) showWorldIntro(worldOf(level));
+  else if (label !== "normal") {
+    banner(bannerEl, label === "hard" ? "Hard level" : "Super Hard level", `Take your time. Stars count ×${LABEL_WEIGHT[label]} toward chests.`, 1800, icon(label === "hard" ? "bolt" : "nova", 44), true);
+  }
 }
 
 function showWorldIntro(world: World) {
@@ -964,8 +1219,10 @@ function renderMap() {
   const stars = journeyStars();
   const { total, next } = journeyProgress(stars);
   $("mapStars").innerHTML = `${icon("star", 22)}${total}`;
+  $("mapChest").innerHTML = chestBar();
+  renderHearts();
   // Show every world up to the one you're in, plus the next one (locked) as a teaser.
-  const lastWorld = Math.floor((next - 1) / LEVELS_PER_WORLD) + 1;
+  const lastWorld = Math.min(Math.floor((next - 1) / LEVELS_PER_WORLD) + 1, Math.ceil(TOTAL_LEVELS / LEVELS_PER_WORLD) - 1);
   const parts: string[] = [];
   for (let w = 0; w <= lastWorld; w++) {
     const world = worldAt(w);
@@ -975,15 +1232,19 @@ function renderMap() {
       const L = first + k;
       const st = stars[L - 1] ?? 0;
       const open = isOpen(stars, L);
-      const cls = st ? "done" : open ? "now" : "locked";
+      const label = LABELS[L - 1];
+      const cls = `${st ? "done" : open ? "now" : "locked"} ${label}`;
+      const tag = label === "hard" ? `<span class="ltag">Hard</span>` : label === "superhard" ? `<span class="ltag">Super Hard</span>` : "";
       const x = Math.round(50 + 30 * Math.sin(k * 0.95 + w));
-      return `<button class="lnode ${cls}" data-level="${L}" style="--x:${x}%" ${open ? "" : "disabled"} aria-label="Level ${L}${st ? `, ${st} stars` : open ? ", play" : ", locked"}">
-        <span class="lnum">${open ? L : icon("lock", 22)}</span>${st ? `<span class="lstars">${starRow(st, 14)}</span>` : ""}</button>`;
+      const name = `Level ${L}${label === "hard" ? ", Hard" : label === "superhard" ? ", Super Hard" : ""}`;
+      return `<button class="lnode ${cls}" data-level="${L}" style="--x:${x}%" ${open ? "" : "disabled"} aria-label="${name}${st ? `, ${st} stars` : open ? ", play" : ", locked"}">
+        ${tag}<span class="lnum">${open ? L : icon("lock", 22)}</span>${st ? `<span class="lstars">${starRow(st, 14)}</span>` : ""}</button>`;
     }).join("");
     parts.push(`<section class="world" style="--wc:${world.color}">
       <header class="whead">${icon(world.icon, 34)}<div><small>World ${w + 1}</small><b>${world.name}</b></div><span>${icon("star", 16)}${worldStars}/${LEVELS_PER_WORLD * 3}</span></header>
       <div class="path">${nodes}</div></section>`);
   }
+  if (next > TOTAL_LEVELS) parts.push(`<p class="soon">${icon("star", 28)}You've finished every level so far. New worlds are on the way!</p>`);
   $("mapWorlds").innerHTML = parts.join("");
   drawPaths();
 }
@@ -1174,6 +1435,8 @@ function renderHome() {
   const jp = $("playJourney");
   const world = worldOf(next);
   jp.innerHTML = firstVisit ? "Play" : `Journey · Level ${next}<small>${world.name} · ${icon("star", 14)} ${total} stars</small>`;
+  $("homeHearts").hidden = firstVisit;
+  renderHearts();
   const play = $("playEndless");
   play.hidden = firstVisit;
   play.innerHTML = endlessInProgress
@@ -1303,7 +1566,55 @@ $("pauseBtn").innerHTML = icon("pause", 20);
 $("pauseBtn").addEventListener("click", openPause);
 $("resume").addEventListener("click", resume);
 $("restart").addEventListener("click", () => (mode === "endless" ? startEndless() : puzzleRestart()));
-$("pauseHome").addEventListener("click", () => (mode === "puzzle" && pzKind.kind === "level" ? showMap() : showHome()));
+$("pauseThemes").addEventListener("click", showThemes);
+$("homeThemes").addEventListener("click", showThemes);
+$("thList").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>(".theme");
+  if (!b || b.hasAttribute("disabled")) return;
+  applyTheme(b.dataset.theme as ThemeId);
+  showThemes();
+});
+$("thClose").addEventListener("click", () => {
+  showOnly(null);
+  if (homeEl.hidden && mapEl.hidden) resume();
+});
+$("cfYes").addEventListener("click", () => {
+  const f = confirmYes;
+  confirmYes = null;
+  showOnly(null);
+  f?.();
+});
+$("cfNo").addEventListener("click", () => {
+  confirmYes = null;
+  showOnly(null);
+});
+$("pfRetry").addEventListener("click", retryLevel);
+$("pfAd").addEventListener("click", () =>
+  heartFromAd(() => {
+    renderFailHearts();
+    showOnly($("pfail"));
+  }),
+);
+$("pfMap").addEventListener("click", () => {
+  clearAttempt();
+  showMap();
+});
+$("nhAd").addEventListener("click", () => heartFromAd(() => showNoHearts(noHeartsLevel)));
+$("nhPlay").addEventListener("click", () => openLevel(noHeartsLevel));
+$("nhEndless").addEventListener("click", () => {
+  showOnly(null);
+  playEndlessFromHome();
+});
+$("nhDaily").addEventListener("click", () => {
+  showOnly(null);
+  mapEl.hidden = true;
+  playDailyFromHome();
+});
+$("nhBack").addEventListener("click", showMap);
+$("pauseHome").addEventListener("click", () => {
+  if (mode === "puzzle") leavePuzzle(inLevel() ? showMap : showHome);
+  else showHome();
+});
 $("pauseHow").addEventListener("click", openTutorial);
 $("mute").addEventListener("click", toggleMute);
 $("homeSound").addEventListener("click", toggleMute);
@@ -1322,14 +1633,10 @@ $("again").addEventListener("click", () => startEndless());
 $("overHome").addEventListener("click", showHome);
 $("share").addEventListener("click", () => copyShare("shareOut", $("share")));
 
-$("pUndo").innerHTML = `${icon("undo", 22)}Undo`;
-$("pRestart").innerHTML = `${icon("restart", 22)}Restart`;
-$("pHint").innerHTML = `${icon("bulb", 22)}Hint (ad)`;
-$("pUndo").addEventListener("click", puzzleBack);
 $("pRestart").addEventListener("click", puzzleRestart);
-$("pHint").addEventListener("click", puzzleHintAd);
+$("pHint").addEventListener("click", puzzleHintUse);
 $("pdShare").addEventListener("click", () => copyShare("pdShareOut", $("pdShare")));
-$("pdRetry").addEventListener("click", puzzleRestart);
+$("pdRetry").addEventListener("click", () => (inLevel() ? retryLevel() : puzzleRestart()));
 $("pdEndless").addEventListener("click", () => {
   showOnly(null);
   if (pzKind.kind === "level") showMap();
@@ -1362,5 +1669,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ---------- Boot ---------- */
+setTheme(unlockedThemes().includes(load<ThemeId>("theme", "candy")) ? load<ThemeId>("theme", "candy") : "candy");
+settleAbandonedAttempt();
 startEndless(true);
 showHome();

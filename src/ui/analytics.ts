@@ -25,7 +25,9 @@ export type GameEvent =
   | { name: "level_start"; level: number; attempt: number }
   | { name: "level_failed"; level: number; attempt: number }
   | { name: "level_complete"; level: number; stars: number; moves: number; par: number; attempts: number; hint: boolean }
-  | { name: "world_complete"; world: number };
+  | { name: "world_complete"; world: number }
+  | { name: "chest_opened"; chest: number }
+  | { name: "heart_ad_completed" };
 
 export function track(event: GameEvent): void {
   if (import.meta.env.DEV) console.debug("[ChainGrid]", event);

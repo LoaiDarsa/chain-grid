@@ -2,6 +2,36 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-11 (night): Designed levels, hearts, Hard levels, star chests
+Loai: levels feel weird (place a 1 and a 2 anywhere, then one move finishes it); wants thought in every level and a
+calculated progression; asked whether replays should repeat; undo/restart too easy, maybe lives.
+Audit of the old 150 levels: 112 had "parked" tiles (placed but never merged), 27% of all solution moves were
+filler, 39 levels had only one merging move. Level 1 was 2 parked tiles + 1 real move.
+Research: Candy Crush fixes each level's layout and goals but shuffles candies per attempt (its board refills by
+luck); 5 lives, 1 per 30 min, lost on fail or quitting after a move. Royal Match: learning boards → hard spike →
+super-hard crescendo → easy bonus level; Hard/Super Hard marked in the UI with bigger rewards; difficulty measured
+by attempts. Loai chose: **lives**, **same puzzle on every replay**, **Hard & Super Hard levels**, **star chests**.
+- **Level design rules** (checked by the builder and again by tests): solvable at par; every tile in the par line
+  takes part in a merge (no parked tiles); nothing finishable in one move; Super Hard and victory levels end with a
+  chain; par is the minimum (wide-beam recheck in C and in the TS engine).
+- **Rhythm per world**: intro, easy, easy, medium, Hard, breather, medium, medium, Super Hard, victory lap.
+  First Hard in world 2, first Super Hard in world 3. Targets are success rates of a simulated player (greedy with
+  noise, 400 attempts): intro 92%, easy ~80→68%, medium ~62→42%, Hard ~36→22%, breather 86%, Super Hard ~20→10%,
+  victory 88%. Result (200 levels): intro 91%, easy 72%, medium 50%, Hard 28%, breather 86%, Super Hard 9%,
+  victory 84%; only level 69 is >12 points off (Super Hard, 4%).
+- **Level builder** in C (`scripts/levelgen/levelgen.c`, run by `npm run levels`): hundreds of candidates per level
+  with symmetric board shapes (holes) and mirrored rocks; ~3 min for 200 levels on 2 cores. Levels 1, 2, 11, 21
+  are hand-made (`src/engine/handmade.ts`). Report per level in `scripts/levelgen/report.tsv`.
+- **Same puzzle every replay**: a planning puzzle with the whole queue visible is like Sudoku; learning it is part of
+  the game, and friends compare the same level.
+- **Hearts**: 5; lose one on failing, or restarting/leaving after placing a tile (asks first); closing the page
+  mid-attempt counts too. 1 heart per 20 min; an opt-in ad gives one. Never sold. Endless and Daily stay free.
+  No undo in Journey or Daily (Daily restarts are free but counted as tries in the share text).
+- **Hard / Super Hard**: red / purple nodes and frame; their stars count ×2 / ×3 toward chests.
+- **Star chests**: every 30 chest stars; fixed cycle (odd: 2 hints + 1 heart; even: 1 hint + full hearts + a tile
+  theme). Themes: Candy, Ocean, Sunset, Forest, Neon, Pearl. Hints from chests are used before ads.
+- TOTAL_LEVELS = 200, no runtime level generation; new levels ship in updates ("new worlds on the way" at the end).
+
 ## 2026-12-11: Journey map, Fever mode, much slower rocks
 Loai: rocks still too fast; wanted a progression that keeps players coming back and another step up in intensity.
 He chose **Journey map** (progression) and **Fever mode** (intensity).

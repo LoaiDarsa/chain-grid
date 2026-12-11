@@ -23,9 +23,14 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   Music (`src/ui/music.ts`) follows the phase and Fever.
 - Daily puzzle: a crafted, solver-verified 5×5 board with the whole tile queue shown and one goal; par + stars;
   Mon–Tue gentle, Wed–Fri medium, weekend tough (`src/engine/puzzle.ts`).
-- Journey (the progression): worlds of 10 solver-verified levels, each world adds one idea, 1–3 stars, next level
-  opens when you solve one (`src/engine/journey.ts`). Levels 1–150 prebuilt into `src/engine/levels.json` with
-  `npm run levels`; rebuild it whenever puzzle/journey generation changes (a test checks they match).
+- Journey (the progression): worlds of 10 designed levels with a fixed rhythm (learn → Hard → breather → Super Hard →
+  victory lap), 1–3 stars, same puzzle every replay (`src/engine/journey.ts`). Design rules: every tile in the par
+  line merges, nothing finishes in one move, par is minimal, big levels end with a chain. Built by the C level builder
+  (`scripts/levelgen/levelgen.c`, needs gcc) via `npm run levels` into `src/engine/levels.json` (200 levels);
+  hand-made levels in `src/engine/handmade.ts`. Tests re-check every rule on every level.
+- Hearts (`src/engine/lives.ts`): 5, lose one on fail / restart / leave after a move, +1 per 20 min, opt-in ad +1,
+  never sold. No undo in puzzles. Star chests (`src/engine/chests.ts`): every 30 chest stars (Hard ×2, Super Hard ×3),
+  fixed reward cycle incl. tile themes.
 - Screens: Home (Journey button, Endless, daily card, stats, collection) · Journey map → focused game screen (console only) with a pause menu
   (Restart, Home, How to play, Sound, Guide, fair-dealer schedule). Tutorial = before/after mini boards.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
@@ -45,6 +50,7 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
    not dice ("randomness for the experience, not for how features are generated"). The "no rigging" test in
    `tests/engine.test.ts` must stay.
 2. **No dark patterns.** Rewarded ads are opt-in. No fake scores, no forced losses, no hidden difficulty.
+   Hearts and chest rewards are never sold for money; chests follow a published cycle (no random loot).
    Any adaptive help must be disclosed to the player.
 3. **Not aimed at children.** Design and market for 13+ / adults (Google Play Families policy otherwise applies).
 4. **Engine stays pure.** `src/engine/*` has no DOM, no `Math.random`, no globals. All game rules are unit-tested.

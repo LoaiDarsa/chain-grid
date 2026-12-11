@@ -1,13 +1,22 @@
 /**
- * Journey: a road of puzzle levels grouped into worlds. Each world teaches one
- * new idea, levels get harder step by step, and every level is built from its
- * number (same for everyone) and checked by the solver, so it can be solved.
+ * Journey: a road of puzzle levels grouped into worlds of 10.
  *
- * Progress: 1–3 stars per level; the next level opens when you solve one.
+ * Every level is designed, not rolled at play time:
+ *  - Each world follows the same rhythm (like Royal Match): learn → ramp →
+ *    Hard → easy breather → ramp → Super Hard → victory lap.
+ *  - The first level of the early worlds is hand-made (src/engine/handmade.ts).
+ *  - The rest come from the offline level builder (scripts/levelgen), which
+ *    generates hundreds of candidates per level and keeps the one that follows
+ *    the design rules and best matches the level's target difficulty, measured
+ *    by a simulated player's success rate over 400 attempts.
+ *  - The result ships in levels.json; the same puzzle every time you play it.
  */
-import { generateFromSpec, PUZZLE_SIZE, type GoalKind, type Puzzle, type PuzzleSpec } from "./puzzle";
+import type { GoalKind } from "./puzzle";
+import type { LevelLabel } from "./chests";
 
 export const LEVELS_PER_WORLD = 10;
+/** Levels shipped so far. More get added in updates. */
+export const TOTAL_LEVELS = 200;
 
 export interface World {
   /** 0-based. */
@@ -15,13 +24,17 @@ export interface World {
   name: string;
   /** The new idea this world adds, shown when you enter it. */
   intro: string;
-  /** Background accent for the map. */
   color: string;
   icon: "tileUp" | "smash" | "chain" | "room" | "target" | "star";
 }
 
 const NAMED: Omit<World, "index">[] = [
-  { name: "First Merges", intro: "Tap a square to place the glowing tile. 3 touching equal numbers merge into the next number. You can see every tile coming, so plan ahead!", color: "#7be0b5", icon: "tileUp" },
+  {
+    name: "First Merges",
+    intro: "Tap a square to place the glowing tile. 3 touching equal numbers merge into the next number, right where you placed. You can see every tile coming, so plan ahead!",
+    color: "#7be0b5",
+    icon: "tileUp",
+  },
   { name: "Rock Garden", intro: "Rocks block squares. Merge right next to a rock to smash it. Clear them all.", color: "#b8b0c4", icon: "smash" },
   { name: "Chain Reaction", intro: "One tile, several merges: line up tiles so each merge sets off the next.", color: "#b79cff", icon: "chain" },
   { name: "Wide Open", intro: "A bigger 6×6 board. More room, more ways to go wrong.", color: "#6cc6ff", icon: "room" },
@@ -48,78 +61,119 @@ export function worldOf(level: number): World {
 /** Position inside its world, 0..LEVELS_PER_WORLD-1. */
 export const stepInWorld = (level: number) => (level - 1) % LEVELS_PER_WORLD;
 
-/** The recipe for a level: pure function of its number. */
-export function levelSpec(level: number): PuzzleSpec {
+/** The role a level plays in its world's rhythm. */
+export type Slot = "intro" | "easy" | "medium" | "hard" | "breather" | "superhard" | "victory";
+const RHYTHM: Slot[] = ["intro", "easy", "easy", "medium", "hard", "breather", "medium", "medium", "superhard", "victory"];
+
+export function slotOf(level: number): Slot {
   const w = Math.floor((level - 1) / LEVELS_PER_WORLD);
-  const k = stepInWorld(level);
-  const climb = Math.floor(k / 3); // 0..3 within a world
-  const summit = Math.max(0, w - NAMED.length + 1); // 0 for named worlds
-  let kinds: (GoalKind | null)[];
-  let size = PUZZLE_SIZE;
-  let lo: number;
-  switch (w) {
-    case 0:
-      kinds = ["make"];
-      lo = 2 + climb;
-      break;
-    case 1:
-      kinds = ["rocks"];
-      lo = 2 + climb;
-      break;
-    case 2:
-      kinds = ["chain"];
-      lo = 3 + climb;
-      break;
-    case 3:
-      kinds = [null];
-      size = 6;
-      lo = 3 + climb;
-      break;
-    case 4:
-      kinds = k % 2 ? ["rocks", "make"] : ["make", "chain"];
-      lo = 3 + climb;
-      break;
-    default:
-      kinds = k % 3 === 2 ? [null, null] : [null];
-      size = k % 2 ? 6 : 5;
-      lo = Math.min(4 + climb + Math.floor(summit / 2), 8);
-  }
-  const hi = lo + (w === 0 ? 1 : 2);
-  const tough = Math.min(2, Math.floor((lo - 2) / 2)) as 0 | 1 | 2;
-  return {
-    size,
-    kinds,
-    par: [lo, hi],
-    // Early worlds leave spare tiles; later ones are tight.
-    queue: hi + (w < 2 ? 3 : 2),
-    maxStart: Math.min(3 + Math.floor((w + climb) / 2), 5),
-    density: Math.min(0.32 + 0.03 * w + 0.02 * climb, 0.5),
-    rocks: w < 1 ? 0 : Math.min(Math.floor((w + climb) / 2), 3),
-    chain: w <= 2 && k < 5 ? 2 : 3,
-    tier: tough,
-  };
+  const slot = RHYTHM[stepInWorld(level)];
+  // Players meet the first Hard level in world 2 and the first Super Hard in world 3.
+  if (w === 0 && (slot === "hard" || slot === "superhard")) return "medium";
+  if (w === 1 && slot === "superhard") return "hard";
+  return slot;
 }
 
-/** Each level's seed: a fixed scramble of its number. */
+export function labelOf(level: number): LevelLabel {
+  const slot = slotOf(level);
+  return slot === "hard" ? "hard" : slot === "superhard" ? "superhard" : "normal";
+}
+
+/** Everything the level builder needs to design one level. */
+export interface LevelPlan {
+  level: number;
+  slot: Slot;
+  size: 5 | 6;
+  /** Goal kinds; null = any. */
+  kinds: (GoalKind | null)[];
+  par: [number, number];
+  /** Extra tiles beyond the longest par, so imperfect play can still win (for fewer stars). */
+  spare: number;
+  maxStart: number;
+  density: number;
+  rocks: number;
+  chain: number;
+  /** Board shape (0 = full square; others cut symmetric holes). */
+  shape: number;
+  /** Target success rate of the simulated player over 400 attempts. */
+  target: number;
+  /** Must the winning move be a chain? (Super Hard and victory laps end with a bang.) */
+  finale: boolean;
+  seed: number;
+}
+
+const TARGET: Record<Slot, (w: number) => number> = {
+  intro: () => 0.92,
+  easy: (w) => Math.max(0.68, 0.82 - 0.01 * w),
+  medium: (w) => Math.max(0.42, 0.62 - 0.015 * w),
+  hard: (w) => Math.max(0.22, 0.36 - 0.01 * w),
+  breather: () => 0.86,
+  superhard: (w) => Math.max(0.1, 0.2 - 0.006 * w),
+  victory: () => 0.88,
+};
+
 export const levelSeed = (level: number) => (Math.imul(level, 0x9e3779b1) ^ 0x51ed270b) >>> 0;
 
-/**
- * Build a level. Deterministic, and always solvable. Worlds keep their goal
- * types. The first BUILT_LEVELS levels are built ahead of time with many
- * attempts (`npm run levels`) and shipped in levels.json, so they open instantly.
- */
-export const BUILT_LEVELS = 150;
-export const BUILD_ATTEMPTS = 160;
-export function generateLevel(level: number, attempts = BUILD_ATTEMPTS): Puzzle {
-  return generateFromSpec(levelSeed(level), levelSpec(level), levelSpec(level).kinds.some((k) => k === null), attempts);
+export function levelPlan(level: number): LevelPlan {
+  const w = Math.floor((level - 1) / LEVELS_PER_WORLD);
+  const k = stepInWorld(level);
+  const slot = slotOf(level);
+  const summit = w >= NAMED.length;
+  const tough = slot === "hard" || slot === "superhard";
+  const gentle = slot === "intro" || slot === "breather" || slot === "victory";
+
+  const easyish = gentle || slot === "easy";
+  let kinds: (GoalKind | null)[];
+  if (w === 0) kinds = ["make"];
+  else if (w === 1) kinds = ["rocks"];
+  else if (w === 2) kinds = ["chain"];
+  else if (w === 3) kinds = [null];
+  // Double Trouble: two goals every level, the gentlest pairing on the easy slots.
+  else if (w === 4) kinds = easyish ? ["rocks", "make"] : k % 2 ? ["rocks", "make"] : ["make", "chain"];
+  // Summit: two goals only where the rhythm asks for a challenge.
+  else kinds = tough || (slot === "medium" && k % 3 === 0) ? [null, null] : [null];
+  const twoGoals = kinds.length > 1;
+
+  const size: 5 | 6 = w === 3 || (summit && k % 2 === 1) ? 6 : 5;
+  const grow = Math.min(w, 8); // how far along the Journey
+  const parBase: Record<Slot, [number, number]> = {
+    intro: w === 0 ? [2, 3] : [3, 4],
+    easy: [3, 4],
+    medium: grow < 2 ? [3, 5] : [4, 6],
+    hard: grow < 4 ? [4, 6] : [5, 7],
+    breather: [3, 4],
+    superhard: grow < 4 ? [5, 7] : [6, 8],
+    victory: [3, 5],
+  };
+  const shapes = size === 5 ? [0, 1, 2, 3] : [0, 1, 4, 5, 6];
+  const seed = levelSeed(level);
+  return {
+    level,
+    slot,
+    size,
+    kinds,
+    par: parBase[slot],
+    spare: w < 2 ? 3 : 2,
+    maxStart: gentle || w === 0 ? 3 : slot === "easy" || twoGoals ? 3 + Math.min(Math.floor(w / 2), 1) : 3 + Math.min(Math.floor(w / 2), 2),
+    density: Math.min(0.3 + 0.02 * grow + (tough ? 0.05 : 0), 0.5),
+    // Extra rocks (a "smash every rock" goal always adds 2 more). Easy slots get none.
+    rocks: w === 0 || easyish ? 0 : w === 1 ? (tough ? 1 : 0) : Math.min(1 + Math.floor(grow / 4) + (tough ? 1 : 0), 3),
+    // Three-merge chains are for Super Hard levels, and for single-goal Hard / medium levels after world 3.
+    chain: slot === "superhard" ? 3 : !easyish && !twoGoals && w >= 3 ? 3 : 2,
+    shape: w === 0 && k < 3 ? 0 : shapes[seed % shapes.length],
+    target: TARGET[slot](w),
+    finale: slot === "superhard" || slot === "victory",
+    seed,
+  };
 }
 
 /** Total stars and how far along the road a player is. `stars[i]` is level i+1's best (0 = not solved). */
 export function journeyProgress(stars: readonly number[]) {
   let solved = 0;
   while (solved < stars.length && stars[solved] > 0) solved++;
-  return { total: stars.reduce((a, b) => a + b, 0), next: solved + 1 };
+  return { total: stars.reduce((a, b) => a + (b || 0), 0), next: solved + 1 };
 }
 
 /** A level can be played once the one before it is solved. */
-export const isOpen = (stars: readonly number[], level: number) => level === 1 || (stars[level - 2] ?? 0) > 0;
+export const isOpen = (stars: readonly number[], level: number) =>
+  level <= TOTAL_LEVELS && (level === 1 || (stars[level - 2] ?? 0) > 0);

@@ -2,10 +2,24 @@
  * The on-screen board, shared by Endless and the Daily puzzle: builds the
  * squares, paints tiles / rocks / warnings, and plays merge animations.
  */
-import { ROCK, sizeOf, type Board, type MergeStep } from "../engine/board";
+import { ROCK, sizeOf, VOID, type Board, type MergeStep } from "../engine/board";
+import type { ThemeId } from "../engine/chests";
 import { blip, crack, floatText, Particles, pop, shake, sleep, toast, vibrate } from "./effects";
 
-export const TILE_COLORS = ["", "#7be0b5", "#6cc6ff", "#b79cff", "#ff9bd0", "#ff7f6e", "#ffab52", "#ffd84d", "#bfe86b", "#56d6c9", "#ffffff"];
+/** Tile colour themes (tiles 1..10). Unlocked from star chests. Every neighbouring pair stays easy to tell apart. */
+export const THEME_PALETTES: Record<ThemeId, { name: string; colors: string[] }> = {
+  candy: { name: "Candy", colors: ["#7be0b5", "#6cc6ff", "#b79cff", "#ff9bd0", "#ff7f6e", "#ffab52", "#ffd84d", "#bfe86b", "#56d6c9", "#ffffff"] },
+  ocean: { name: "Ocean", colors: ["#a8e6f0", "#5ec8e0", "#7fa6ff", "#b2a0ff", "#46d1b4", "#ffd38a", "#ff9e9e", "#9be3ff", "#c4f5e8", "#ffffff"] },
+  sunset: { name: "Sunset", colors: ["#ffd59e", "#ffab76", "#ff8c8c", "#f78fc8", "#c49bff", "#ffe066", "#ff7a59", "#e0a8ff", "#ffc2d6", "#ffffff"] },
+  forest: { name: "Forest", colors: ["#c9e7a7", "#8fd18a", "#e6d27a", "#d9a86c", "#7fc7a1", "#b8d65a", "#f2b880", "#a0c4a8", "#e8e4a0", "#ffffff"] },
+  neon: { name: "Neon", colors: ["#39ff9c", "#30d5ff", "#b36bff", "#ff5ccd", "#ff6b3d", "#ffe63d", "#7dff3d", "#3dfff2", "#ff3d7a", "#ffffff"] },
+  mono: { name: "Pearl", colors: ["#e9e4ef", "#d4cce0", "#bfb3d1", "#f2d7e3", "#d7e8f2", "#e8f2d7", "#f2ead7", "#c9c0d8", "#ddd6e8", "#ffffff"] },
+};
+export const TILE_COLORS = ["", ...THEME_PALETTES.candy.colors];
+/** Switch the tile palette everywhere (boards, queue, collection, effects). */
+export function setTheme(id: ThemeId) {
+  TILE_COLORS.splice(1, TILE_COLORS.length - 1, ...THEME_PALETTES[id].colors);
+}
 export const tileColor = (v: number) => TILE_COLORS[Math.min(Math.max(v, 0), TILE_COLORS.length - 1)];
 export const ROCK_COLOR = "#8d8499";
 
@@ -47,6 +61,12 @@ export class BoardView {
     const n = sizeOf(board);
     board.forEach((v, i) => {
       const c = this.cells[i];
+      c.classList.toggle("void", v === VOID);
+      if (v === VOID) {
+        c.removeAttribute("aria-label");
+        c.tabIndex = -1;
+        return;
+      }
       const rock = v === ROCK;
       paintTile(c, v);
       c.classList.toggle("on", v !== 0);
@@ -141,7 +161,7 @@ export class BoardView {
     const mid = (n - 1) / 2;
     let longest = 0;
     board.forEach((v, i) => {
-      if (v === 0) return;
+      if (v === 0 || v === VOID) return;
       const d = Math.hypot((i % n) - mid, Math.floor(i / n) - mid);
       const delay = d * 70;
       longest = Math.max(longest, delay);

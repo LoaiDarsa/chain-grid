@@ -13,6 +13,8 @@
 export const START_SIZE = 5;
 export const MIN_GROUP = 3;
 export const ROCK = -1;
+/** A hole in a shaped puzzle board: not part of the board at all (never filled, merged or smashed). */
+export const VOID = -2;
 export const ROCK_POINTS = 25;
 
 export type Board = number[];

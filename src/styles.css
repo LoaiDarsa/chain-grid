@@ -318,7 +318,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .map[hidden] { display: none; }
 .maptop { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: color-mix(in srgb, var(--bg), transparent 8%); backdrop-filter: blur(8px); }
 .maptop .iconbtn { background: var(--shell); }
-.maptop h2 { margin: 0; flex: 1; font-size: 26px; }
+.maptop h2 { margin: 0; font-size: 26px; }
 .mapstars { display: inline-flex; align-items: center; gap: 4px; font: 600 20px/1 Fredoka, sans-serif; }
 .mapworlds { width: min(100%, 440px); margin: 0 auto; padding: 6px 16px 60px; display: grid; gap: 18px; }
 .world { border-radius: 26px; padding: 12px 12px 18px; background: color-mix(in srgb, var(--wc), var(--bg) 72%); }
@@ -343,6 +343,63 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .lnode.locked .ico { width: 22px; height: 22px; }
 .worldmodal .wiicon { display: grid; place-items: center; }
 .worldmodal .step { margin: 0; font-weight: 800; color: var(--soft); font-size: 13px; }
+
+/* ---------- Shaped boards, Hard levels ---------- */
+.cell.void { visibility: hidden; pointer-events: none; }
+.console[data-label="hard"] { box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 10px 0 var(--base), 0 0 0 3px #ff5a5a, 0 26px 40px -14px rgba(40,10,60,.6); }
+.console[data-label="superhard"] { box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 10px 0 var(--base), 0 0 0 3px #b36bff, 0 0 30px 4px rgba(179,107,255,.5); }
+.pbtn small { font-weight: 700; opacity: .8; display: inline-flex; align-items: center; gap: 2px; }
+.pbtn small .ico { width: 14px; height: 14px; }
+
+/* ---------- Hearts ---------- */
+.hchip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--card); box-shadow: 0 2px 0 rgba(0,0,0,.08); white-space: nowrap; }
+.hchip[hidden] { display: none; }
+.hchip .ico { width: 20px; height: 20px; }
+.hchip b { font: 600 17px/1 Fredoka, sans-serif; }
+.hchip small { font-weight: 800; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.hearts { display: flex; justify-content: center; gap: 4px; }
+.hearts .off { filter: grayscale(1); opacity: .25; }
+.modal .wiicon { display: grid; place-items: center; }
+
+/* ---------- Chests ---------- */
+.mapchest, .pdchest { display: flex; align-items: center; gap: 8px; width: min(100% - 32px, 408px); margin: 0 auto 6px; padding: 6px 12px; border-radius: 16px; background: var(--card); }
+.pdchest { width: 100%; margin: 0; background: var(--bg); }
+.pdchest:empty { display: none; }
+.cbar { flex: 1; height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--soft), transparent 75%); overflow: hidden; }
+.cbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ffd84d, #ffab52); transition: width .6s; }
+.mapchest small, .pdchest small { font: 600 14px/1 Fredoka, sans-serif; color: var(--soft); white-space: nowrap; }
+.chicon { display: grid; place-items: center; padding: 8px 0; }
+.chicon .ico { width: 96px; height: 96px; animation: chestShake 1s ease-in-out infinite; }
+.chicon.open .ico { animation: chestPop .5s cubic-bezier(.3,1.6,.6,1) both; filter: drop-shadow(0 0 18px rgba(255,216,77,.9)); }
+@keyframes chestShake { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-8deg); } 80% { transform: rotate(8deg); } 90% { transform: rotate(-4deg); } }
+@keyframes chestPop { from { transform: scale(.6); } to { transform: scale(1.1); } }
+.rewards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rewards:empty { display: none; }
+.rewards li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--bg); font-weight: 700; animation: fresh .4s cubic-bezier(.3,1.6,.6,1) both; }
+.rewards li:nth-child(2) { animation-delay: .15s; }
+.rewards li:nth-child(3) { animation-delay: .3s; }
+.rewards li b { font: 600 20px/1 Fredoka, sans-serif; }
+
+/* ---------- Themes ---------- */
+.themelist { display: grid; gap: 8px; }
+.theme { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; text-align: left; padding: 10px 12px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--soft), transparent 60%); background: var(--bg); }
+.theme.on { border-color: var(--acc); }
+.theme:disabled { opacity: .55; cursor: not-allowed; }
+.theme b { font: 600 17px/1 Fredoka, sans-serif; }
+.theme small { grid-column: 1 / -1; color: var(--soft); font-weight: 800; font-size: 12px; display: inline-flex; align-items: center; gap: 3px; }
+.theme small .ico { width: 14px; height: 14px; }
+.sw { display: flex; gap: 3px; }
+.sw span { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font: 600 12px/1 Fredoka, sans-serif; color: var(--tile-ink); box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); }
+
+/* ---------- Map: Hard levels ---------- */
+.ltag { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 2px 7px; border-radius: 999px; font: 800 10px/1.3 Nunito, sans-serif; text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; color: #fff; background: #ff4f4f; }
+.lnode.superhard .ltag { background: #8b4dff; }
+.lnode.hard:not(.locked) { background: #ff7a7a; box-shadow: inset 0 -6px 0 rgba(0,0,0,.2), inset 0 3px 0 rgba(255,255,255,.45), 0 0 0 4px #ff4f4f; }
+.lnode.superhard:not(.locked) { background: #b79cff; box-shadow: inset 0 -6px 0 rgba(0,0,0,.2), inset 0 3px 0 rgba(255,255,255,.45), 0 0 0 4px #8b4dff; }
+.lnode.locked.hard { box-shadow: 0 0 0 3px rgba(255,79,79,.5); }
+.lnode.locked.superhard { box-shadow: 0 0 0 3px rgba(139,77,255,.5); }
+.soon { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 16px; border-radius: 20px; background: var(--card); font-weight: 800; color: var(--soft); }
+.maptop .hchip { margin-left: auto; }
 
 /* Small phones */
 @media (max-width: 400px) {

@@ -95,6 +95,14 @@ const PATHS = {
     <path d="M11 20.5l3.5 3.5 7-7" fill="none" stroke="#3aa877" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
   check: `<circle cx="16" cy="16" r="13" fill="#7be0b5" stroke="${L}" stroke-width="2"/>
     <path d="M9.5 16.5l4.5 4.5 8.5-9" fill="none" stroke="${L}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  chest: `<rect x="3" y="13" width="26" height="15" rx="3" fill="#ffab52" stroke="${L}" stroke-width="2"/>
+    <path d="M3 13c0-6 4-9 13-9s13 3 13 9z" fill="#ffd84d" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="13" y="11" width="6" height="8" rx="2" fill="#fff6c2" stroke="${L}" stroke-width="2"/>
+    <path d="M3 18h26" stroke="${L}" stroke-width="2"/>`,
+  palette: `<path d="M16 3C8.5 3 3 8.6 3 15.5 3 22 8 27 14 27c2.5 0 3-1.7 2-3.3-1.2-1.8-.2-3.7 2-3.7h3.5C25.6 20 29 17 29 13 29 7.4 23.4 3 16 3z" fill="#fff" stroke="${L}" stroke-width="2"/>
+    <circle cx="9.5" cy="14" r="2.4" fill="#ff7f6e"/><circle cx="13" cy="8.5" r="2.4" fill="#ffd84d"/><circle cx="19.5" cy="8.5" r="2.4" fill="#7be0b5"/><circle cx="23.5" cy="13.5" r="2.4" fill="#6cc6ff"/>`,
+  heartbreak: `<path d="M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z" fill="#d4cce0" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M16 8l-2.5 6 4 3-3 5" fill="none" stroke="${L}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -18,6 +18,7 @@
       <p class="tag">Match 3. Chain merges. Outlast the rocks.</p>
       <div class="hero" id="hero" aria-hidden="true"></div>
       <button class="btn pri big" id="playJourney">Play</button>
+      <span class="hchip" id="homeHearts" hidden></span>
       <button class="endless" id="playEndless" hidden></button>
       <button class="daily" id="playDaily" hidden>
         <span class="dhead"><span id="dIcon"></span><b id="dTitle">Daily puzzle</b><span class="dstars" id="dStars"></span></span>
@@ -30,6 +31,7 @@
         <button class="link plain" id="homeHow">How to play</button>
         <button class="link plain" id="homeSound" aria-pressed="false">Sound on</button>
         <button class="link plain" id="homeMusic" aria-pressed="false">Music on</button>
+        <button class="link plain" id="homeThemes">Themes</button>
       </div>
       <p class="note">Early build. Ads are placeholders showing where an optional rewarded video will go.</p>
     </div>
@@ -40,8 +42,10 @@
     <header class="maptop">
       <button class="iconbtn" id="mapBack" aria-label="Home"></button>
       <h2 id="mapTitle">Journey</h2>
+      <span class="hchip" id="mapHearts"></span>
       <span class="mapstars" id="mapStars"></span>
     </header>
+    <div class="mapchest" id="mapChest" aria-label="Star chest progress"></div>
     <div class="mapworlds" id="mapWorlds"></div>
   </section>
 
@@ -81,7 +85,6 @@
       </div>
       <!-- Daily puzzle: controls -->
       <div class="foot pfoot" id="pfoot" hidden>
-        <button class="pbtn" id="pUndo"></button>
         <button class="pbtn" id="pRestart"></button>
         <button class="pbtn" id="pHint"></button>
       </div>
@@ -107,7 +110,10 @@
         <button class="btn sec" id="pauseHow">How to play</button>
         <button class="btn sec" id="mute" aria-pressed="false">Sound on</button>
       </div>
-      <button class="btn sec" id="music" aria-pressed="false">Music on</button>
+      <div class="row">
+        <button class="btn sec" id="music" aria-pressed="false">Music on</button>
+        <button class="btn sec" id="pauseThemes">Tile theme</button>
+      </div>
       <details class="fold"><summary>Guide: what everything means</summary><ul class="guide" id="guide"></ul></details>
       <details class="fold"><summary>Fair dealer: how waves and rocks work</summary><div class="sched" id="sched"></div></details>
     </div>
@@ -138,6 +144,7 @@
       <div class="bigstars" id="pdStars"></div>
       <p class="sub" id="pdSub"></p>
       <p class="badge" id="pdBadge"></p>
+      <div class="pdchest" id="pdChest"></div>
       <pre id="pdShareOut"></pre>
       <button class="btn pri" id="pdNext" hidden>Next level</button>
       <button class="btn pri" id="pdShare">Copy result to share</button>
@@ -146,6 +153,66 @@
         <button class="btn sec" id="pdEndless">Play Endless</button>
         <button class="btn sec" id="pdHome">Home</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Level failed -->
+  <div class="overlay" id="pfail" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
+      <h2 id="pfTitle">Out of tiles!</h2>
+      <div class="hearts" id="pfHearts" aria-hidden="true"></div>
+      <p class="badge" id="pfWait"></p>
+      <p class="sub" id="pfSub"></p>
+      <button class="btn pri" id="pfRetry">Try again</button>
+      <button class="btn pri" id="pfAd" hidden>Watch an ad for a heart</button>
+      <button class="btn sec" id="pfMap">Journey map</button>
+    </div>
+  </div>
+
+  <!-- Are you sure? -->
+  <div class="overlay" id="confirm" hidden>
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText">
+      <h2 id="cfTitle"></h2>
+      <p class="sub" id="cfText"></p>
+      <button class="btn sec" id="cfNo">Keep playing</button>
+      <button class="btn pri" id="cfYes"></button>
+    </div>
+  </div>
+
+  <!-- Out of hearts -->
+  <div class="overlay" id="nohearts" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nhTitle">
+      <div class="wiicon" id="nhIcon"></div>
+      <h2 id="nhTitle">Out of hearts</h2>
+      <p class="badge" id="nhClock"></p>
+      <p class="sub">Hearts refill by themselves, one every 20 minutes. Endless and the Daily puzzle are always free.</p>
+      <button class="btn pri" id="nhPlay" hidden>Play the level</button>
+      <button class="btn pri" id="nhAd">Watch an ad for a heart</button>
+      <div class="row">
+        <button class="btn sec" id="nhEndless">Endless</button>
+        <button class="btn sec" id="nhDaily">Daily puzzle</button>
+      </div>
+      <button class="btn sec" id="nhBack">Journey map</button>
+    </div>
+  </div>
+
+  <!-- Star chest -->
+  <div class="overlay" id="chest" hidden>
+    <div class="modal chestmodal" role="dialog" aria-modal="true" aria-labelledby="chTitle">
+      <h2 id="chTitle">Star chest</h2>
+      <div class="chicon" id="chIcon"></div>
+      <ul class="rewards" id="chRewards"></ul>
+      <button class="btn pri" id="chGo">Open it!</button>
+    </div>
+  </div>
+
+  <!-- Tile themes -->
+  <div class="overlay" id="themes" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="thTitle">
+      <h2 id="thTitle">Tile themes</h2>
+      <p class="sub">Unlock new colours from star chests.</p>
+      <div class="themelist" id="thList"></div>
+      <button class="btn sec" id="thClose">Done</button>
     </div>
   </div>
 

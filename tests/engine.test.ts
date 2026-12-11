@@ -13,6 +13,7 @@ import {
   ROCK,
   ROCK_POINTS,
   rockOrder,
+  VOID,
   sizeOf,
 } from "../src/engine/board";
 import { dealTile, phaseAt, wavePhases, type Phase } from "../src/engine/dealer";
@@ -47,8 +48,11 @@ import {
   type MoveResult,
 } from "../src/engine/game";
 import { offerPerks, PERK_IDS } from "../src/engine/perks";
-import { generatePuzzle, goalMet, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
-import { BUILT_LEVELS, generateLevel, isOpen, journeyProgress, LEVELS_PER_WORLD, levelSpec, worldOf } from "../src/engine/journey";
+import { auditSolution, generatePuzzle, goalMet, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
+import { isOpen, journeyProgress, labelOf, LEVELS_PER_WORLD, levelPlan, slotOf, TOTAL_LEVELS, worldOf } from "../src/engine/journey";
+import { fullLives, gainLives, MAX_LIVES, nextHeartIn, REFILL_MS, settle, spendLife } from "../src/engine/lives";
+import { chestProgress, chestReward, chestStars, CHEST_STARS, THEMES } from "../src/engine/chests";
+import { HANDMADE } from "../src/engine/handmade";
 import builtLevels from "../src/engine/levels.json";
 import { nextRandom } from "../src/engine/rng";
 import { shareDaily, shareEndless, shareLevel } from "../src/engine/share";
@@ -624,46 +628,84 @@ describe("daily puzzle", () => {
   });
 });
 
-describe("journey", () => {
+describe("journey levels", () => {
+  const levels = builtLevels as Puzzle[];
   const replay = (p: Puzzle, moves: number[]) => {
-    let s = startPuzzle(p);
-    for (const m of moves) s = puzzleMove(s, m)!.state;
-    return s;
+    let st = startPuzzle(p);
+    for (const m of moves) st = puzzleMove(st, m)!.state;
+    return st;
   };
 
-  it("ships the first levels pre-built, and they match the generator", () => {
-    const levels = builtLevels as Puzzle[];
-    expect(levels.length).toBeGreaterThanOrEqual(BUILT_LEVELS);
-    for (const L of [1, 2, 11, 37]) expect(levels[L - 1]).toEqual(generateLevel(L));
+  it("ships every level up to the total", () => {
+    expect(levels).toHaveLength(TOTAL_LEVELS);
   });
 
-  it("every shipped level is solvable by its known solution, with the world's goals", () => {
-    (builtLevels as Puzzle[]).forEach((p, i) => {
-      const L = i + 1;
+  it("every level: solvable in exactly par, the same puzzle every time", () => {
+    levels.forEach((p, i) => {
       const s = replay(p, p.solution);
-      expect(s.solved, `level ${L}`).toBe(true);
-      expect(s.step).toBe(p.par);
-      const spec = levelSpec(L);
-      expect(p.board.length).toBe(spec.size * spec.size);
-      spec.kinds.forEach((k, gi) => k && expect(p.goals[gi].kind, `level ${L}`).toBe(k));
+      expect(s.solved, `level ${i + 1}`).toBe(true);
+      expect(s.step, `level ${i + 1}`).toBe(p.par);
+      expect(startPuzzle(p).board).toEqual(p.board); // replays start from the same board
     });
   });
 
-  it("groups levels into worlds that each add one idea", () => {
+  it("design rule: every tile in the par solution takes part in a merge", () => {
+    levels.forEach((p, i) => expect(auditSolution(p, p.solution).parked, `level ${i + 1}`).toBe(0));
+  });
+
+  it("design rule: no level can be finished in one move, none is shorter than its par", () => {
+    levels.forEach((p, i) => {
+      expect(solve(p.board, p.queue.slice(0, 1), p.goals, 0, 300), `level ${i + 1}`).toBeNull();
+    });
+    // A deeper check on a sample (the full check runs when levels are built).
+    for (const i of [0, 4, 18, 37, 58, 99, 150, 199]) {
+      const p = levels[i];
+      expect(solve(p.board, p.queue.slice(0, p.par - 1), p.goals, 0, 300), `level ${i + 1}`).toBeNull();
+    }
+  });
+
+  it("design rule: Super Hard levels and victory laps end with a chain", () => {
+    levels.forEach((p, i) => {
+      const slot = slotOf(i + 1);
+      const hand = HANDMADE.some((h) => h.level === i + 1);
+      if ((slot === "superhard" || slot === "victory") && !hand) expect(auditSolution(p, p.solution).finale, `level ${i + 1}`).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it("follows each world's rhythm, with Hard levels from world 2 and Super Hard from world 3", () => {
+    expect(Array.from({ length: 10 }, (_, k) => labelOf(k + 1))).not.toContain("hard");
+    expect(labelOf(15)).toBe("hard");
+    expect(labelOf(19)).toBe("hard");
+    expect(labelOf(29)).toBe("superhard");
+    expect(slotOf(26)).toBe("breather");
+    expect(slotOf(30)).toBe("victory");
+    levels.forEach((p, i) => expect(p.label).toBe(labelOf(i + 1)));
+    // Difficulty targets drop through a world, and the breather after a Hard level is easy again.
+    expect(levelPlan(35).target).toBeLessThan(levelPlan(32).target);
+    expect(levelPlan(36).target).toBeGreaterThan(levelPlan(35).target);
+  });
+
+  it("uses the world's goals and board size", () => {
+    levels.forEach((p, i) => {
+      const plan = levelPlan(i + 1);
+      const hand = HANDMADE.some((h) => h.level === i + 1);
+      if (!hand) expect(p.board.length, `level ${i + 1}`).toBe(plan.size * plan.size);
+      plan.kinds.forEach((k, gi) => k && expect(p.goals[gi].kind, `level ${i + 1}`).toBe(k));
+    });
     expect(worldOf(1).name).toBe("First Merges");
-    expect(worldOf(LEVELS_PER_WORLD).index).toBe(0);
     expect(worldOf(LEVELS_PER_WORLD + 1).name).toBe("Rock Garden");
-    expect(levelSpec(35).size).toBe(6);
-    expect(levelSpec(45).kinds).toHaveLength(2);
     expect(worldOf(200).name).toMatch(/^Summit/);
-    // Difficulty climbs through each world.
-    expect(levelSpec(10).par[0]).toBeGreaterThan(levelSpec(1).par[0]);
+  });
+
+  it("hand-made levels are the shipped ones", () => {
+    for (const h of HANDMADE) expect(levels[h.level - 1].queue).toEqual(h.queue);
   });
 
   it("opens levels one at a time and counts stars", () => {
     expect(isOpen([], 1)).toBe(true);
     expect(isOpen([], 2)).toBe(false);
     expect(isOpen([3, 1], 3)).toBe(true);
+    expect(isOpen(Array(TOTAL_LEVELS).fill(3), TOTAL_LEVELS + 1)).toBe(false);
     expect(journeyProgress([3, 2, 0, 1])).toEqual({ total: 6, next: 3 });
   });
 
@@ -673,7 +715,60 @@ describe("journey", () => {
     expect(markGoals(goals, [false, false], rocky, [])).toEqual([false, false]);
     const done1 = markGoals(goals, [false, false], board(["4....", ".#...", ".....", ".....", "....."]), []);
     expect(done1).toEqual([false, true]);
-    expect(markGoals(goals, done1, emptyBoard(5), [])).toEqual([true, true]); // the 4 is gone, but it was made
+    expect(markGoals(goals, done1, emptyBoard(5), [])).toEqual([true, true]);
+  });
+
+  it("holes in shaped boards are never filled, merged or smashed", () => {
+    const b = [...board(["1.1..", ".....", ".....", ".....", "....."])];
+    b[1] = VOID;
+    expect(() => placeAndResolve(b, 1, 1)).toThrow();
+    const r = placeAndResolve(b, 6, 1); // below the hole: 1s at 0 and 2 aren't touching 6
+    expect(r.steps).toHaveLength(0);
+    expect(r.board[1]).toBe(VOID);
+    expect(emptyCells(b)).not.toContain(1);
+  });
+});
+
+describe("hearts", () => {
+  const t0 = 1_000_000;
+  it("starts full, and failing costs a heart that refills over time", () => {
+    const full = fullLives(t0);
+    expect(settle(full, t0 + 10 * REFILL_MS).count).toBe(MAX_LIVES);
+    const one = spendLife(full, t0)!;
+    expect(one.count).toBe(MAX_LIVES - 1);
+    expect(nextHeartIn(one, t0 + 1000)).toBe(REFILL_MS - 1000);
+    expect(settle(one, t0 + REFILL_MS).count).toBe(MAX_LIVES);
+  });
+
+  it("refills one heart per period, keeping partial progress", () => {
+    let l = fullLives(t0);
+    for (let k = 0; k < MAX_LIVES; k++) l = spendLife(l, t0)!;
+    expect(l.count).toBe(0);
+    expect(spendLife(l, t0)).toBeNull();
+    const later = settle(l, t0 + 2.5 * REFILL_MS);
+    expect(later.count).toBe(2);
+    expect(nextHeartIn(l, t0 + 2.5 * REFILL_MS)).toBe(REFILL_MS / 2);
+  });
+
+  it("ads and chests add hearts, never above the maximum", () => {
+    const l = spendLife(fullLives(t0), t0)!;
+    expect(gainLives(l, t0, 1).count).toBe(MAX_LIVES);
+    expect(gainLives(l, t0, 5).count).toBe(MAX_LIVES);
+  });
+});
+
+describe("star chests", () => {
+  it("Hard levels count double and Super Hard triple toward chests", () => {
+    expect(chestStars([3, 3, 3], ["normal", "hard", "superhard"])).toBe(3 + 6 + 9);
+    expect(chestStars([2, 0], ["normal", "hard"])).toBe(2);
+  });
+
+  it("opens a chest every 30 chest stars, with a fixed reward cycle", () => {
+    expect(chestProgress(CHEST_STARS * 2 + 7)).toEqual({ earned: 2, into: 7 });
+    expect(chestReward(1)).toEqual({ hints: 2, hearts: 1, theme: null });
+    expect(chestReward(2).theme).toBe(THEMES[1]);
+    expect(chestReward(4).theme).toBe(THEMES[2]);
+    expect(chestReward(99).theme).toBeNull();
   });
 });
 

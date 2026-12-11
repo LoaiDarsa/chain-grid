@@ -1,0 +1,201 @@
+level	slot	par	simulated win rate	finale merges	goals	world
+1	hand-made	par 2	Make a 3	Three 1s make a 2, and the 2 appears where you tapped. Put it next to the other 2, then finish with a 2.
+2	hand-made	par 2	Make a 4	Your first chain: place the 1 so its 2 lands beside the other 2; then one 2 sets off 2→3→4.
+3	easy	par 3	win 80%	finale 2	Make a 4	First Merges
+4	medium	par 4	win 61%	finale 3	Make a 4	First Merges
+5	medium	par 5	win 63%	finale 2	Make a 4	First Merges
+6	breather	par 4	win 86%	finale 1	Make a 4	First Merges
+7	medium	par 5	win 62%	finale 1	Make a 4	First Merges
+8	medium	par 3	win 63%	finale 1	Make a 4	First Merges
+9	medium	par 5	win 59%	finale 3	Make a 4	First Merges
+10	victory	par 4	win 88%	finale 2	Make a 4	First Merges
+11	hand-made	par 2	Smash every rock	Rocks break when a merge lands right next to them. Two symmetric merges, two rocks.
+12	easy	par 4	win 83%	finale 2	Smash every rock	Rock Garden
+13	easy	par 3	win 81%	finale 1	Smash every rock	Rock Garden
+14	medium	par 4	win 61%	finale 2	Smash every rock	Rock Garden
+15	hard	par 4	win 34%	finale 1	Smash every rock	Rock Garden
+16	breather	par 3	win 85%	finale 1	Smash every rock	Rock Garden
+17	medium	par 5	win 61%	finale 1	Smash every rock	Rock Garden
+18	medium	par 5	win 59%	finale 2	Smash every rock	Rock Garden
+19	hard	par 4	win 32%	finale 2	Smash every rock	Rock Garden
+20	victory	par 4	win 82%	finale 2	Smash every rock	Rock Garden
+21	hand-made	par 2	Chain 2 merges in one move	Build the pair first, then set off a chain: the 1s become a 2 that lands next to two 2s.
+22	easy	par 3	win 84%	finale 3	Chain 2 merges in one move	Chain Reaction
+23	easy	par 3	win 81%	finale 3	Chain 2 merges in one move	Chain Reaction
+24	medium	par 4	win 62%	finale 2	Chain 2 merges in one move	Chain Reaction
+25	hard	par 4	win 33%	finale 3	Chain 2 merges in one move	Chain Reaction
+26	breather	par 3	win 85%	finale 3	Chain 2 merges in one move	Chain Reaction
+27	medium	par 4	win 56%	finale 2	Chain 2 merges in one move	Chain Reaction
+28	medium	par 4	win 57%	finale 3	Chain 2 merges in one move	Chain Reaction
+29	superhard	par 6	win 7%	finale 3	Chain 3 merges in one move	Chain Reaction
+30	victory	par 3	win 91%	finale 3	Chain 2 merges in one move	Chain Reaction
+31	intro	par 3	win 91%	finale 2	Make a 4	Wide Open
+32	easy	par 3	win 77%	finale 3	Make a 5	Wide Open
+33	easy	par 3	win 78%	finale 1	Make a 5	Wide Open
+34	medium	par 5	win 58%	finale 3	Make a 5	Wide Open
+35	hard	par 4	win 36%	finale 4	Make a 5	Wide Open
+36	breather	par 4	win 88%	finale 3	Make a 4	Wide Open
+37	medium	par 5	win 58%	finale 4	Make a 5	Wide Open
+38	medium	par 4	win 56%	finale 1	Make a 5	Wide Open
+39	superhard	par 6	win 21%	finale 4	Make a 5	Wide Open
+40	victory	par 3	win 89%	finale 3	Chain 2 merges in one move	Wide Open
+41	intro	par 3	win 93%	finale 1	Smash every rock + Make a 4	Double Trouble
+42	easy	par 4	win 82%	finale 2	Smash every rock + Make a 5	Double Trouble
+43	easy	par 4	win 77%	finale 1	Smash every rock + Make a 5	Double Trouble
+44	medium	par 4	win 48%	finale 1	Smash every rock + Make a 5	Double Trouble
+45	hard	par 6	win 33%	finale 3	Make a 5 + Chain 2 merges in one move	Double Trouble
+46	breather	par 4	win 83%	finale 3	Smash every rock + Make a 4	Double Trouble
+47	medium	par 4	win 59%	finale 2	Make a 5 + Chain 2 merges in one move	Double Trouble
+48	medium	par 4	win 60%	finale 1	Smash every rock + Make a 5	Double Trouble
+49	superhard	par 6	win 12%	finale 3	Make a 5 + Chain 3 merges in one move	Double Trouble
+50	victory	par 5	win 86%	finale 3	Smash every rock + Make a 4	Double Trouble
+51	intro	par 3	win 90%	finale 2	Make a 4	Summit 1
+52	easy	par 3	win 78%	finale 2	Chain 2 merges in one move	Summit 1
+53	easy	par 3	win 74%	finale 3	Make a 5	Summit 1
+54	medium	par 4	win 53%	finale 2	Chain 2 merges in one move + Make a 5	Summit 1
+55	hard	par 5	win 33%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 1
+56	breather	par 3	win 86%	finale 1	Make a 4	Summit 1
+57	medium	par 4	win 53%	finale 1	Make a 5 + Smash every rock	Summit 1
+58	medium	par 5	win 61%	finale 1	Make a 6	Summit 1
+59	superhard	par 6	win 7%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 1
+60	victory	par 3	win 86%	finale 3	Make a 4	Summit 1
+61	intro	par 3	win 93%	finale 3	Make a 4	Summit 2
+62	easy	par 3	win 73%	finale 3	Make a 5	Summit 2
+63	easy	par 4	win 75%	finale 3	Make a 5	Summit 2
+64	medium	par 4	win 54%	finale 2	Chain 2 merges in one move + Make a 5	Summit 2
+65	hard	par 5	win 31%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 2
+66	breather	par 4	win 87%	finale 3	Make a 4	Summit 2
+67	medium	par 4	win 50%	finale 2	Chain 2 merges in one move + Make a 5	Summit 2
+68	medium	par 4	win 56%	finale 1	Make a 6	Summit 2
+69	superhard	par 6	win 4%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 2
+70	victory	par 4	win 86%	finale 2	Make a 4	Summit 2
+71	intro	par 3	win 92%	finale 1	Make a 4	Summit 3
+72	easy	par 4	win 73%	finale 2	Chain 2 merges in one move	Summit 3
+73	easy	par 3	win 75%	finale 2	Make a 5	Summit 3
+74	medium	par 4	win 48%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 3
+75	hard	par 5	win 31%	finale 2	Chain 2 merges in one move + Make a 5	Summit 3
+76	breather	par 3	win 86%	finale 1	Smash every rock	Summit 3
+77	medium	par 5	win 52%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 3
+78	medium	par 4	win 52%	finale 2	Make a 6	Summit 3
+79	superhard	par 6	win 8%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 3
+80	victory	par 3	win 91%	finale 3	Make a 4	Summit 3
+81	intro	par 3	win 92%	finale 3	Chain 2 merges in one move	Summit 4
+82	easy	par 4	win 72%	finale 3	Make a 5	Summit 4
+83	easy	par 3	win 75%	finale 1	Smash every rock	Summit 4
+84	medium	par 4	win 48%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 4
+85	hard	par 5	win 31%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 4
+86	breather	par 3	win 83%	finale 2	Make a 4	Summit 4
+87	medium	par 5	win 49%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 4
+88	medium	par 5	win 49%	finale 1	Make a 6	Summit 4
+89	superhard	par 6	win 5%	finale 3	Chain 3 merges in one move + Make a 5	Summit 4
+90	victory	par 3	win 84%	finale 2	Make a 4	Summit 4
+91	intro	par 3	win 90%	finale 3	Make a 4	Summit 5
+92	easy	par 3	win 72%	finale 2	Chain 2 merges in one move	Summit 5
+93	easy	par 3	win 73%	finale 1	Make a 5	Summit 5
+94	medium	par 4	win 50%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 5
+95	hard	par 5	win 30%	finale 2	Chain 2 merges in one move + Make a 5	Summit 5
+96	breather	par 3	win 90%	finale 2	Chain 2 merges in one move	Summit 5
+97	medium	par 4	win 49%	finale 1	Chain 2 merges in one move + Make a 5	Summit 5
+98	medium	par 4	win 46%	finale 2	Make a 6	Summit 5
+99	superhard	par 6	win 14%	finale 3	Chain 3 merges in one move + Make a 5	Summit 5
+100	victory	par 4	win 88%	finale 3	Make a 4	Summit 5
+101	intro	par 3	win 93%	finale 2	Make a 4	Summit 6
+102	easy	par 4	win 72%	finale 1	Smash every rock	Summit 6
+103	easy	par 4	win 72%	finale 3	Make a 5	Summit 6
+104	medium	par 4	win 50%	finale 2	Chain 2 merges in one move + Make a 5	Summit 6
+105	hard	par 5	win 27%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 6
+106	breather	par 3	win 90%	finale 2	Smash every rock	Summit 6
+107	medium	par 4	win 45%	finale 3	Chain 2 merges in one move + Make a 5	Summit 6
+108	medium	par 5	win 53%	finale 1	Make a 6	Summit 6
+109	superhard	par 6	win 7%	finale 3	Chain 3 merges in one move + Make a 5	Summit 6
+110	victory	par 3	win 90%	finale 2	Make a 4	Summit 6
+111	intro	par 3	win 92%	finale 2	Chain 2 merges in one move	Summit 7
+112	easy	par 3	win 70%	finale 3	Make a 5	Summit 7
+113	easy	par 4	win 67%	finale 3	Make a 5	Summit 7
+114	medium	par 4	win 46%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 7
+115	hard	par 6	win 22%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 7
+116	breather	par 3	win 84%	finale 3	Make a 4	Summit 7
+117	medium	par 5	win 44%	finale 2	Chain 2 merges in one move + Make a 5	Summit 7
+118	medium	par 6	win 49%	finale 3	Make a 6	Summit 7
+119	superhard	par 6	win 14%	finale 2	Make a 5 + Smash every rock	Summit 7
+120	victory	par 3	win 88%	finale 2	Make a 4	Summit 7
+121	intro	par 3	win 90%	finale 2	Make a 4	Summit 8
+122	easy	par 3	win 71%	finale 1	Smash every rock	Summit 8
+123	easy	par 3	win 70%	finale 1	Make a 5	Summit 8
+124	medium	par 6	win 46%	finale 3	Chain 2 merges in one move + Make a 5	Summit 8
+125	hard	par 6	win 22%	finale 3	Chain 2 merges in one move + Make a 5	Summit 8
+126	breather	par 3	win 83%	finale 3	Make a 4	Summit 8
+127	medium	par 5	win 46%	finale 3	Make a 4 + Chain 2 merges in one move	Summit 8
+128	medium	par 6	win 44%	finale 2	Make a 6	Summit 8
+129	superhard	par 6	win 10%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 8
+130	victory	par 3	win 91%	finale 3	Make a 4	Summit 8
+131	intro	par 3	win 96%	finale 2	Make a 4	Summit 9
+132	easy	par 4	win 66%	finale 3	Make a 5	Summit 9
+133	easy	par 3	win 71%	finale 3	Make a 5	Summit 9
+134	medium	par 4	win 41%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 9
+135	hard	par 5	win 23%	finale 2	Chain 2 merges in one move + Make a 5	Summit 9
+136	breather	par 3	win 84%	finale 2	Make a 4	Summit 9
+137	medium	par 4	win 43%	finale 2	Chain 2 merges in one move + Make a 5	Summit 9
+138	medium	par 5	win 46%	finale 2	Make a 6	Summit 9
+139	superhard	par 6	win 7%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 9
+140	victory	par 5	win 86%	finale 2	Make a 4	Summit 9
+141	intro	par 4	win 92%	finale 1	Make a 4	Summit 10
+142	easy	par 3	win 65%	finale 2	Chain 2 merges in one move	Summit 10
+143	easy	par 4	win 68%	finale 2	Smash every rock	Summit 10
+144	medium	par 4	win 42%	finale 1	Chain 2 merges in one move + Make a 5	Summit 10
+145	hard	par 5	win 23%	finale 2	Chain 2 merges in one move + Make a 5	Summit 10
+146	breather	par 3	win 85%	finale 3	Make a 4	Summit 10
+147	medium	par 4	win 41%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 10
+148	medium	par 5	win 46%	finale 1	Make a 6	Summit 10
+149	superhard	par 6	win 3%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 10
+150	victory	par 4	win 88%	finale 3	Make a 4	Summit 10
+151	intro	par 3	win 93%	finale 2	Make a 4	Summit 11
+152	easy	par 4	win 65%	finale 2	Make a 5	Summit 11
+153	easy	par 4	win 66%	finale 2	Make a 5	Summit 11
+154	medium	par 4	win 43%	finale 2	Chain 2 merges in one move + Make a 5	Summit 11
+155	hard	par 5	win 19%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 11
+156	breather	par 3	win 87%	finale 1	Smash every rock	Summit 11
+157	medium	par 4	win 43%	finale 1	Chain 2 merges in one move + Make a 5	Summit 11
+158	medium	par 4	win 44%	finale 2	Make a 6	Summit 11
+159	superhard	par 8	win 10%	finale 2	Smash every rock + Make a 5	Summit 11
+160	victory	par 5	win 90%	finale 3	Make a 4	Summit 11
+161	intro	par 3	win 95%	finale 3	Chain 2 merges in one move	Summit 12
+162	easy	par 3	win 67%	finale 3	Chain 2 merges in one move	Summit 12
+163	easy	par 3	win 68%	finale 1	Smash every rock	Summit 12
+164	medium	par 6	win 38%	finale 2	Chain 2 merges in one move + Make a 5	Summit 12
+165	hard	par 6	win 23%	finale 2	Chain 2 merges in one move + Make a 5	Summit 12
+166	breather	par 4	win 89%	finale 3	Make a 4	Summit 12
+167	medium	par 4	win 44%	finale 2	Chain 2 merges in one move + Make a 5	Summit 12
+168	medium	par 4	win 40%	finale 2	Make a 6	Summit 12
+169	superhard	par 7	win 8%	finale 2	Smash every rock + Make a 5	Summit 12
+170	victory	par 3	win 89%	finale 2	Chain 2 merges in one move	Summit 12
+171	intro	par 3	win 91%	finale 3	Make a 4	Summit 13
+172	easy	par 3	win 72%	finale 3	Make a 5	Summit 13
+173	easy	par 3	win 67%	finale 3	Make a 5	Summit 13
+174	medium	par 5	win 42%	finale 2	Chain 2 merges in one move + Make a 5	Summit 13
+175	hard	par 6	win 23%	finale 1	Make a 5 + Chain 2 merges in one move	Summit 13
+176	breather	par 3	win 83%	finale 2	Make a 4	Summit 13
+177	medium	par 4	win 40%	finale 2	Chain 2 merges in one move + Make a 5	Summit 13
+178	medium	par 4	win 40%	finale 1	Make a 6	Summit 13
+179	superhard	par 6	win 6%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 13
+180	victory	par 3	win 85%	finale 2	Chain 2 merges in one move	Summit 13
+181	intro	par 3	win 93%	finale 1	Make a 4	Summit 14
+182	easy	par 4	win 69%	finale 3	Make a 5	Summit 14
+183	easy	par 4	win 66%	finale 2	Make a 5	Summit 14
+184	medium	par 4	win 42%	finale 1	Chain 2 merges in one move + Make a 5	Summit 14
+185	hard	par 5	win 21%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 14
+186	breather	par 3	win 84%	finale 2	Chain 2 merges in one move	Summit 14
+187	medium	par 5	win 43%	finale 2	Make a 5 + Chain 2 merges in one move	Summit 14
+188	medium	par 5	win 43%	finale 2	Make a 6	Summit 14
+189	superhard	par 8	win 12%	finale 2	Make a 5 + Smash every rock	Summit 14
+190	victory	par 4	win 90%	finale 2	Make a 4	Summit 14
+191	intro	par 3	win 91%	finale 3	Make a 4	Summit 15
+192	easy	par 3	win 71%	finale 2	Chain 2 merges in one move	Summit 15
+193	easy	par 3	win 65%	finale 2	Smash every rock	Summit 15
+194	medium	par 4	win 41%	finale 4	Make a 5 + Chain 2 merges in one move	Summit 15
+195	hard	par 5	win 24%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 15
+196	breather	par 3	win 86%	finale 1	Make a 4	Summit 15
+197	medium	par 5	win 39%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 15
+198	medium	par 4	win 43%	finale 1	Make a 6	Summit 15
+199	superhard	par 6	win 8%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 15
+200	victory	par 4	win 89%	finale 3	Make a 4	Summit 15
