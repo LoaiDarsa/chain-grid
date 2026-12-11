@@ -131,6 +131,8 @@ function run(name: string, bot: Bot, games: number) {
   let smashed = 0;
   let topTiles = 0;
   let novas = 0;
+  let fevers = 0;
+  let feverMoves = 0;
   let scores = 0;
   const perkPicks = new Map<string, number>();
   for (let g = 0; g < games; g++) {
@@ -146,6 +148,7 @@ function run(name: string, bot: Bot, games: number) {
       const r = playMove(s, bot.place(s, rand))!;
       for (const t of r.toolsGained) toolsEarned[t]++;
       dropped += r.rocksDropped.length;
+      if (r.feverStarted) fevers++;
       s = r.state;
       totalMoves++;
       if (emptyCells(s.board).length <= 5) dangerMoves++;
@@ -160,6 +163,7 @@ function run(name: string, bot: Bot, games: number) {
     smashed += s.rocksSmashed;
     topTiles += s.topTile;
     novas += s.novasUsed;
+    feverMoves += s.feverMoves;
     scores += s.score;
   }
   moves.sort((a, b) => a - b);
@@ -173,6 +177,7 @@ function run(name: string, bot: Bot, games: number) {
     `   rocks dropped ${per(dropped)} smashed ${per(smashed)} /game | danger ${Math.round((dangerMoves / totalMoves) * 100)}% of moves | top tile ${per(topTiles)}`,
   );
   console.log(`   tools earned /game: hammer ${per(toolsEarned.hammer)} bomb ${per(toolsEarned.bomb)} swap ${per(toolsEarned.swap)} | Supernovas ${per(novas)}`);
+  console.log(`   Fever: ${per(fevers)} per game, ${Math.round((feverMoves / totalMoves) * 100)}% of moves in Fever`);
   if (name === "good") console.log(`   perks picked: ${PERK_IDS.map((p) => `${p} ${perkPicks.get(p) ?? 0}`).join(", ")}`);
 }
 

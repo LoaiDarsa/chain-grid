@@ -31,6 +31,15 @@ export function comboMultiplier(streak: number): number {
   return COMBO_MULTIPLIERS[Math.min(Math.max(streak, 0), COMBO_MULTIPLIERS.length - 1)];
 }
 
+/**
+ * Fever: merge on this many moves in a row and Fever starts. While it lasts,
+ * every move's points and Supernova charge are doubled. A move without a
+ * merge ends it. Pure skill and risk, no luck involved.
+ */
+export const FEVER_AT = 3;
+export const FEVER_MULTIPLIER = 2;
+export const inFever = (s: { streak: number }) => s.streak >= FEVER_AT;
+
 /** Rock landing squares are revealed when the countdown reaches this number. */
 export const REVEAL_ROCK_AT = 2;
 export const MAX_TOOLS = 3;
@@ -44,11 +53,11 @@ export type Tool = "hammer" | "bomb" | "swap";
  *  Hammer ← each rock smashed by a merge, Bomb ← each chain merge (2nd+ merge of a move),
  *  Swap ← each merge.
  */
-export const TOOL_COST: Record<Tool, number> = { hammer: 3, bomb: 2, swap: 10 };
+export const TOOL_COST: Record<Tool, number> = { hammer: 3, bomb: 2, swap: 12 };
 
 /** Supernova: charged by merges, chains and Combos; each use costs more. */
 export const NOVA_FIRST_COST = 20;
-export const NOVA_COST_STEP = 15;
+export const NOVA_COST_STEP = 25;
 export const NOVA_TILE_POINTS = 15;
 
 /** Everything about a run that a move can change (and undo restores). */
@@ -75,6 +84,10 @@ interface Core {
   novaCost: number;
   novasUsed: number;
   secondWindUsed: boolean;
+  /** Moves played in Fever, and the most points scored in one Fever. */
+  feverMoves: number;
+  feverPoints: number;
+  bestFever: number;
 }
 
 export interface GameState extends Core {
@@ -107,6 +120,9 @@ export interface MoveResult {
   novaReady: boolean;
   /** Second Wind fired a free Supernova on this move. */
   secondWind: boolean;
+  feverStarted: boolean;
+  /** Fever ended on this move; how many points it was worth. */
+  feverEnded: number | null;
 }
 
 export const has = (s: Pick<Core, "perks">, perk: PerkId) => s.perks.includes(perk);
@@ -144,6 +160,9 @@ export function newGame(seed: RngState): GameState {
     novaCost: NOVA_FIRST_COST,
     novasUsed: 0,
     secondWindUsed: false,
+    feverMoves: 0,
+    feverPoints: 0,
+    bestFever: 0,
     undosLeft: UNDOS_PER_GAME,
     previous: null,
     over: false,
@@ -201,11 +220,22 @@ export function playMove(state: GameState, at: number): MoveResult | null {
   const merged = placeAndResolve(s.board, at, placedTile, resolveOpts(s));
   const { steps } = merged;
 
-  // Combo.
+  // Combo, and Fever on top of it.
+  const wasFever = inFever(s);
   s.streak = steps.length ? s.streak + 1 : 0;
-  const multiplier = steps.length ? comboMultiplier(s.streak) : 1;
+  const fever = inFever(s);
+  const multiplier = steps.length ? comboMultiplier(s.streak) * (fever ? FEVER_MULTIPLIER : 1) : 1;
   const points = Math.round(merged.points * multiplier);
   s.score += points;
+  let feverEnded: number | null = null;
+  if (fever) {
+    s.feverMoves++;
+    s.feverPoints = (wasFever ? s.feverPoints : 0) + points;
+    s.bestFever = Math.max(s.bestFever, s.feverPoints);
+  } else if (wasFever) {
+    feverEnded = s.feverPoints;
+    s.feverPoints = 0;
+  }
 
   // Tools charge from what you did.
   const toolsGained = addCharge(s, chargeFromSteps(s, steps));
@@ -214,6 +244,7 @@ export function playMove(state: GameState, at: number): MoveResult | null {
   const before = s.nova;
   const chains = steps.filter((st) => st.chain >= 2).length;
   let novaGain = steps.length + chains * 2 + (steps.length && s.streak >= 2 ? s.streak - 1 : 0);
+  if (fever) novaGain *= FEVER_MULTIPLIER;
   if (has(s, "novaCore")) novaGain = Math.round(novaGain * 1.5);
   s.nova = Math.min(s.nova + novaGain, s.novaCost);
   const novaReady = before < s.novaCost && s.nova >= s.novaCost;
@@ -291,6 +322,8 @@ export function playMove(state: GameState, at: number): MoveResult | null {
     toolsGained,
     novaReady,
     secondWind,
+    feverStarted: fever && !wasFever,
+    feverEnded,
   };
 }
 

@@ -30,22 +30,21 @@ export interface Phase {
   boardSize: number;
 }
 
-// Tile mixes for tiles 1..6. Harder mixes have fewer small tiles.
-const EASY = [0.45, 0.4, 0.15, 0, 0, 0];
-const MID = [0.34, 0.33, 0.21, 0.12, 0, 0];
-const HARD = [0.25, 0.26, 0.23, 0.16, 0.1, 0];
-const BRUTAL = [0.2, 0.22, 0.22, 0.18, 0.12, 0.06];
-
-/** Blend two mixes and round to whole percents that add up to exactly 100. */
-function mix(a: number[], b: number[], t: number): Odds {
-  const raw = a.map((x, i) => x + (b[i] - x) * Math.min(Math.max(t, 0), 1));
-  const pct = raw.map((x) => Math.round(x * 100));
-  const fix = 100 - pct.reduce((s, x) => s + x, 0);
-  pct[0] += fix;
-  return pct.flatMap((p, i) => (p > 0 ? [[i + 1, p / 100] as const] : []));
+/**
+ * Tile mix for a difficulty d (0 = gentle). Tiles 1..top where top = 3 + d,
+ * each number `flat` times as likely as the one below it. Higher d deals a
+ * wider spread of numbers, which match less often, so the board clogs.
+ * Rounded to whole percents that add up to exactly 100.
+ */
+export function oddsFor(d: number): Odds {
+  const top = Math.min(3 + Math.floor(Math.max(d, 0)), 10);
+  const flat = Math.min(0.7 + 0.04 * Math.max(d, 0), 0.95);
+  const weights = Array.from({ length: top }, (_, i) => flat ** i);
+  const sum = weights.reduce((x, y) => x + y, 0);
+  const pct = weights.map((x) => Math.max(1, Math.round((x / sum) * 100)));
+  pct[0] += 100 - pct.reduce((x, y) => x + y, 0);
+  return pct.map((p, i) => [i + 1, p / 100] as const);
 }
-/** Difficulty d: 0 = MID … 1 = HARD … 2 = BRUTAL. */
-const ramp = (d: number): Odds => (d <= 1 ? mix(MID, HARD, d) : mix(HARD, BRUTAL, d - 1));
 
 export const PHASE_LABEL: Record<PhaseName, string> = { calm: "Calm", build: "Build-up", rush: "Rush", breather: "Breather" };
 
@@ -59,16 +58,16 @@ export function wavePhases(wave: number, fromDeal: number): Phase[] {
   const w = wave;
   const boardSize = w === 0 ? 5 : w < 3 ? 6 : 7;
   const lengths: Record<PhaseName, number> = {
-    calm: w === 0 ? 8 : w < 3 ? 5 : 4,
-    build: 6,
+    calm: w === 0 ? 6 : w < 3 ? 4 : 3,
+    build: 5,
     rush: 5 + Math.min(w, 3),
-    breather: w < 2 ? 4 : 3,
+    breather: 3,
   };
   const spec: Record<PhaseName, Pick<Phase, "odds" | "rockEvery" | "rocksPerDrop">> = {
-    calm: { odds: w === 0 ? mix(EASY, MID, 0) : mix(EASY, MID, 0.4 * w), rockEvery: null, rocksPerDrop: 1 },
-    build: { odds: ramp(0.2 + 0.45 * w), rockEvery: Math.max(3 - w, 1), rocksPerDrop: w >= 3 ? 2 : 1 },
-    rush: { odds: ramp(0.7 + 0.45 * w), rockEvery: w === 0 ? 2 : 1, rocksPerDrop: w < 2 ? 1 : w < 3 ? 2 : 3 },
-    breather: { odds: mix(EASY, MID, Math.min(0.2 * w, 1)), rockEvery: null, rocksPerDrop: 1 },
+    calm: { odds: oddsFor(0.5 * w), rockEvery: null, rocksPerDrop: 1 },
+    build: { odds: oddsFor(0.4 + 0.7 * w), rockEvery: Math.max(5 - w, 2), rocksPerDrop: w < 5 ? 1 : 2 },
+    rush: { odds: oddsFor(1 + 0.8 * w), rockEvery: w < 2 ? 3 : w < 3 ? 2 : 1, rocksPerDrop: w < 4 ? 1 : w < 6 ? 2 : 3 },
+    breather: { odds: oddsFor(0.4 * w), rockEvery: null, rocksPerDrop: 1 },
   };
   const out: Phase[] = [];
   let at = fromDeal;

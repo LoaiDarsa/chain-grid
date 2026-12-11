@@ -24,6 +24,9 @@ import {
   dailyNumber,
   dailySeed,
   dayStreak,
+  FEVER_AT,
+  FEVER_MULTIPLIER,
+  inFever,
   LONG_BREATHER_MOVES,
   MAX_TOOLS,
   newGame,
@@ -392,6 +395,40 @@ describe("game", () => {
   });
 });
 
+describe("Fever", () => {
+  const three = [".1.1.", ".....", ".1.1.", ".....", ".1.1."];
+  it("starts on the third merging move in a row, doubling points", () => {
+    let s = at(2, three, { current: 1, next: 1 });
+    const m1 = playMove(s, 2)!;
+    s = { ...m1.state, current: 1 };
+    const m2 = playMove(s, 12)!;
+    expect([m1.feverStarted, m2.feverStarted, inFever(m2.state)]).toEqual([false, false, false]);
+    s = { ...m2.state, current: 1 };
+    const m3 = playMove(s, 22)!;
+    expect(m3.feverStarted).toBe(true);
+    expect(inFever(m3.state)).toBe(true);
+    expect(m3.multiplier).toBe(comboMultiplier(FEVER_AT) * FEVER_MULTIPLIER);
+    expect(m3.points).toBe(Math.round(m3.basePoints * comboMultiplier(FEVER_AT) * FEVER_MULTIPLIER));
+    expect(m3.state.feverMoves).toBe(1);
+  });
+
+  it("ends on a move without a merge and reports what it was worth", () => {
+    const s = at(2, emptyBoard(5), { current: 3, streak: FEVER_AT + 1, feverPoints: 640 });
+    const miss = playMove(s, 0)!;
+    expect([inFever(miss.state), miss.feverEnded, miss.state.feverPoints, miss.multiplier]).toEqual([false, 640, 0, 1]);
+    const calm = playMove(at(2, emptyBoard(5), { current: 3 }), 0)!;
+    expect(calm.feverEnded).toBeNull();
+  });
+
+  it("never touches the dealer", () => {
+    const s = at(2, three, { current: 1, next: 2, streak: FEVER_AT });
+    const plain = at(2, three, { current: 1, next: 2, streak: 0 });
+    const a = playMove(s, 2)!.state;
+    const b = playMove(plain, 2)!.state;
+    expect([a.current, a.next, a.rng]).toEqual([b.current, b.next, b.rng]);
+  });
+});
+
 describe("board growth and perks", () => {
   it("grows the board at the start of wave 1, then asks for a perk", () => {
     const { s, last } = autoplay(newGame(2024), (_x, r) => r.grew !== null, firstSafe);
@@ -497,13 +534,14 @@ describe("tools", () => {
 describe("Supernova", () => {
   it("charges from merges, with big bonuses for chains and Combos", () => {
     const chain = playMove(at(2, ["..2..", "..2..", ".1.1.", ".....", "....."], { current: 1, streak: 2 }), 12)!;
-    expect(chain.state.nova).toBe(2 + 2 + 2); // two merges (+2), one of them a chain (+2), a ×3 Combo (+2)
+    // Two merges (+2), one of them a chain (+2), a 3-move Combo (+2): and that Combo starts Fever (×2).
+    expect(chain.state.nova).toBe((2 + 2 + 2) * 2);
     const plain = playMove(at(2, [".....", ".....", ".1.1.", ".....", "....."], { current: 1 }), 12)!;
     expect(plain.state.nova).toBe(1);
     const miss = playMove(at(2, emptyBoard(5), { current: 1 }), 12)!;
     expect(miss.state.nova).toBe(0);
     const core = playMove(at(2, ["..2..", "..2..", ".1.1.", ".....", "....."], { current: 1, streak: 2, perks: ["novaCore"] }), 12)!;
-    expect(core.state.nova).toBe(9);
+    expect(core.state.nova).toBe(18);
   });
 
   it("clears the whole board, scores every tile, and costs more each time", () => {
