@@ -47,9 +47,11 @@ import {
   type MoveResult,
 } from "../src/engine/game";
 import { offerPerks, PERK_IDS } from "../src/engine/perks";
-import { generatePuzzle, goalMet, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
+import { generatePuzzle, goalMet, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
+import { BUILT_LEVELS, generateLevel, isOpen, journeyProgress, LEVELS_PER_WORLD, levelSpec, worldOf } from "../src/engine/journey";
+import builtLevels from "../src/engine/levels.json";
 import { nextRandom } from "../src/engine/rng";
-import { shareDaily, shareEndless } from "../src/engine/share";
+import { shareDaily, shareEndless, shareLevel } from "../src/engine/share";
 
 /** Build a board from a square picture: digits are tiles, "." is empty, "#" is a rock. */
 function board(rows: string[]): number[] {
@@ -583,7 +585,7 @@ describe("daily puzzle", () => {
 
   it("is always solvable: its known solution solves it in par moves", () => {
     for (const p of puzzles) {
-      expect(goalMet(p.goal, p.board, [])).toBe(false);
+      expect(p.goals.some((g) => !goalMet(g, p.board, []))).toBe(true);
       expect(p.solution).toHaveLength(p.par);
       const s = replay(p, p.solution);
       expect(s.solved).toBe(true);
@@ -618,7 +620,60 @@ describe("daily puzzle", () => {
       s = puzzleMove(s, h!)!.state;
     }
     expect(s.solved).toBe(true);
-    expect(solve(p.board, p.queue, p.goal)).not.toBeNull();
+    expect(solve(p.board, p.queue, p.goals)).not.toBeNull();
+  });
+});
+
+describe("journey", () => {
+  const replay = (p: Puzzle, moves: number[]) => {
+    let s = startPuzzle(p);
+    for (const m of moves) s = puzzleMove(s, m)!.state;
+    return s;
+  };
+
+  it("ships the first levels pre-built, and they match the generator", () => {
+    const levels = builtLevels as Puzzle[];
+    expect(levels.length).toBeGreaterThanOrEqual(BUILT_LEVELS);
+    for (const L of [1, 2, 11, 37]) expect(levels[L - 1]).toEqual(generateLevel(L));
+  });
+
+  it("every shipped level is solvable by its known solution, with the world's goals", () => {
+    (builtLevels as Puzzle[]).forEach((p, i) => {
+      const L = i + 1;
+      const s = replay(p, p.solution);
+      expect(s.solved, `level ${L}`).toBe(true);
+      expect(s.step).toBe(p.par);
+      const spec = levelSpec(L);
+      expect(p.board.length).toBe(spec.size * spec.size);
+      spec.kinds.forEach((k, gi) => k && expect(p.goals[gi].kind, `level ${L}`).toBe(k));
+    });
+  });
+
+  it("groups levels into worlds that each add one idea", () => {
+    expect(worldOf(1).name).toBe("First Merges");
+    expect(worldOf(LEVELS_PER_WORLD).index).toBe(0);
+    expect(worldOf(LEVELS_PER_WORLD + 1).name).toBe("Rock Garden");
+    expect(levelSpec(35).size).toBe(6);
+    expect(levelSpec(45).kinds).toHaveLength(2);
+    expect(worldOf(200).name).toMatch(/^Summit/);
+    // Difficulty climbs through each world.
+    expect(levelSpec(10).par[0]).toBeGreaterThan(levelSpec(1).par[0]);
+  });
+
+  it("opens levels one at a time and counts stars", () => {
+    expect(isOpen([], 1)).toBe(true);
+    expect(isOpen([], 2)).toBe(false);
+    expect(isOpen([3, 1], 3)).toBe(true);
+    expect(journeyProgress([3, 2, 0, 1])).toEqual({ total: 6, next: 3 });
+  });
+
+  it("needs every goal of a two-goal level, in any order", () => {
+    const goals = [{ kind: "rocks" as const }, { kind: "make" as const, tile: 4 }];
+    const rocky = board([".....", ".#...", ".....", ".....", "....."]);
+    expect(markGoals(goals, [false, false], rocky, [])).toEqual([false, false]);
+    const done1 = markGoals(goals, [false, false], board(["4....", ".#...", ".....", ".....", "....."]), []);
+    expect(done1).toEqual([false, true]);
+    expect(markGoals(goals, done1, emptyBoard(5), [])).toEqual([true, true]); // the 4 is gone, but it was made
   });
 });
 
@@ -630,8 +685,9 @@ describe("share text", () => {
   });
 
   it("Daily shows stars, goal and par without spoilers", () => {
-    const text = shareDaily({ goal: { kind: "rocks" }, par: 5, moves: 5, stars: 3, attempts: 2, usedHint: false }, new Date(2026, 11, 9), { dayStreak: 4 });
+    const text = shareDaily({ goals: [{ kind: "rocks" }], par: 5, moves: 5, stars: 3, attempts: 2, usedHint: false }, new Date(2026, 11, 9), { dayStreak: 4 });
     for (const bit of ["Daily #9", "⭐⭐⭐", "Smash every rock", "par 5", "2 tries", "4 days in a row"]) expect(text).toContain(bit);
-    expect(shareDaily({ goal: { kind: "make", tile: 5 }, par: 4, moves: null, stars: 0, attempts: 3, usedHint: true }, new Date(2026, 11, 9))).toContain("Not solved");
+    expect(shareLevel(12, "Rock Garden", 2, 6, 5, { totalStars: 30 })).toContain("Level 12 ⭐⭐☆");
+    expect(shareDaily({ goals: [{ kind: "make", tile: 5 }], par: 4, moves: null, stars: 0, attempts: 3, usedHint: true }, new Date(2026, 11, 9))).toContain("Not solved");
   });
 });
