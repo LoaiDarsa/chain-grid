@@ -111,11 +111,11 @@ export function toast(el: HTMLElement, text: string, ms = 750): void {
 }
 
 /** Big announcements play one at a time, in order, so they never overlap. */
-const bannerQueue: Array<{ el: HTMLElement; title: string; text: string; ms: number; iconSvg?: string }> = [];
+const bannerQueue: Array<{ el: HTMLElement; title: string; text: string; ms: number; iconSvg?: string; hot?: boolean }> = [];
 let bannerBusy = false;
 /** `iconSvg` must be one of our own static icons (never user or remote content). */
-export function banner(el: HTMLElement, title: string, text: string, ms = 1600, iconSvg?: string): void {
-  bannerQueue.push({ el, title, text, ms, iconSvg });
+export function banner(el: HTMLElement, title: string, text: string, ms = 1600, iconSvg?: string, hot = false): void {
+  bannerQueue.push({ el, title, text, ms, iconSvg, hot });
   if (!bannerBusy) nextBanner();
 }
 function nextBanner() {
@@ -125,7 +125,8 @@ function nextBanner() {
     return;
   }
   bannerBusy = true;
-  const { el, title, text, ms, iconSvg } = item;
+  const { el, title, text, ms, iconSvg, hot } = item;
+  el.classList.toggle("rush", !!hot);
   el.replaceChildren();
   if (iconSvg) el.insertAdjacentHTML("afterbegin", iconSvg);
   const b = document.createElement("b");

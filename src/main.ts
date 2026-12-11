@@ -9,6 +9,8 @@ import {
   dailyNumber,
   dailySeed,
   dayStreak,
+  FEVER_MULTIPLIER,
+  inFever,
   MAX_TOOLS,
   newGame,
   novaPoints,
@@ -25,15 +27,18 @@ import {
   type Tool,
 } from "./engine/game";
 import { PERKS, type PerkId } from "./engine/perks";
+import { BUILT_LEVELS, generateLevel, isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, worldAt, worldOf, type World } from "./engine/journey";
+import builtLevels from "./engine/levels.json";
 import { generatePuzzle, goalText, puzzleHint, puzzleMove, puzzleUndo, starsFor, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
 import { randomSeed } from "./engine/rng";
-import { shareDaily, shareEndless } from "./engine/share";
+import { shareDaily, shareEndless, shareLevel } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
 import { track } from "./ui/analytics";
 import { BoardView, paintTile, ROCK_COLOR, tileColor } from "./ui/boardview";
 import { banner, blip, boom, bump, chime, clearBanners, crack, drop, fanfare, floatText, heartbeat, Particles, pop, setMuted, shake, sleep, thud, tick, toast, vibrate } from "./ui/effects";
 import { GOAL_ICON, icon, PERK_ICON, PHASE_ICON, TOOL_ICON, type IconName } from "./ui/icons";
 import { miniBoard, paintMini, type Picture } from "./ui/miniboard";
+import { setMood, setMusicEnabled, type Mood } from "./ui/music";
 import { load, save } from "./ui/storage";
 import { showTutorial } from "./ui/tutorial";
 
@@ -71,8 +76,10 @@ let best = load<number>("best", 0);
 let bestAtStart = 0;
 let celebratedBest = false;
 let muted = load<boolean>("muted", false);
+let music = load<boolean>("music", true);
 let shownScore = 0;
 setMuted(muted);
+setMusicEnabled(music, "off");
 
 /* ---------- Shared helpers ---------- */
 
@@ -136,7 +143,7 @@ async function flyIcon(name: IconName, from: DOMRect, toEl: HTMLElement) {
 }
 
 function showOnly(el: HTMLElement | null) {
-  for (const id of ["over", "pdone", "perk", "pause", "how"]) $(id).hidden = $(id) !== el;
+  for (const id of ["over", "pdone", "perk", "pause", "how", "worldIntro"]) $(id).hidden = $(id) !== el;
 }
 
 function setMode(m: Mode) {
@@ -153,7 +160,8 @@ function setMode(m: Mode) {
   $("combo").hidden = true;
   $("scoreLab").textContent = endless ? "Score" : "Moves";
   $("bestLab").textContent = endless ? "Best" : "Par";
-  consoleEl.classList.remove("danger");
+  consoleEl.classList.remove("danger", "fever");
+  feverEmbers(false);
   consoleEl.dataset.phase = endless ? "calm" : "puzzle";
   consoleEl.style.setProperty("--heat", "0");
   clearBanners(bannerEl);
@@ -234,9 +242,16 @@ function renderEndless() {
 
   // Combo: only visible while it's going.
   const combo = $("combo");
+  const fever = inFever(state) && !state.over;
   combo.hidden = state.streak < 2;
-  if (state.streak >= 2) combo.innerHTML = `${icon("flame", 18)}×${comboMultiplier(state.streak)}`;
-  consoleEl.style.setProperty("--heat", String(Math.min(state.streak / 5, 1)));
+  if (state.streak >= 2)
+    combo.innerHTML = fever
+      ? `${icon("flame", 18)}<span class="fw">FEVER </span>×${comboMultiplier(state.streak) * FEVER_MULTIPLIER}`
+      : `${icon("flame", 18)}×${comboMultiplier(state.streak)}`;
+  combo.classList.toggle("fever", fever);
+  consoleEl.classList.toggle("fever", fever);
+  consoleEl.style.setProperty("--heat", String(fever ? 1 : Math.min(state.streak / 4, 1)));
+  setMood(endlessMood());
 
   const danger = !state.over && free <= DANGER_AT;
   consoleEl.classList.toggle("danger", danger);
@@ -260,6 +275,25 @@ function renderEndless() {
             ? "Tap a tile to move"
             : "Now tap a neighbour to trade with"
           : "";
+}
+
+/** The music follows the game: the wave phase, or Fever on top of everything. */
+function endlessMood(): Mood {
+  if (state.over || !homeEl.hidden) return "off";
+  return inFever(state) ? "fever" : phaseOf(state).name;
+}
+
+/** Embers rising from the board while Fever lasts. */
+let emberTimer = 0;
+function feverEmbers(on: boolean) {
+  clearInterval(emberTimer);
+  emberTimer = 0;
+  if (!on || reduced()) return;
+  emberTimer = window.setInterval(() => {
+    if (!inFever(state) || state.over) return feverEmbers(false);
+    const w = boardEl.getBoundingClientRect();
+    fx.burst(40 + Math.random() * w.width, 40 + w.height, Math.random() < 0.5 ? "#ffab52" : "#ff7f6e", 3, 0.6); // cosmetic only
+  }, 140);
 }
 
 function startEndless(quiet = false) {
@@ -288,8 +322,7 @@ const PHASE_INTRO: Record<Phase["name"], [string, string]> = {
 function announcePhase(ph: Phase) {
   const [title, text] = PHASE_INTRO[ph.name];
   const head = ph.name === "calm" && ph.wave > 0 ? `Wave ${ph.wave + 1}` : title;
-  phaseBannerEl.classList.toggle("rush", ph.name === "rush");
-  banner(phaseBannerEl, head, ph.name === "calm" && ph.wave > 0 ? "Calm before the next rush." : text, ph.name === "rush" ? 1400 : 1100, icon(PHASE_ICON[ph.name], 30));
+  banner(phaseBannerEl, head, ph.name === "calm" && ph.wave > 0 ? "Calm before the next rush." : text, ph.name === "rush" ? 1400 : 1100, icon(PHASE_ICON[ph.name], 30), ph.name === "rush");
   if (ph.name === "rush") {
     heartbeat();
     shake(consoleEl);
@@ -345,6 +378,17 @@ async function place(index: number) {
   }
   if (!state.over && emptyCells(state.board).length <= DANGER_AT) setTimeout(heartbeat, 250);
 
+  if (result.feverStarted) {
+    banner(phaseBannerEl, "FEVER!", "Points ×2 while you keep merging", 1300, icon("flame", 30), true);
+    flash();
+    fx.confetti(50);
+    vibrate([20, 30, 20, 30, 60]);
+    fanfare();
+    track({ name: "fever", moves: state.moves });
+  } else if (result.feverEnded !== null) {
+    toast(toastEl, `Fever over: +${result.feverEnded}`, 1100);
+  }
+  feverEmbers(inFever(state));
   if (result.phaseChanged && !result.grew) announcePhase(result.phase);
   for (const t of result.toolsGained) await toolGained(t, lastMerge);
   if (result.novaReady) novaGained();
@@ -451,7 +495,6 @@ function pickPerk(id: PerkId, offer: PerkId[]) {
   if (!next) return;
   state = next;
   showOnly(null);
-  phaseBannerEl.classList.remove("rush");
   banner(phaseBannerEl, PERKS[id].name, "Active for the rest of this game.", 1100, icon(PERK_ICON[id], 30));
   blip(4);
   track({ name: "perk_chosen", perk: id, offered: offer });
@@ -655,7 +698,7 @@ async function watchAdThenUndo() {
 }
 
 /* =====================================================================
-   DAILY PUZZLE
+   PUZZLES: the Daily puzzle and Journey levels share one screen
    ===================================================================== */
 
 interface DailyRecord {
@@ -665,25 +708,35 @@ interface DailyRecord {
   attempts: number;
   hint: boolean;
 }
+/** What the puzzle screen is showing: today's Daily, or a Journey level. */
+type PuzzleKind = { kind: "daily" } | { kind: "level"; level: number };
 let puzzle: Puzzle | null = null;
 let pz: PuzzleState | null = null;
+let pzKind: PuzzleKind = { kind: "daily" };
 let hintCell: number | null = null;
 let usedHint = false;
+let levelAttempts = 0;
 
 const dayRecordKey = () => `puzzle-${dailySeed(today())}`;
 const dayRecord = (): DailyRecord => load<DailyRecord>(dayRecordKey(), { solved: false, stars: 0, moves: null, attempts: 0, hint: false });
+const journeyStars = () => load<number[]>("journey", []);
 
 /** Today's puzzle: built from the date (about a second at most), then cached for the day. */
 function todaysPuzzle(): Puzzle {
   const seed = dailySeed(today());
   if (puzzle?.seed === seed) return puzzle;
   const cached = load<{ v: number; puzzle: Puzzle } | null>("puzzle-cache", null);
-  if (cached?.v === 1 && cached.puzzle.seed === seed) puzzle = cached.puzzle;
+  if (cached?.v === 2 && cached.puzzle.seed === seed) puzzle = cached.puzzle;
   else {
     puzzle = generatePuzzle(seed, tierFor(today()));
-    save("puzzle-cache", { v: 1, puzzle });
+    save("puzzle-cache", { v: 2, puzzle });
   }
   return puzzle;
+}
+
+/** A Journey level: shipped pre-built for the first levels, built on the spot after that. */
+function levelPuzzle(level: number): Puzzle {
+  return level <= BUILT_LEVELS ? (builtLevels as Puzzle[])[level - 1] : generateLevel(level);
 }
 
 const TIER_NAME = ["Gentle", "Medium", "Tough"];
@@ -696,10 +749,14 @@ function renderPuzzle() {
   $("score").textContent = String(pz.step);
   shownScore = pz.step;
   $("best").textContent = String(p.par);
-  $("pgIcon").innerHTML = icon(GOAL_ICON[p.goal.kind], 22);
-  $("pgText").textContent = goalText(p.goal);
-  const left = p.queue.length - pz.step;
-  $("pgMoves").textContent = `${left} tile${left === 1 ? "" : "s"} left`;
+  // Goals: one line each, ticked when reached.
+  $("pgoal").innerHTML =
+    p.goals
+      .map(
+        (g, i) =>
+          `<span class="pg ${pz!.done[i] ? "done" : ""}"><span class="gicon">${icon(pz!.done[i] ? "check" : GOAL_ICON[g.kind], 22)}</span><b>${goalText(g)}</b></span>`,
+      )
+      .join("") + `<span class="pmoves">${p.queue.length - pz.step} tiles left</span>`;
   $("queue").innerHTML = p.queue
     .map((t, k) => `<span class="${k < pz!.step ? "used" : k === pz!.step && !pz!.solved ? "now" : ""}" style="background:${tileColor(t)}">${t}</span>`)
     .join("");
@@ -708,30 +765,37 @@ function renderPuzzle() {
   ($("pHint") as HTMLButtonElement).disabled = busy || pz.solved || pz.failed;
   const lab = $("label");
   lab.classList.toggle("alert", pz.failed);
+  const where = pzKind.kind === "level" ? `Level ${pzKind.level}` : TIER_NAME[p.tier];
   lab.textContent = pz.failed
     ? pz.board.includes(0)
       ? "Out of tiles. Undo or restart to try again."
       : "Board full. Undo or restart to try again."
     : pz.solved
       ? "Solved!"
-      : `${TIER_NAME[p.tier]} · par ${p.par}: solve it in ${p.par} moves for 3 stars`;
+      : `${where} · solve it in ${p.par} moves for 3 stars`;
 }
 
 function startPuzzleMode(resume = true) {
   setMode("puzzle");
+  setMood("puzzle");
   showOnly(null);
   busy = false;
   aim = null;
-  const p = todaysPuzzle();
-  if (!resume || !pz || pz.puzzle.seed !== p.seed) {
+  const p = pzKind.kind === "daily" ? todaysPuzzle() : levelPuzzle(pzKind.level);
+  if (!resume || !pz || pz.puzzle !== p) {
     pz = startPuzzle(p);
     hintCell = null;
     usedHint = false;
-    const rec = dayRecord();
-    save(dayRecordKey(), { ...rec, attempts: rec.attempts + 1 });
-    track({ name: "puzzle_start", day: dailyNumber(today()), attempt: rec.attempts + 1 });
+    if (pzKind.kind === "daily") {
+      const rec = dayRecord();
+      save(dayRecordKey(), { ...rec, attempts: rec.attempts + 1 });
+      track({ name: "puzzle_start", day: dailyNumber(today()), attempt: rec.attempts + 1 });
+    } else {
+      levelAttempts++;
+      track({ name: "level_start", level: pzKind.level, attempt: levelAttempts });
+    }
   }
-  view.build(5);
+  view.build(Math.sqrt(p.board.length));
   renderPuzzle();
 }
 
@@ -750,13 +814,19 @@ async function puzzlePlace(index: number) {
   pz = r.state;
   busy = false;
   renderPuzzle();
+  // A goal ticked off (when there's more than one): a little reward on the way.
+  if (r.reached.length && !pz.solved) {
+    chime();
+    toast(toastEl, "Goal done! One more", 900);
+  }
   if (!pz.solved && !pz.failed) playPendingTap();
   if (pz.solved) await puzzleSolved();
   else if (pz.failed) {
     thud();
     shake(consoleEl);
     toast(toastEl, pz.board.includes(0) ? "Out of tiles" : "Board full", 900);
-    track({ name: "puzzle_failed", day: dailyNumber(today()), attempt: dayRecord().attempts });
+    if (pzKind.kind === "daily") track({ name: "puzzle_failed", day: dailyNumber(today()), attempt: dayRecord().attempts });
+    else track({ name: "level_failed", level: pzKind.level, attempt: levelAttempts });
   }
 }
 
@@ -764,6 +834,11 @@ async function puzzleSolved() {
   const p = pz!.puzzle;
   const moves = pz!.step;
   const stars = starsFor(p.par, moves);
+  fanfare();
+  fx.confetti(140);
+  vibrate([30, 40, 80]);
+  if (pzKind.kind === "level") return levelSolved(pzKind.level, stars, moves, p.par);
+
   const prev = dayRecord();
   const better = !prev.solved || stars > prev.stars || (stars === prev.stars && moves < (prev.moves ?? Infinity));
   const rec: DailyRecord = better ? { solved: true, stars, moves, attempts: prev.attempts, hint: usedHint } : prev;
@@ -771,9 +846,6 @@ async function puzzleSolved() {
   const n = dailyNumber(today());
   const days = solvedDays();
   if (!days.includes(n)) save("days", [...days, n].slice(-120));
-  fanfare();
-  fx.confetti(140);
-  vibrate([30, 40, 80]);
   track({ name: "puzzle_solved", day: n, moves, par: p.par, attempts: rec.attempts, hint: usedHint });
   await sleep(700);
 
@@ -783,14 +855,45 @@ async function puzzleSolved() {
   $("pdSub").textContent = `${moves} moves · par ${p.par} · ${rec.attempts <= 1 ? "first try" : `try ${rec.attempts}`}${usedHint ? " · used a hint" : ""}`;
   $("pdBadge").textContent = streak > 1 ? `${streak} days in a row! New puzzle in ${untilTomorrow()}` : `New puzzle in ${untilTomorrow()}`;
   $("pdShareOut").textContent = shareDaily(
-    { goal: p.goal, par: p.par, moves: rec.moves, stars: rec.stars, attempts: rec.attempts, usedHint: rec.hint },
+    { goals: p.goals, par: p.par, moves: rec.moves, stars: rec.stars, attempts: rec.attempts, usedHint: rec.hint },
     today(),
     { url: location.origin + location.pathname, dayStreak: streak },
   );
   $("pdShare").textContent = "Copy result to share";
+  $("pdNext").hidden = true;
   $("pdRetry").textContent = stars < 3 ? "Try for 3 stars" : "Play it again";
+  $("pdEndless").textContent = "Play Endless";
   showOnly($("pdone"));
   $("pdShare").focus();
+}
+
+async function levelSolved(level: number, stars: number, moves: number, par: number) {
+  const all = journeyStars();
+  const before = all[level - 1] ?? 0;
+  all[level - 1] = Math.max(before, stars);
+  save("journey", all);
+  const total = journeyProgress(all).total;
+  const worldDone = stepInWorld(level) === LEVELS_PER_WORLD - 1 && before === 0;
+  track({ name: "level_complete", level, stars, moves, par, attempts: levelAttempts, hint: usedHint });
+  if (worldDone) track({ name: "world_complete", world: worldOf(level).index + 1 });
+  await sleep(700);
+
+  $("pdTitle").textContent = worldDone ? `${worldOf(level).name} complete!` : stars === 3 ? `Level ${level}: perfect!` : `Level ${level} done!`;
+  $("pdStars").innerHTML = starRow(stars, 52);
+  $("pdSub").textContent = `${moves} moves · par ${par}${stars > before && before ? " · new best!" : ""}${usedHint ? " · used a hint" : ""}`;
+  $("pdBadge").textContent = worldDone ? `New world unlocked: ${worldOf(level + 1).name}` : `${total} stars on your Journey`;
+  $("pdShareOut").textContent = shareLevel(level, worldOf(level).name, stars, moves, par, { url: location.origin + location.pathname, totalStars: total });
+  $("pdShare").textContent = "Copy result to share";
+  $("pdNext").hidden = false;
+  $("pdNext").textContent = `Next: level ${level + 1}`;
+  $("pdRetry").textContent = stars < 3 ? "Replay for 3 stars" : "Play it again";
+  $("pdEndless").textContent = "Journey map";
+  showOnly($("pdone"));
+  if (worldDone) {
+    fx.confetti(160);
+    fanfare();
+  }
+  $("pdNext").focus();
 }
 
 function puzzleBack() {
@@ -831,6 +934,87 @@ async function puzzleHintAd() {
 }
 
 /* =====================================================================
+   JOURNEY MAP
+   ===================================================================== */
+
+const mapEl = $("map");
+
+/** Open a level; the first level of a world starts with that world's intro card. */
+function openLevel(level: number) {
+  if (!isOpen(journeyStars(), level)) return;
+  hideHome();
+  mapEl.hidden = true;
+  pzKind = { kind: "level", level };
+  levelAttempts = 0;
+  pz = null;
+  startPuzzleMode(false);
+  if (stepInWorld(level) === 0 && !(journeyStars()[level - 1] > 0)) showWorldIntro(worldOf(level));
+}
+
+function showWorldIntro(world: World) {
+  $("wiIcon").innerHTML = icon(world.icon, 64);
+  $("wiStep").textContent = `World ${world.index + 1}`;
+  $("wiTitle").textContent = world.name;
+  $("wiText").textContent = world.intro;
+  showOnly($("worldIntro"));
+  $("wiGo").focus();
+}
+
+function renderMap() {
+  const stars = journeyStars();
+  const { total, next } = journeyProgress(stars);
+  $("mapStars").innerHTML = `${icon("star", 22)}${total}`;
+  // Show every world up to the one you're in, plus the next one (locked) as a teaser.
+  const lastWorld = Math.floor((next - 1) / LEVELS_PER_WORLD) + 1;
+  const parts: string[] = [];
+  for (let w = 0; w <= lastWorld; w++) {
+    const world = worldAt(w);
+    const first = w * LEVELS_PER_WORLD + 1;
+    const worldStars = Array.from({ length: LEVELS_PER_WORLD }, (_, k) => stars[first - 1 + k] ?? 0).reduce((a, b) => a + b, 0);
+    const nodes = Array.from({ length: LEVELS_PER_WORLD }, (_, k) => {
+      const L = first + k;
+      const st = stars[L - 1] ?? 0;
+      const open = isOpen(stars, L);
+      const cls = st ? "done" : open ? "now" : "locked";
+      const x = Math.round(50 + 30 * Math.sin(k * 0.95 + w));
+      return `<button class="lnode ${cls}" data-level="${L}" style="--x:${x}%" ${open ? "" : "disabled"} aria-label="Level ${L}${st ? `, ${st} stars` : open ? ", play" : ", locked"}">
+        <span class="lnum">${open ? L : icon("lock", 22)}</span>${st ? `<span class="lstars">${starRow(st, 14)}</span>` : ""}</button>`;
+    }).join("");
+    parts.push(`<section class="world" style="--wc:${world.color}">
+      <header class="whead">${icon(world.icon, 34)}<div><small>World ${w + 1}</small><b>${world.name}</b></div><span>${icon("star", 16)}${worldStars}/${LEVELS_PER_WORLD * 3}</span></header>
+      <div class="path">${nodes}</div></section>`);
+  }
+  $("mapWorlds").innerHTML = parts.join("");
+  drawPaths();
+}
+
+/** Dotted road between level nodes, drawn behind them. */
+function drawPaths() {
+  for (const path of mapEl.querySelectorAll<HTMLElement>(".path")) {
+    const nodes = [...path.querySelectorAll<HTMLElement>(".lnode")];
+    const box = path.getBoundingClientRect();
+    const pts = nodes.map((n) => {
+      const r = n.getBoundingClientRect();
+      return `${(r.left - box.left + r.width / 2).toFixed(1)},${(r.top - box.top + r.height / 2).toFixed(1)}`;
+    });
+    path.querySelector(".road")?.remove();
+    path.insertAdjacentHTML("afterbegin", `<svg class="road" aria-hidden="true"><polyline points="${pts.join(" ")}"/></svg>`);
+  }
+}
+
+function showMap() {
+  hideHome();
+  showOnly(null);
+  setMood("off");
+  mapEl.hidden = false;
+  renderMap();
+  // Scroll the current level into view.
+  const current = mapEl.querySelector<HTMLElement>(".lnode.now") ?? mapEl.querySelector<HTMLElement>(".lnode.done:last-of-type");
+  current?.scrollIntoView({ block: "center" });
+  current?.focus({ preventScroll: true });
+}
+
+/* =====================================================================
    PAUSE MENU, GUIDE, SCHEDULE
    ===================================================================== */
 
@@ -842,6 +1026,7 @@ const GUIDE: Array<[IconName, string, string]> = [
   ["bomb", "Bomb", "Blow up a 3×3 area. Charges when you make chains."],
   ["swap", "Swap", "Trade two neighbouring squares. Charges when you merge."],
   ["nova", "Supernova", "Wipe the whole board for points. Charges from merges, chains and Combos; costs more each time."],
+  ["flame", "Fever", "Merge 3 moves in a row: points ×2 until a move without a merge."],
   ["leaf", "Calm and Breather", "Quiet phases with no rocks."],
   ["bolt", "Rush", "Rocks fall fast. Survive it."],
 ];
@@ -876,6 +1061,8 @@ function openPause() {
   $("restart").textContent = endless ? "New game" : "Restart puzzle";
   $("mute").textContent = muted ? "Sound off" : "Sound on";
   $("mute").setAttribute("aria-pressed", String(muted));
+  $("music").textContent = music ? "Music on" : "Music off";
+  $("pauseHome").textContent = mode === "puzzle" && pzKind.kind === "level" ? "Journey map" : "Home";
   renderSchedule();
   showOnly($("pause"));
   $("resume").focus();
@@ -907,6 +1094,16 @@ function toggleMute() {
   $("mute").textContent = muted ? "Sound off" : "Sound on";
   $("mute").setAttribute("aria-pressed", String(muted));
   renderHome();
+}
+
+function toggleMusic() {
+  music = !music;
+  save("music", music);
+  setMusicEnabled(music, homeEl.hidden && mapEl.hidden ? (mode === "endless" ? endlessMood() : "puzzle") : "off");
+  for (const id of ["music", "homeMusic"]) {
+    $(id).textContent = music ? "Music on" : "Music off";
+    $(id).setAttribute("aria-pressed", String(!music));
+  }
 }
 
 async function copyShare(textId: string, button: HTMLElement) {
@@ -969,9 +1166,19 @@ function renderCollection() {
 
 function renderHome() {
   const endlessInProgress = !!state && !state.over && state.moves > 0;
-  const firstVisit = best === 0 && !solvedDays().length && !endlessInProgress && !dayRecord().attempts;
+  const jstars = journeyStars();
+  const { total, next } = journeyProgress(jstars);
+  const firstVisit = best === 0 && !solvedDays().length && !endlessInProgress && !dayRecord().attempts && next === 1;
+
+  // Journey: the main button.
+  const jp = $("playJourney");
+  const world = worldOf(next);
+  jp.innerHTML = firstVisit ? "Play" : `Journey · Level ${next}<small>${world.name} · ${icon("star", 14)} ${total} stars</small>`;
   const play = $("playEndless");
-  play.innerHTML = endlessInProgress ? `Continue<small>Endless · ${state.score} points</small>` : firstVisit ? "Play" : "Play Endless";
+  play.hidden = firstVisit;
+  play.innerHTML = endlessInProgress
+    ? `${icon("bolt", 22)}<span>Continue Endless<small>${state.score} points</small></span>`
+    : `${icon("bolt", 22)}<span>Endless<small>${best ? `Best ${best}` : "Survive the rock waves"}</small></span>`;
 
   // Daily puzzle card.
   const daily = $("playDaily");
@@ -982,9 +1189,9 @@ function renderHome() {
   const rec = dayRecord();
   $("dStars").innerHTML = rec.solved ? starRow(rec.stars, 20) : "";
   if (puzzle?.seed === dailySeed(today())) {
-    $("dGoal").innerHTML = `${icon(GOAL_ICON[puzzle.goal.kind], 20)}${goalText(puzzle.goal)} · ${TIER_NAME[puzzle.tier]}`;
+    $("dGoal").innerHTML = `${icon(GOAL_ICON[puzzle.goals[0].kind], 20)}${goalText(puzzle.goals[0])} · ${TIER_NAME[puzzle.tier]}`;
   } else $("dGoal").textContent = "Building today's puzzle…";
-  const inProgress = pz && pz.puzzle.seed === dailySeed(today()) && pz.history.length > 0 && !pz.solved;
+  const inProgress = pz && pzKind.kind === "daily" && pz.puzzle.seed === dailySeed(today()) && pz.history.length > 0 && !pz.solved;
   $("dCta").textContent = rec.solved
     ? `Solved in ${rec.moves} · next puzzle in ${untilTomorrow()}`
     : inProgress
@@ -996,7 +1203,7 @@ function renderHome() {
   $("homeStats").innerHTML = firstVisit
     ? ""
     : [
-        [icon("star", 21), String(best), "Best score"],
+        [icon("star", 21), String(total), "Journey stars"],
         [icon("flame", 21), String(streak), streak === 1 ? "Day solved" : "Days in a row"],
         [icon("tileUp", 21), `${tiles}/${COLLECTION_SIZE}`, "Tiles"],
       ]
@@ -1006,6 +1213,8 @@ function renderHome() {
   else renderCollection();
   $("homeSound").textContent = muted ? "Sound off" : "Sound on";
   $("homeSound").setAttribute("aria-pressed", String(muted));
+  $("homeMusic").textContent = music ? "Music on" : "Music off";
+  $("homeMusic").setAttribute("aria-pressed", String(!music));
 }
 
 let homeClock = 0;
@@ -1013,12 +1222,15 @@ function showHome() {
   showOnly(null);
   aim = null;
   picked = null;
+  mapEl.hidden = true;
   homeEl.hidden = false;
+  setMood("off");
+  feverEmbers(false);
   renderHome();
   runHero();
   clearInterval(homeClock);
   homeClock = window.setInterval(renderHome, 30_000);
-  $("playEndless").focus();
+  $("playJourney").focus();
   // Build today's puzzle after the home screen has painted.
   if (puzzle?.seed !== dailySeed(today())) {
     setTimeout(() => {
@@ -1037,6 +1249,7 @@ function hideHome() {
 function playEndlessFromHome() {
   const inProgress = !!state && !state.over && state.moves > 0;
   hideHome();
+  mapEl.hidden = true;
   if (inProgress && mode !== "endless") {
     setMode("endless");
     view.build(sizeOf(state.board));
@@ -1051,7 +1264,16 @@ function playEndlessFromHome() {
 
 function playDailyFromHome() {
   hideHome();
+  if (pzKind.kind !== "daily") pz = null;
+  pzKind = { kind: "daily" };
   startPuzzleMode(true);
+}
+
+/** First visit: straight into level 1. Afterwards the map, so progress is visible. */
+function playJourneyFromHome() {
+  const { next } = journeyProgress(journeyStars());
+  if (next === 1) openLevel(1);
+  else showMap();
 }
 
 /* =====================================================================
@@ -1081,11 +1303,13 @@ $("pauseBtn").innerHTML = icon("pause", 20);
 $("pauseBtn").addEventListener("click", openPause);
 $("resume").addEventListener("click", resume);
 $("restart").addEventListener("click", () => (mode === "endless" ? startEndless() : puzzleRestart()));
-$("pauseHome").addEventListener("click", showHome);
+$("pauseHome").addEventListener("click", () => (mode === "puzzle" && pzKind.kind === "level" ? showMap() : showHome()));
 $("pauseHow").addEventListener("click", openTutorial);
 $("mute").addEventListener("click", toggleMute);
 $("homeSound").addEventListener("click", toggleMute);
 $("homeHow").addEventListener("click", openTutorial);
+$("homeMusic").addEventListener("click", toggleMusic);
+$("music").addEventListener("click", toggleMusic);
 
 $("oRescue").addEventListener("click", () => {
   showOnly(null);
@@ -1108,11 +1332,25 @@ $("pdShare").addEventListener("click", () => copyShare("pdShareOut", $("pdShare"
 $("pdRetry").addEventListener("click", puzzleRestart);
 $("pdEndless").addEventListener("click", () => {
   showOnly(null);
-  playEndlessFromHome();
+  if (pzKind.kind === "level") showMap();
+  else playEndlessFromHome();
 });
+$("pdNext").addEventListener("click", () => pzKind.kind === "level" && openLevel(pzKind.level + 1));
 $("pdHome").addEventListener("click", showHome);
 $("playEndless").addEventListener("click", playEndlessFromHome);
 $("playDaily").addEventListener("click", playDailyFromHome);
+$("playJourney").addEventListener("click", playJourneyFromHome);
+$("mapBack").innerHTML = icon("home", 20);
+$("mapBack").addEventListener("click", showHome);
+$("mapWorlds").addEventListener("click", (e) => {
+  const node = (e.target as HTMLElement).closest<HTMLElement>(".lnode");
+  if (node && !node.hasAttribute("disabled")) openLevel(Number(node.dataset.level));
+});
+$("wiGo").addEventListener("click", () => {
+  showOnly(null);
+  renderPuzzle();
+});
+window.addEventListener("resize", () => !mapEl.hidden && drawPaths());
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;

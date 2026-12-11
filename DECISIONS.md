@@ -2,6 +2,29 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-11: Journey map, Fever mode, much slower rocks
+Loai: rocks still too fast; wanted a progression that keeps players coming back and another step up in intensity.
+He chose **Journey map** (progression) and **Fever mode** (intensity).
+- **Rocks**: waves 1–2 now drop ~3 rocks each (was ~0.7 rocks per move overall). Pressure builds from wave 3:
+  Build-up every max(5−w, 2) moves; Rush every 3 → 2 → 1 moves; 2 per drop from wave 5, 3 from wave 7.
+  Simulations showed slow rocks alone make games endless (merge-3 cleans the board), so rocks still end the game,
+  just later; quiet phases got shorter (Calm 6/4/3, Breather 3) so peaks come sooner.
+- **Tile odds** are now one published formula, `oddsFor(d)`: tiles 1..3+d, each number 0.7+0.04d times as likely
+  as the one below. Later waves deal a wider spread. Shown in the pause menu as before.
+- **Fever**: merge on 3 moves in a row → Fever: points and Supernova charge ×2 until a move without a merge.
+  Fire glow, embers, "FEVER ×N" badge, and the music jumps to its fastest layer. Pure skill/risk, no dice.
+- **Music**: synthesized live (Web Audio, no files): calm/breather soft, Build-up adds hi-hats, Rush adds kick and
+  16th notes, Fever is fastest with a lead. Puzzles get a gentle loop. Separate Music on/off toggle.
+- **Journey**: worlds of 10 levels: First Merges (make N), Rock Garden (smash rocks), Chain Reaction (chains),
+  Wide Open (6×6), Double Trouble (two goals), then endless Summits mixing everything. Each world opens with a
+  one-card intro of its new idea. Levels are a pure function of their number, solver-verified, 1–3 stars by par.
+  Levels 1–150 are prebuilt (`npm run levels`, 31 KB) so they open instantly on phones; all 150 hit their
+  difficulty band. Next level unlocks when the previous is solved (no lives, no energy, no paywall).
+- **Home**: Journey is the main button ("Journey · Level N"), then Endless, then the Daily card. First visit's
+  "Play" goes straight to level 1 (the gentlest possible start), Endless shows its tutorial on first play.
+- Sim (1,000 games/bot): casual median 134 moves, good 183; Fever 1.6–2.5 times a game for bots that don't aim
+  for it. Revisit length once real players report (Journey covers the short-session need).
+
 ## 2026-12-10: v2: waves, rule-based rocks, charged tools, Supernova, daily puzzle, focused screen
 Loai's playtest: rocks too fast and placed at random; Swap should trade two board tiles; Daily didn't feel daily;
 Endless should breathe ("start slowly, then a huge rush, then pace down, then up again, gradually harder"); the info

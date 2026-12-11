@@ -21,7 +21,7 @@ export interface World {
 }
 
 const NAMED: Omit<World, "index">[] = [
-  { name: "First Merges", intro: "Build up to a bigger number. Plan where each tile goes: you can see them all.", color: "#7be0b5", icon: "tileUp" },
+  { name: "First Merges", intro: "Tap a square to place the glowing tile. 3 touching equal numbers merge into the next number. You can see every tile coming, so plan ahead!", color: "#7be0b5", icon: "tileUp" },
   { name: "Rock Garden", intro: "Rocks block squares. Merge right next to a rock to smash it. Clear them all.", color: "#b8b0c4", icon: "smash" },
   { name: "Chain Reaction", intro: "One tile, several merges: line up tiles so each merge sets off the next.", color: "#b79cff", icon: "chain" },
   { name: "Wide Open", intro: "A bigger 6×6 board. More room, more ways to go wrong.", color: "#6cc6ff", icon: "room" },

@@ -16,7 +16,8 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Loai playtest → simplify: collection instead of trophies, Combo naming, icons, Bomb, reward fly-in
 - [x] Home screen, picture tutorial (before/after mini boards), Guide panel, clearer Swap icon
 - [x] v2: wave pacing, edge-creep rocks, charged tools, neighbour Swap, Supernova, new perks, focused screen + pause menu
-- [ ] Loai playtests v2; next candidates: background music that follows the waves, theme pass
+- [x] Loai playtest v2 → much slower rocks, Fever mode, adaptive music, Journey map (5 worlds + Summits, 150 prebuilt levels)
+- [ ] Loai playtests v3; next candidates: Journey rewards (cosmetic tile themes per world), more world mechanics (swap levels, frozen tiles), theme pass
 
 ## Milestone 2: Make it ours and make it stick
 - [x] Twist chosen: rocks + growing board + goals/perks ("survive and grow")

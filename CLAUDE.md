@@ -19,9 +19,14 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 - Tools charge from actions (Hammer ← rocks smashed, Bomb ← chains, Swap ← merges; Swap trades two neighbours).
   Supernova wipes the board for value² points, charged by merges/chains/Combos, costlier each use.
   Long-term layer: the "Your tiles" collection (1–9). In-game streak is called **Combo**.
+- Fever: 3 merging moves in a row → points and Supernova charge ×2 until a move without a merge.
+  Music (`src/ui/music.ts`) follows the phase and Fever.
 - Daily puzzle: a crafted, solver-verified 5×5 board with the whole tile queue shown and one goal; par + stars;
   Mon–Tue gentle, Wed–Fri medium, weekend tough (`src/engine/puzzle.ts`).
-- Screens: Home (Play, daily card, stats, collection) → focused game screen (console only) with a pause menu
+- Journey (the progression): worlds of 10 solver-verified levels, each world adds one idea, 1–3 stars, next level
+  opens when you solve one (`src/engine/journey.ts`). Levels 1–150 prebuilt into `src/engine/levels.json` with
+  `npm run levels`; rebuild it whenever puzzle/journey generation changes (a test checks they match).
+- Screens: Home (Journey button, Endless, daily card, stats, collection) · Journey map → focused game screen (console only) with a pause menu
   (Restart, Home, How to play, Sound, Guide, fair-dealer schedule). Tutorial = before/after mini boards.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
   everywhere. Add new UI only when it earns its space.
@@ -59,7 +64,7 @@ index.html    Vite entry
 
 ## Commands
 - `npm run dev` local dev server · `npm run check` type-check + tests · `npm run build` production build
-- `npm run sim` balance simulator: bots play thousands of games; use it before changing the wave schedule, rock rule, tool costs or Supernova
+- `npm run levels` rebuilds the prebuilt Journey levels · `npm run sim` balance simulator: bots play thousands of games; use it before changing the wave schedule, rock rule, tool costs or Supernova
 - Deploy: push to `main` → GitHub Actions runs checks, builds and publishes to GitHub Pages:
   https://loaidarsa.github.io/chain-grid/
 

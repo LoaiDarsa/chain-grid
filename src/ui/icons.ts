@@ -93,6 +93,8 @@ const PATHS = {
     <path d="M4 12.5h24" stroke="${L}" stroke-width="2"/><rect x="4" y="6" width="24" height="6.5" rx="3" fill="#ff4f8b" stroke="${L}" stroke-width="2"/>
     <path d="M10 3.5v5M22 3.5v5" stroke="${L}" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M11 20.5l3.5 3.5 7-7" fill="none" stroke="#3aa877" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  check: `<circle cx="16" cy="16" r="13" fill="#7be0b5" stroke="${L}" stroke-width="2"/>
+    <path d="M9.5 16.5l4.5 4.5 8.5-9" fill="none" stroke="${L}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
 } as const;
 
 export type IconName = keyof typeof PATHS;

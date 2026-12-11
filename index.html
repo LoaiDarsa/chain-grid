@@ -17,7 +17,8 @@
       <h1 class="logo" id="homeTitle">Chain Grid</h1>
       <p class="tag">Match 3. Chain merges. Outlast the rocks.</p>
       <div class="hero" id="hero" aria-hidden="true"></div>
-      <button class="btn pri big" id="playEndless">Play</button>
+      <button class="btn pri big" id="playJourney">Play</button>
+      <button class="endless" id="playEndless" hidden></button>
       <button class="daily" id="playDaily" hidden>
         <span class="dhead"><span id="dIcon"></span><b id="dTitle">Daily puzzle</b><span class="dstars" id="dStars"></span></span>
         <span class="dgoal" id="dGoal">Building today's puzzle…</span>
@@ -28,9 +29,20 @@
       <div class="homelinks">
         <button class="link plain" id="homeHow">How to play</button>
         <button class="link plain" id="homeSound" aria-pressed="false">Sound on</button>
+        <button class="link plain" id="homeMusic" aria-pressed="false">Music on</button>
       </div>
       <p class="note">Early build. Ads are placeholders showing where an optional rewarded video will go.</p>
     </div>
+  </section>
+
+  <!-- Journey map -->
+  <section class="map" id="map" hidden aria-labelledby="mapTitle">
+    <header class="maptop">
+      <button class="iconbtn" id="mapBack" aria-label="Home"></button>
+      <h2 id="mapTitle">Journey</h2>
+      <span class="mapstars" id="mapStars"></span>
+    </header>
+    <div class="mapworlds" id="mapWorlds"></div>
   </section>
 
   <!-- Game -->
@@ -52,9 +64,7 @@
       </div>
 
       <!-- Daily puzzle: goal + queue -->
-      <div class="pgoal" id="pgoal" hidden>
-        <span class="gicon" id="pgIcon"></span><b id="pgText"></b><span class="pmoves" id="pgMoves"></span>
-      </div>
+      <div class="pgoal" id="pgoal" hidden></div>
       <div class="queue" id="queue" hidden aria-label="Your tiles, in order"></div>
 
       <div class="boardwrap">
@@ -97,6 +107,7 @@
         <button class="btn sec" id="pauseHow">How to play</button>
         <button class="btn sec" id="mute" aria-pressed="false">Sound on</button>
       </div>
+      <button class="btn sec" id="music" aria-pressed="false">Music on</button>
       <details class="fold"><summary>Guide: what everything means</summary><ul class="guide" id="guide"></ul></details>
       <details class="fold"><summary>Fair dealer: how waves and rocks work</summary><div class="sched" id="sched"></div></details>
     </div>
@@ -128,12 +139,24 @@
       <p class="sub" id="pdSub"></p>
       <p class="badge" id="pdBadge"></p>
       <pre id="pdShareOut"></pre>
+      <button class="btn pri" id="pdNext" hidden>Next level</button>
       <button class="btn pri" id="pdShare">Copy result to share</button>
       <button class="btn sec" id="pdRetry">Try for fewer moves</button>
       <div class="row">
         <button class="btn sec" id="pdEndless">Play Endless</button>
         <button class="btn sec" id="pdHome">Home</button>
       </div>
+    </div>
+  </div>
+
+  <!-- New world -->
+  <div class="overlay" id="worldIntro" hidden>
+    <div class="modal worldmodal" role="dialog" aria-modal="true" aria-labelledby="wiTitle">
+      <div class="wiicon" id="wiIcon"></div>
+      <p class="step" id="wiStep">World 1</p>
+      <h2 id="wiTitle"></h2>
+      <p class="sub" id="wiText"></p>
+      <button class="btn pri" id="wiGo">Let's go</button>
     </div>
   </div>
 

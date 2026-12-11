@@ -20,7 +20,12 @@ export type GameEvent =
   | { name: "supernova"; points: number; moves: number; free: boolean }
   | { name: "puzzle_start"; day: number; attempt: number }
   | { name: "puzzle_solved"; day: number; moves: number; par: number; attempts: number; hint: boolean }
-  | { name: "puzzle_failed"; day: number; attempt: number };
+  | { name: "puzzle_failed"; day: number; attempt: number }
+  | { name: "fever"; moves: number }
+  | { name: "level_start"; level: number; attempt: number }
+  | { name: "level_failed"; level: number; attempt: number }
+  | { name: "level_complete"; level: number; stars: number; moves: number; par: number; attempts: number; hint: boolean }
+  | { name: "world_complete"; world: number };
 
 export function track(event: GameEvent): void {
   if (import.meta.env.DEV) console.debug("[ChainGrid]", event);

@@ -36,7 +36,7 @@ const CARDS: Card[] = [
   },
   {
     title: "Chains and Combos",
-    text: "The new tile can merge again: that's a chain. Merge on several moves in a row for a Combo, worth up to ×3 points.",
+    text: "The new tile can merge again: that's a chain. Merge on moves in a row for a Combo; 3 in a row starts Fever, with double points until you miss.",
     now: 1,
     before: [".2.", "1.1", ".2."],
     tap: [1, 1],
