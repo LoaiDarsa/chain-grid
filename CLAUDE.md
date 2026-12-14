@@ -8,6 +8,13 @@ Read this first in every session. It is the shared brain of the project.
   He is new to coding, so explain changes in plain language, show results (live link, screenshots),
   and ask him only for decisions that are his: product direction, money, accounts, anything public or irreversible.
 
+## Links (Loai's)
+- Game (public): https://loaidarsa.github.io/chain-grid/
+- Game dashboard (private, Loai's claude.ai artifact): https://claude.ai/artifact/KGao3LN7wShPNwcW79zHBB
+  KPIs, level difficulty, rewards, Endless length, roadmap, changes. Refresh: `tools/dashboard/build-data.ts`
+  (see DECISIONS.md, 2026-12-14). Give Loai this link whenever he asks for "the dashboard".
+- Repo: https://github.com/LoaiDarsa/chain-grid
+
 ## What we are building
 A quick (2–4 minute), fair, ad-supported merge puzzle for university students and office workers.
 - Core loop: place the given tile on a 5×5 board; 3+ touching equal tiles merge into one tile of value+1
