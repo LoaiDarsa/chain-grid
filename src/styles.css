@@ -433,3 +433,5 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .bigstars span.land { animation: starLand .45s cubic-bezier(.3,1.6,.6,1) both; }
 @keyframes starLand { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
 #pdShareOut[hidden] { display: none; }
+.dstreak { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; color: var(--soft); }
+.dstreak:empty, .stats:empty { display: none; }

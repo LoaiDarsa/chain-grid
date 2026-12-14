@@ -1426,6 +1426,7 @@ async function copyShare(textId: string, button: HTMLElement) {
     await navigator.clipboard.writeText($(textId).textContent ?? "");
     button.textContent = "Copied. Paste it in a group chat";
   } catch {
+    $(textId).hidden = false;
     button.textContent = "Select the text above to copy it";
   }
 }
@@ -1514,17 +1515,11 @@ function renderHome() {
       ? "Continue →"
       : "Same puzzle for everyone today. Solve it →";
 
+  // No separate stats row (Loai: keep it simple). Stars are on the Journey button, the
+  // tile collection speaks for itself, and the day streak lives on the Daily card.
   const streak = currentDayStreak();
-  const tiles = Math.min(bestTileEver(), COLLECTION_SIZE);
-  $("homeStats").innerHTML = firstVisit
-    ? ""
-    : [
-        [icon("star", 21), String(total), "Journey stars"],
-        [icon("flame", 21), String(streak), streak === 1 ? "Day solved" : "Days in a row"],
-        [icon("tileUp", 21), `${tiles}/${COLLECTION_SIZE}`, "Tiles"],
-      ]
-        .map(([ic, val, lab]) => `<div class="stat"><b>${ic}${val}</b><small>${lab}</small></div>`)
-        .join("");
+  $("homeStats").innerHTML = "";
+  $("dStreak").innerHTML = streak > 1 ? `${icon("flame", 16)}${streak} days in a row` : "";
   if (firstVisit) $("collection").innerHTML = "";
   else renderCollection();
   $("homeSound").textContent = muted ? "Sound off" : "Sound on";

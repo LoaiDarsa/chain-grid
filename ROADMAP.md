@@ -19,6 +19,7 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Loai playtest v2 → much slower rocks, Fever mode, adaptive music, Journey map (5 worlds + Summits, 150 prebuilt levels)
 - [x] v4: designed levels (rules + rhythm + simulated difficulty), 200 levels, hearts, Hard/Super Hard, star chests, tile themes
 - [x] Star zones in the level queue (3-star budget vs spare tiles), spare-tile finale, calmer win screen
+- [x] Home: removed the stats row (stars on the Journey button, day streak on the Daily card)
 - [ ] Loai playtests v4; next candidates: new world mechanics (frozen tiles, wild tiles, swap levels) for levels 201+, real player attempt data to retune targets
 
 ## Milestone 2: Make it ours and make it stick
