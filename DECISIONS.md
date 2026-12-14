@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Control panel (private claude.ai page) for prizes, themes, hearts and levels
+- Ask (Loai): a separate admin site about prizes, awards and themes. He chose a design panel (tweak + simulate,
+  Claude applies saved changes) plus player stats (simulated until analytics is connected).
+- Page: https://claude.ai/artifact/RBeUY1zgYF8FqPfEp4hDDd (private to Loai). Source `tools/control-panel/`,
+  rebuild data with `npx vite-node tools/control-panel/build.ts`, then republish index.html to the same artifact.
+- Sections: chests & prizes (stars per chest, Hard/Super Hard weights, reward cycle, when chests and themes unlock
+  for 3 player types), tile themes (edit colours, warns when neighbouring numbers look alike), hearts & hints
+  (session simulator from measured win rates), levels (all 200 with measured win/3-star rates vs plan), players
+  (simulated funnel, list of tracked events).
+- "Save for Claude" writes `config/draft` in the artifact's database (owner-only). To apply: read it with db_get,
+  change chests.ts / boardview.ts / lives.ts, run checks, deploy. Nothing reaches the live game without that step.
+- Findings at build: the Pearl theme's neighbouring colours are too alike (tiles 1–2, 3–4 and more); a new player
+  first runs out of hearts around level 9 (test player); first chest around level 13.
+
 ## 2026-12-14: Rocks break when any merging tile touches them; harder start; simpler home
 - Ask (Loai, Dec 14): "In level 15 the rock was not breaking", "is it normal to be this easy until level 16?",
   "the main page is too messy with info. Make it simpler."

@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chain Grid control panel</title>
+<meta name="claude:search" content="A control panel for the Chain Grid merge puzzle game: tune star chests and prizes, design tile colour themes, set hearts and hints, and browse all Journey levels with their measured difficulty. Simulators show when players unlock prizes and run out of hearts, in the game's lavender and candy-tile look. Like a game admin dashboard or live-ops economy planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3eafa,#170b1f);--ink:light-dark(#2a1536,#f5eafd);--soft:light-dark(#6e5482,#bba3cc);--card:light-dark(#fff,#26132f);--line:light-dark(#e4d6ef,#3a2346);--shell:#3b1c4f;--acc:#ff4f8b;--gold:#ffd84d;--hard:#ff4f4f;--super:#8b4dff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h2{font-size:clamp(28px,4vw,40px)}h3{font-size:20px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.sub{color:var(--soft);margin:6px 0 0;max-width:70ch}
+.note{font-size:13px;color:var(--soft)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--shell);color:#f5eafd;z-index:5}
+@media(min-width:900px){.top{position:sticky;top:0}}
+.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand h1{font-size:24px}
+.brand span{font-weight:800;color:#d9c6e6;font-size:14px}
+.nav{display:flex;gap:4px;overflow-x:auto}
+.nav a{flex:none;color:#f5eafd;text-decoration:none;font-weight:800;font-size:14px;padding:8px 11px;border-radius:999px}
+.nav a:hover{background:rgba(255,255,255,.12)}
+.savebox{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){.savebox{width:100%}.savebox small{flex:1 1 100%}}
+.savebox small{color:#d9c6e6;font-weight:700;font-size:13px}
+.btn{white-space:nowrap;min-height:44px;border:0;border-radius:14px;padding:8px 16px;font-weight:800;background:var(--acc);color:#fff;box-shadow:0 3px 0 #b9235a}
+.btn.ghost{background:rgba(255,255,255,.12);box-shadow:none;color:inherit}
+.btn.light{background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line)}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><h1>Chain Grid</h1><span>Control panel</span></div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#chests">Chests &amp; prizes</a><a href="#themes">Themes</a><a href="#hearts">Hearts &amp; hints</a><a href="#levels">Levels</a><a href="#players">Players</a>
+    </nav>
+    <div class="savebox"><small id="saveState">Loading saved settings…</small><button class="btn ghost" id="reset">Reset</button><button class="btn" id="save">Save for Claude</button></div>
+  </div>
+</header>
+
+<style>
+.band{padding:42px 0;border-bottom:1px solid var(--line)}
+.band.alt{background:light-dark(#ebdff5,#1e0f28)}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 2px 0 var(--line)}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px 18px;margin-bottom:14px}
+.ctrl{display:grid;gap:4px;font-weight:800;font-size:14px}
+.ctrl input[type=number],.ctrl select{min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--bg);width:120px}
+.ctrl input[type=range]{width:200px;accent-color:var(--acc);min-height:44px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{min-height:40px;border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.big{font:600 44px/1 Fredoka,sans-serif}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--bg);border-radius:16px;padding:12px}
+.kpi b{display:block;font:600 30px/1.05 Fredoka,sans-serif}
+.kpi span{font-size:13px;font-weight:800;color:var(--soft)}
+.track{position:relative;height:120px;margin-top:8px}
+.track svg{width:100%;height:100%;display:block}
+</style>
+<section class="band" id="chests">
+  <div class="wrap">
+    <div class="head">
+      <div><h2 id="chestTitle">Chests &amp; prizes</h2><p class="sub">Stars from levels fill a chest bar. See when a player opens each chest and unlocks each theme, then change the rules and watch it move.</p></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="ctrls">
+          <label class="ctrl">Stars per chest<input type="number" id="cStars" min="5" max="200" step="1"></label>
+          <label class="ctrl">Hard levels count ×<input type="number" id="cHard" min="1" max="5" step="1"></label>
+          <label class="ctrl">Super Hard count ×<input type="number" id="cSuper" min="1" max="6" step="1"></label>
+          <div class="ctrl">Player type<div class="seg" id="ptype"></div></div>
+        </div>
+        <div class="kpis" id="chestKpis"></div>
+        <h3>When chests open, levels 1 to 200</h3>
+        <div class="track"><svg id="chestTrack" role="img" aria-label="Chest openings along the Journey"></svg></div>
+        <p class="note" id="chestNote"></p>
+      </div>
+      <div class="card">
+        <h3>What each chest gives</h3>
+        <p class="note">Rewards follow this fixed order (no random loot). After the last row the cycle repeats without themes.</p>
+        <div class="scroll"><table class="tbl" id="cycle"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th{text-align:left;color:var(--soft);font-size:12px;font-weight:800;padding:6px 6px;border-bottom:2px solid var(--line)}
+.tbl td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.tbl input,.tbl select{min-height:40px;width:64px;font-size:16px;border:2px solid var(--line);border-radius:10px;padding:4px 6px;background:var(--bg)}
+.tbl select{width:120px}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.tcard{background:var(--card);border-radius:22px;padding:16px;box-shadow:0 2px 0 var(--line);display:grid;gap:12px}
+.thead{display:flex;align-items:center;gap:10px}
+.thead input{flex:1;min-height:44px;font:600 20px Fredoka,sans-serif;border:2px solid transparent;border-radius:12px;background:transparent;padding:2px 8px}
+.thead input:hover,.thead input:focus{border-color:var(--line)}
+.tag{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--bg);color:var(--soft);white-space:nowrap}
+.swatches{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.swatch{position:relative;aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font:600 14px Fredoka,sans-serif;color:#2a1536;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15);overflow:hidden}
+.swatch input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.swatch.warn{outline:3px solid var(--hard);outline-offset:1px}
+.mini{display:grid;gap:4px;padding:6px;background:var(--shell);border-radius:14px;width:min(100%,230px)}
+.mini i{aspect-ratio:1;border-radius:7px;display:grid;place-items:center;font:600 13px/1 Fredoka,sans-serif;font-style:normal;color:#2a1536;background:#53316a}
+.mini i.r{background:radial-gradient(circle at 35% 30%,#9a92a6,#5d5568 70%)}
+.mini i.v{visibility:hidden}
+.trow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.warnline{font-size:13px;font-weight:800;color:var(--hard)}
+.okline{font-size:13px;font-weight:800;color:#2f9a6c}
+</style>
+<section class="band alt" id="themes">
+  <div class="wrap">
+    <div class="head">
+      <div><h2>Tile themes</h2><p class="sub">Each theme colours tiles 1 to 10. Tap a colour to change it. Neighbouring numbers that look too alike get a red outline, because players must tell them apart at a glance.</p></div>
+      <button class="btn light" id="addTheme">Add a theme</button>
+    </div>
+    <div class="themes" id="themeList"></div>
+  </div>
+</section>
+
+<section class="band" id="hearts">
+  <div class="wrap">
+    <div class="head">
+      <div><h2 id="heartTitle">Hearts &amp; hints</h2><p class="sub">Hearts limit how often a player can fail in a row. This simulator plays a fresh player through the Journey using each level's measured win rate.</p></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="ctrls">
+          <label class="ctrl">Max hearts<input type="number" id="hMax" min="1" max="20"></label>
+          <label class="ctrl">Minutes per heart<input type="number" id="hRefill" min="1" max="240"></label>
+          <label class="ctrl">Hearts per ad<input type="number" id="hAd" min="0" max="5"></label>
+          <label class="ctrl">Minutes per attempt<input type="number" id="hAttempt" min="0.5" max="10" step="0.5"></label>
+          <label class="ctrl">Session length (min)<input type="number" id="hSession" min="5" max="120" step="5"></label>
+        </div>
+        <div class="kpis" id="heartKpis"></div>
+        <h3>Hearts during one session</h3>
+        <div class="track"><svg id="heartChart" role="img" aria-label="Hearts over one play session"></svg></div>
+        <p class="note">Expected values from the test player, who can't plan ahead, so real players will usually lose fewer hearts.</p>
+      </div>
+      <div class="card">
+        <h3>Hints</h3>
+        <div class="ctrls">
+          <label class="ctrl">Hints per ad<input type="number" id="hintAd" min="0" max="5"></label>
+        </div>
+        <p class="note">Players also get hints from chests (see the chest table). A hint shows the next move of a known solution and marks the result as "used a hint" in share text.</p>
+        <div class="kpis" id="hintKpis"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{min-height:40px;border:2px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-weight:800;font-size:13px}
+.chips button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#fff}
+.bars{display:flex;align-items:flex-end;gap:2px;height:220px;padding-top:10px;position:relative}
+.bars button{flex:1;border:0;padding:0;border-radius:4px 4px 0 0;background:#b79cff;min-width:3px;position:relative}
+.bars button.hard{background:var(--hard)}.bars button.superhard{background:var(--super)}
+.bars button.sel{outline:3px solid var(--acc);outline-offset:1px}
+.bars button i{position:absolute;left:0;right:0;height:3px;background:var(--ink);opacity:.55}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:800;color:var(--soft);margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.lv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:600px){.lv{grid-template-columns:minmax(0,1fr)}}
+.lv dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0;font-size:14px}
+.lv dt{color:var(--soft);font-weight:800}
+.lv dd{margin:0;font-weight:700}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;color:#fff;background:var(--soft)}
+.pill.hard{background:var(--hard)}.pill.superhard{background:var(--super)}
+</style>
+<section class="band alt" id="levels">
+  <div class="wrap">
+    <div class="head">
+      <div><h2 id="levelTitle">Levels &amp; difficulty</h2><p class="sub">Each bar is a level: how often the test player wins it (600 tries each). The dark tick is the level's planned target. Tap a bar to see the level.</p></div>
+    </div>
+    <div class="chips" id="worldChips"></div>
+    <div class="grid2">
+      <div class="card">
+        <div class="bars" id="bars"></div>
+        <div class="legend"><span style="--c:#b79cff">Normal</span><span style="--c:var(--hard)">Hard</span><span style="--c:var(--super)">Super Hard</span><span style="--c:var(--ink)">Planned target</span></div>
+      </div>
+      <div class="card" id="levelCard"></div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h3>Worlds at a glance</h3>
+      <div class="scroll"><table class="tbl" id="worldTable"></table></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.funnel{display:grid;gap:6px;margin-top:10px}
+.frow{display:grid;grid-template-columns:110px minmax(0,1fr) 52px;gap:10px;align-items:center;font-size:14px;font-weight:700}
+.frow .bar{height:22px;border-radius:6px;background:var(--bg);overflow:hidden}
+.frow .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),#ff9bd0);border-radius:6px}
+.events{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.events code{font-size:13px;background:var(--bg);padding:3px 8px;border-radius:8px}
+.banner{background:var(--gold);color:#2a1536;border-radius:16px;padding:12px 16px;font-weight:800;margin-bottom:16px}
+</style>
+<section class="band" id="players">
+  <div class="wrap">
+    <div class="head">
+      <div><h2 id="playerTitle">Players</h2><p class="sub">How far players get through the Journey, if some share of players give up after each lost attempt. The test player loses far more often than people, so treat this as a worst case.</p></div>
+    </div>
+    <p class="banner">Simulated numbers. The game doesn't send player data anywhere yet; these come from the test player. Once an analytics service is connected, real numbers replace them here.</p>
+    <div class="grid2">
+      <div class="card">
+        <div class="ctrls">
+          <label class="ctrl">Players who quit after a loss<input type="range" id="quit" min="0" max="25" step="1"></label>
+          <div class="ctrl">&nbsp;<span id="quitVal" class="big" style="font-size:24px"></span></div>
+        </div>
+        <h3>Share of players still playing, by world</h3>
+        <div class="funnel" id="funnel"></div>
+      </div>
+      <div class="card">
+        <h3>What the game already records</h3>
+        <p class="note">These events are sent to the game's analytics hook, which currently goes nowhere. Connecting a service makes this section real.</p>
+        <div class="events" id="events"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+footer{padding:28px 0 60px;color:var(--soft);font-size:13px}
+</style>
+<footer><div class="wrap">Game data from the Chain Grid build of <span id="gen"></span>. "Save for Claude" stores your settings so Claude can read them and put them into the game; nothing changes in the live game until then.</div></footer>
+
+<script id="gamedata" type="application/json">/*DATA*/</script>
+<script>
+{
+const D = JSON.parse(document.getElementById("gamedata").textContent);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const LV = D.levels;
+
+/* ---------- settings (what "Save for Claude" stores) ---------- */
+const defaults = () => ({
+  chest: { stars: D.chest.stars, hard: D.chest.weight.hard, superhard: D.chest.weight.superhard, cycle: D.chest.cycle.map((c) => ({ ...c })) },
+  themes: D.themes.map((t) => ({ ...t, colors: [...t.colors] })),
+  hearts: { max: D.hearts.max, refillMin: D.hearts.refillMin, adGives: D.hearts.adGives, hintsPerAd: 1 },
+});
+let S = defaults();
+let dirty = false;
+const ui = { ptype: "test", world: 0, level: 9, attempt: 2, session: 30, quit: 3 };
+
+function markDirty() { dirty = true; $("saveState").textContent = "Unsaved changes"; }
+
+/* ---------- stars a player earns per level ---------- */
+const PTYPES = [
+  { id: "casual", name: "Casual", f: (l) => 1.7 },
+  { id: "test", name: "Test player", f: (l) => { const r3 = l.win ? Math.min(l.three / l.win, 1) : 0; return 3 * r3 + 2 * (1 - r3) * 0.6 + (1 - r3) * 0.4; } },
+  { id: "hunter", name: "Star hunter", f: (l) => 2.8 },
+];
+function chestTimeline() {
+  const p = PTYPES.find((x) => x.id === ui.ptype);
+  const w = { normal: 1, hard: S.chest.hard, superhard: S.chest.superhard };
+  let acc = 0, opened = 0;
+  const events = [];
+  LV.forEach((l) => {
+    acc += p.f(l) * w[l.label];
+    while (acc >= (opened + 1) * S.chest.stars) {
+      opened++;
+      const c = S.chest.cycle[(opened - 1) % S.chest.cycle.length];
+      const themed = opened <= S.chest.cycle.length && c.theme;
+      events.push({ n: opened, level: l.L, theme: themed ? c.theme : null });
+    }
+  });
+  return events;
+}
+
+function renderChests() {
+  $("cStars").value = S.chest.stars; $("cHard").value = S.chest.hard; $("cSuper").value = S.chest.superhard;
+  $("ptype").innerHTML = PTYPES.map((p) => `<button data-p="${p.id}" aria-pressed="${p.id === ui.ptype}">${p.name}</button>`).join("");
+  const ev = chestTimeline();
+  const first = ev[0];
+  const themes = ev.filter((e) => e.theme);
+  const tname = (id) => (S.themes.find((t) => t.id === id) || { name: id }).name;
+  $("chestKpis").innerHTML = [
+    [first ? `Level ${first.level}` : "Never", "First chest opens"],
+    [ev.length, "Chests by level 200"],
+    [themes.length ? `Level ${themes[0].level}` : "Never", `First new theme${themes[0] ? ` (${esc(tname(themes[0].theme))})` : ""}`],
+    [themes.length ? `Level ${themes[themes.length - 1].level}` : "Never", "Last theme unlocked"],
+  ].map(([v, k]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join("");
+  $("chestTitle").textContent = first ? `First chest at level ${first.level}, ${ev.length} chests by level 200` : "No chest opens in 200 levels";
+  $("chestNote").textContent = `Each dot is a chest; a tall marker is a theme unlock. Hard levels count ×${S.chest.hard}, Super Hard ×${S.chest.superhard}.`;
+  drawTrack(ev, tname);
+  const opts = (sel) => `<option value="">None</option>` + S.themes.filter((t) => t.id !== "candy").map((t) => `<option value="${esc(t.id)}" ${t.id === sel ? "selected" : ""}>${esc(t.name)}</option>`).join("");
+  $("cycle").innerHTML = `<thead><tr><th>Chest</th><th>Hints</th><th>Hearts</th><th>Theme</th></tr></thead><tbody>` +
+    S.chest.cycle.map((c, i) => `<tr><td><b>${i + 1}</b></td><td><input type="number" min="0" max="9" data-i="${i}" data-k="hints" value="${c.hints}" aria-label="Chest ${i + 1} hints"></td><td><input type="number" min="0" max="20" data-i="${i}" data-k="hearts" value="${c.hearts}" aria-label="Chest ${i + 1} hearts"></td><td><select data-i="${i}" data-k="theme" aria-label="Chest ${i + 1} theme">${opts(c.theme)}</select></td></tr>`).join("") + `</tbody>`;
+}
+
+function drawTrack(ev, tname) {
+  const svg = $("chestTrack");
+  const W = svg.clientWidth || 600, H = 120, pad = 14;
+  const x = (L) => pad + ((L - 1) / 199) * (W - 2 * pad);
+  let s = `<line x1="${pad}" x2="${W - pad}" y1="70" y2="70" stroke="currentColor" stroke-opacity=".2" stroke-width="6" stroke-linecap="round"/>`;
+  for (let L = 1; L <= 200; L += 10) s += `<text x="${x(L)}" y="${H - 4}" font-size="12" fill="currentColor" fill-opacity=".6" text-anchor="middle">${L === 1 ? "Lv 1" : L}</text>`;
+  ev.forEach((e) => {
+    if (e.theme) s += `<line x1="${x(e.level)}" x2="${x(e.level)}" y1="26" y2="70" stroke="#ff4f8b" stroke-width="2"/><text x="${x(e.level)}" y="20" font-size="12" font-weight="800" fill="#ff4f8b" text-anchor="middle">${esc(tname(e.theme))}</text>`;
+    s += `<circle cx="${x(e.level)}" cy="70" r="7" fill="#ffd84d" stroke="#3b1c4f" stroke-width="2"><title>Chest ${e.n} at level ${e.level}</title></circle>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.style.color = "var(--ink)";
+  svg.innerHTML = s;
+}
+
+/* ---------- themes ---------- */
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function lab(h) {
+  const f = (c) => { c /= 255; return c > 0.04045 ? ((c + 0.055) / 1.055) ** 2.4 : c / 12.92; };
+  const [r, g, b] = hexToRgb(h).map(f);
+  const X = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, Y = r * 0.2126 + g * 0.7152 + b * 0.0722, Z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+  const t = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+  return [116 * t(Y) - 16, 500 * (t(X) - t(Y)), 200 * (t(Y) - t(Z))];
+}
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+const SAMPLE = [1, 2, 0, 3, 3, 2, -1, 4, 0, 5, 0, 1, 6, 2, 0, 4, 0, 5, 7, 1, 3, 6, 0, 2, 8];
+function unlockOf(id) {
+  if (id === "candy") return "Starting theme";
+  const i = S.chest.cycle.findIndex((c) => c.theme === id);
+  return i < 0 ? "Not in any chest" : `Star chest ${i + 1}`;
+}
+function renderThemes() {
+  $("themeList").innerHTML = S.themes.map((t, ti) => {
+    const warn = [];
+    for (let k = 0; k < 9; k++) if (dE(t.colors[k], t.colors[k + 1]) < 14) warn.push(k);
+    const sw = t.colors.map((c, k) => `<label class="swatch ${warn.includes(k) || warn.includes(k - 1) ? "warn" : ""}" style="background:${c}">${k + 1}<input type="color" value="${c}" data-t="${ti}" data-k="${k}" aria-label="${esc(t.name)} tile ${k + 1} colour"></label>`).join("");
+    const mini = SAMPLE.map((v) => `<i class="${v < 0 ? "r" : ""}" style="${v > 0 ? `background:${t.colors[v - 1]}` : ""}">${v > 0 ? v : ""}</i>`).join("");
+    return `<article class="tcard"><div class="thead"><input value="${esc(t.name)}" data-name="${ti}" aria-label="Theme name"><span class="tag">${esc(unlockOf(t.id))}</span></div>
+      <div class="swatches">${sw}</div>
+      <div class="trow"><div class="mini" style="grid-template-columns:repeat(5,1fr)">${mini}</div>
+      <div>${warn.length ? `<p class="warnline">Tiles ${warn.map((k) => `${k + 1} and ${k + 2}`).join(", ")} look too alike.</p>` : `<p class="okline">Every neighbouring number is easy to tell apart.</p>`}</div></div></article>`;
+  }).join("");
+}
+
+/* ---------- hearts ---------- */
+function heartSim() {
+  const h = S.hearts, per = ui.attempt;
+  let hearts = h.max, t = 0, level = 0, refillAt = null, firstOut = null, wait = 0;
+  const pts = [[0, hearts]];
+  while (t < ui.session && level < LV.length) {
+    const l = LV[level];
+    const fails = (1 - l.win) / Math.max(l.win, 0.02);
+    // play the expected number of failed attempts, then the win
+    let f = fails;
+    while (f > 0 && t < ui.session) {
+      if (hearts < 1) { if (firstOut === null) firstOut = { t, level: l.L }; const need = (refillAt ?? t) + h.refillMin; wait += need - t; t = need; hearts += 1; refillAt = hearts < h.max ? t : null; pts.push([t, hearts]); continue; }
+      const step = Math.min(f, 1);
+      t += per * step; hearts -= step; f -= step;
+      if (refillAt === null) refillAt = t;
+      while (refillAt !== null && t - refillAt >= h.refillMin && hearts < h.max) { hearts = Math.min(h.max, hearts + 1); refillAt = hearts < h.max ? refillAt + h.refillMin : null; }
+      pts.push([t, hearts]);
+    }
+    if (t >= ui.session) break;
+    t += per; level++;
+    pts.push([t, hearts]);
+  }
+  return { pts, levels: level, firstOut, wait };
+}
+function renderHearts() {
+  const h = S.hearts;
+  $("hMax").value = h.max; $("hRefill").value = h.refillMin; $("hAd").value = h.adGives; $("hAttempt").value = ui.attempt; $("hSession").value = ui.session; $("hintAd").value = h.hintsPerAd;
+  const r = heartSim();
+  const fullRefill = h.max * h.refillMin;
+  $("heartKpis").innerHTML = [
+    [r.levels, `Levels cleared in ${ui.session} min`],
+    [r.firstOut ? `Level ${r.firstOut.level}` : "Never", "First runs out of hearts"],
+    [`${Math.round(r.wait)} min`, "Waiting for hearts in that session"],
+    [fullRefill >= 60 ? `${(fullRefill / 60).toFixed(1)} h` : `${fullRefill} min`, "Empty to full"],
+  ].map(([v, k]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join("");
+  $("heartTitle").textContent = r.firstOut ? `A new player first runs out of hearts at level ${r.firstOut.level}` : `A new player never runs out of hearts in ${ui.session} minutes`;
+  const svg = $("heartChart"), W = svg.clientWidth || 600, H = 120, pad = 26;
+  const x = (t) => pad + (t / ui.session) * (W - pad - 10), y = (v) => H - 20 - (v / h.max) * (H - 34);
+  const d = r.pts.map(([t, v], i) => `${i ? "L" : "M"}${x(Math.min(t, ui.session)).toFixed(1)},${y(Math.max(v, 0)).toFixed(1)}`).join("");
+  let s = `<line x1="${pad}" x2="${W - 10}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" stroke-opacity=".25"/>`;
+  s += `<text x="4" y="${y(h.max) + 4}" font-size="12" fill="currentColor" fill-opacity=".6">${h.max}</text><text x="4" y="${y(0) + 4}" font-size="12" fill="currentColor" fill-opacity=".6">0</text>`;
+  for (let m = 0; m <= ui.session; m += ui.session > 60 ? 20 : 10) s += `<text x="${x(m)}" y="${H - 4}" font-size="12" fill="currentColor" fill-opacity=".6" text-anchor="middle">${m} min</text>`;
+  s += `<path d="${d}" fill="none" stroke="#ff4f8b" stroke-width="3" stroke-linejoin="round"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.color = "var(--ink)"; svg.innerHTML = s;
+  const hintsFromChests = S.chest.cycle.reduce((a, c) => a + c.hints, 0);
+  $("hintKpis").innerHTML = [[hintsFromChests, `Hints in the first ${S.chest.cycle.length} chests`], [h.hintsPerAd, "Hints per ad"]].map(([v, k]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join("");
+}
+
+/* ---------- levels ---------- */
+function renderLevels() {
+  const nW = D.worlds.length;
+  $("worldChips").innerHTML = D.worlds.map((w, i) => `<button data-w="${i}" aria-pressed="${i === ui.world}">${i + 1}. ${esc(w.name)}</button>`).join("");
+  const list = LV.filter((l) => l.w === ui.world);
+  $("bars").innerHTML = list.map((l) => `<button class="${l.label} ${l.L === ui.level ? "sel" : ""}" data-l="${l.L}" style="height:${Math.max(l.win * 100, 2)}%" aria-label="Level ${l.L}, wins ${Math.round(l.win * 100)}%"><i style="bottom:calc(${l.target * 100}% / ${Math.max(l.win, 0.02)} - 1.5px)"></i></button>`).join("");
+  const l = LV[ui.level - 1];
+  const t = S.themes[0].colors;
+  const mini = l.board.map((v) => `<i class="${v === -1 ? "r" : v === -2 ? "v" : ""}" style="${v > 0 ? `background:${t[v - 1]}` : ""}">${v > 0 ? v : ""}</i>`).join("");
+  const lab = l.label === "hard" ? "Hard" : l.label === "superhard" ? "Super Hard" : "Normal";
+  $("levelCard").innerHTML = `<h3>Level ${l.L} <span class="pill ${l.label}">${lab}</span></h3>
+    <div class="lv"><div class="mini" style="grid-template-columns:repeat(${l.size},1fr);width:${l.size * 34}px;max-width:100%;margin-top:10px">${mini}</div>
+    <dl><dt>Goal</dt><dd>${esc(l.goals)}</dd><dt>Role</dt><dd>${esc(l.slot)}</dd><dt>Par</dt><dd>${l.par} moves (${l.q} tiles dealt)</dd>
+    <dt>Wins</dt><dd>${Math.round(l.win * 100)}% (planned ${Math.round(l.target * 100)}%)</dd><dt>3 stars</dt><dd>${Math.round(l.three * 100)}%</dd><dt>Board</dt><dd>${l.size}×${l.size}${l.rocks ? `, ${l.rocks} rock${l.rocks > 1 ? "s" : ""}` : ""}</dd></dl></div>`;
+  const w = D.worlds[ui.world];
+  const hardest = list.reduce((a, b) => (b.win < a.win ? b : a));
+  $("levelTitle").textContent = `${w.name}: the hardest level is ${hardest.L}, won ${Math.round(hardest.win * 100)}% of the time`;
+  const rows = D.worlds.map((wd, i) => {
+    const ls = LV.filter((x) => x.w === i);
+    const avg = (f) => Math.round((ls.reduce((a, b) => a + f(b), 0) / ls.length) * 100);
+    const att = ls.reduce((a, b) => a + 1 / Math.max(b.win, 0.02), 0);
+    return `<tr><td><b>${i + 1}</b> ${esc(wd.name)}</td><td>${ls[0].L}–${ls[ls.length - 1].L}</td><td>${avg((x) => x.win)}%</td><td>${avg((x) => x.three)}%</td><td>${Math.round(att)}</td><td>${ls.filter((x) => x.label !== "normal").length}</td></tr>`;
+  }).join("");
+  $("worldTable").innerHTML = `<thead><tr><th>World</th><th>Levels</th><th>Avg win</th><th>Avg 3 stars</th><th>Attempts to clear</th><th>Hard + Super</th></tr></thead><tbody>${rows}</tbody>`;
+  void nW;
+}
+
+/* ---------- players (simulated) ---------- */
+function renderPlayers() {
+  $("quit").value = ui.quit; $("quitVal").textContent = `${ui.quit}%`;
+  let alive = 1;
+  const rows = [];
+  D.worlds.forEach((w, i) => {
+    LV.filter((x) => x.w === i).forEach((l) => { const fails = (1 - l.win) / Math.max(l.win, 0.02); alive *= (1 - ui.quit / 100) ** fails; });
+    rows.push([`${i + 1}. ${w.name}`, alive]);
+  });
+  const end = rows[rows.length - 1][1];
+  $("playerTitle").textContent = `About ${Math.round(rows[4][1] * 100)}% of players would finish the five named worlds`;
+  $("funnel").innerHTML = rows.map(([n, a]) => `<div class="frow"><span>${esc(n)}</span><span class="bar"><i style="width:${(a * 100).toFixed(1)}%"></i></span><b>${Math.round(a * 100)}%</b></div>`).join("");
+  $("events").innerHTML = D.analytics.map((e) => `<code>${esc(e)}</code>`).join("");
+  void end;
+}
+
+function renderAll() { renderChests(); renderThemes(); renderHearts(); renderLevels(); renderPlayers(); }
+
+/* ---------- events ---------- */
+const num = (el, lo, hi) => Math.min(hi, Math.max(lo, Number(el.value) || lo));
+$("cStars").addEventListener("change", (e) => { S.chest.stars = num(e.target, 5, 200); markDirty(); renderChests(); });
+$("cHard").addEventListener("change", (e) => { S.chest.hard = num(e.target, 1, 5); markDirty(); renderChests(); });
+$("cSuper").addEventListener("change", (e) => { S.chest.superhard = num(e.target, 1, 6); markDirty(); renderChests(); });
+$("ptype").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; ui.ptype = b.dataset.p; renderChests(); });
+$("cycle").addEventListener("change", (e) => {
+  const el = e.target, i = +el.dataset.i, k = el.dataset.k;
+  if (k === "theme") S.chest.cycle[i].theme = el.value || null; else S.chest.cycle[i][k] = num(el, 0, k === "hints" ? 9 : 20);
+  markDirty(); renderChests(); renderThemes(); renderHearts();
+});
+$("themeList").addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.type === "color") { S.themes[+el.dataset.t].colors[+el.dataset.k] = el.value; markDirty(); }
+});
+$("themeList").addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.dataset.name !== undefined) { S.themes[+el.dataset.name].name = el.value.trim().slice(0, 24) || "Untitled"; markDirty(); renderChests(); }
+  renderThemes(); renderLevels();
+});
+$("addTheme").addEventListener("click", () => {
+  let n = S.themes.length + 1;
+  S.themes.push({ id: `custom${n}`, name: `New theme ${n}`, colors: [...S.themes[0].colors] });
+  markDirty(); renderThemes(); renderChests();
+  $("themeList").lastElementChild.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+const hInput = (id, set) => $(id).addEventListener("change", (e) => { set(e.target); renderHearts(); });
+hInput("hMax", (el) => { S.hearts.max = num(el, 1, 20); markDirty(); });
+hInput("hRefill", (el) => { S.hearts.refillMin = num(el, 1, 240); markDirty(); });
+hInput("hAd", (el) => { S.hearts.adGives = num(el, 0, 5); markDirty(); });
+hInput("hintAd", (el) => { S.hearts.hintsPerAd = num(el, 0, 5); markDirty(); });
+hInput("hAttempt", (el) => { ui.attempt = num(el, 0.5, 10); });
+hInput("hSession", (el) => { ui.session = num(el, 5, 120); });
+$("worldChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; ui.world = +b.dataset.w; ui.level = ui.world * 10 + 1; renderLevels(); });
+$("bars").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; ui.level = +b.dataset.l; renderLevels(); });
+$("quit").addEventListener("input", (e) => { ui.quit = +e.target.value; renderPlayers(); });
+$("reset").addEventListener("click", () => { S = defaults(); markDirty(); renderAll(); $("saveState").textContent = "Back to the game's current values (not saved yet)"; });
+const ro = new ResizeObserver(() => { renderChests(); renderHearts(); });
+ro.observe($("chestTrack"));
+$("gen").textContent = D.generated;
+renderAll();
+
+/* ---------- saving: a document Claude can read ---------- */
+let db = null;
+const DOC = "config/draft";
+$("save").addEventListener("click", async () => {
+  if (!db) { $("saveState").textContent = "Saving isn't available in this view"; return; }
+  $("saveState").textContent = "Saving…";
+  try {
+    await db.doc(DOC).set({ ...S, savedAt: new Date().toISOString() });
+    dirty = false;
+    $("saveState").textContent = `Saved for Claude at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  } catch (err) { $("saveState").textContent = "Couldn't save. Try again."; }
+});
+(async () => {
+  try { db = window.claude && await window.claude.use("db"); } catch { db = null; }
+  if (!db) { $("saveState").textContent = "Showing the game's current values"; return; }
+  const timer = setTimeout(() => { if (!dirty) $("saveState").textContent = "Showing the game's current values"; }, 10000);
+  try {
+    const snap = await db.doc(DOC).get();
+    clearTimeout(timer);
+    if (snap.exists && !dirty) {
+      const d = snap.data();
+      const base = defaults();
+      S = { chest: { ...base.chest, ...structuredClone(d.chest || {}) }, themes: structuredClone(d.themes || base.themes), hearts: { ...base.hearts, ...structuredClone(d.hearts || {}) } };
+      renderAll();
+      $("saveState").textContent = d.savedAt ? `Your saved draft (${new Date(d.savedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })})` : "Your saved draft";
+    } else if (!dirty) $("saveState").textContent = "Showing the game's current values";
+  } catch { clearTimeout(timer); if (!dirty) $("saveState").textContent = "Showing the game's current values"; }
+})();
+}
+</script>
+</body>
+</html>
