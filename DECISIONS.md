@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Same difficulty pass for levels 61–90 (first three Summit worlds)
+- Ask (Loai, Dec 14): smooth levels 61 to 90.
+- Measured before: 3 stars random again (61, 62, 63, 65, 66, 72, 80, 82, 88, 89, 90 at 0–3%; 68 at 53%, 75 at 26% for a
+  Hard level, 76 at 86%, 83 at 75%). Super Hard levels 69, 79 and 89 won 5–8% against ~16% targets.
+- Change: `STAR_TUNED_UNTIL` = 90. The builder also searches longer when a level that should give 3 stars sometimes
+  (target ≥ 8%) gives them less than a quarter as often as planned. That rebuilt medium levels 48, 68 and 88
+  (0–2% → 6–11%); nothing else below level 61 changed, and 91–200 are byte-identical.
+- After: intros 49–57%, breathers and victory laps 49–56%, easy 20–31%, medium 5–15% for 3 stars;
+  Super Hard 69 and 89 now win 13% and 9%. Hard 65 still rarely gives 3 stars to the bot (1%).
+- Revisit if: real attempt data disagrees, or when tuning levels 91+.
+
 ## 2026-12-14: Same difficulty pass for levels 31–60
 - Ask (Loai, Dec 14): smooth levels 31 to 60 the same way.
 - Measured before: wins matched the plan, 3 stars were random again (levels 32, 34, 35, 36, 37, 46, 48, 50, 60 at 0–4%;

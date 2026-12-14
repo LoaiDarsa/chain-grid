@@ -21,6 +21,7 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Star zones in the level queue (3-star budget vs spare tiles), spare-tile finale, calmer win screen
 - [x] Goal card before every level (merges world intro and Hard banner), honest "So close!" fail screen with goal progress
 - [x] Win screen: one big button (Next) and two small ones; game screen drops repeated tile count and par line
+- [x] Difficulty pass levels 61–90 (plus a longer search for levels that almost never give 3 stars)
 - [x] Difficulty pass levels 31–60 (star targets with floors, longer search where off target)
 - [x] Difficulty pass levels 1–30: measured with `npm run difficulty`, 3-star targets per slot, rebuilt 3–30; tips on hand-made levels
 - [x] Home: removed the stats row (stars on the Journey button, day streak on the Daily card)

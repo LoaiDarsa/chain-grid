@@ -129,7 +129,7 @@ const TARGET3: Record<Slot, (w: number) => number> = {
   victory: () => 0.5,
 };
 /** Levels built with star targets. Later levels keep their original design until they get the same pass. */
-export const STAR_TUNED_UNTIL = 60;
+export const STAR_TUNED_UNTIL = 90;
 
 export const levelSeed = (level: number) => (Math.imul(level, 0x9e3779b1) ^ 0x51ed270b) >>> 0;
 

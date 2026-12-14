@@ -354,8 +354,9 @@ int main(void) {
     Board bestB; int bestQ[MAXQ], bestQn = 0, bestPar = 0, bestFin = 0; int8_t bestSol[MAXQ];
     Goal bestG[MAXG]; int bestNg = 0; double bestSucc = 0, bestSucc3 = 0;
     int found = 0;
-    /* A star-tuned level still far off target after the normal search gets a longer one (rare shapes, e.g. two goals + chains). */
-    for (int attempt = 0; (attempt < maxAttempts || (stars && bestScore > 0.15 && attempt < 4 * maxAttempts)) && !(found >= 12 && bestScore < good); attempt++) {
+    /* A star-tuned level still far off target after the normal search, or one that almost never gives 3 stars where it should,
+       gets a longer one (rare shapes, e.g. two goals + chains). */
+    for (int attempt = 0; (attempt < maxAttempts || (stars && (bestScore > 0.15 || (s.target3 >= 0.08 && bestSucc3 < s.target3 / 4)) && attempt < 4 * maxAttempts)) && !(found >= 12 && bestScore < good); attempt++) {
       Board b; int q[MAXQ], qn;
       candidate(&s, &b, q, &qn);
       int8_t sol[MAXQ];
