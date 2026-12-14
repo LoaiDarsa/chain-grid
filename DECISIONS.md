@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Same difficulty pass for levels 31–60
+- Ask (Loai, Dec 14): smooth levels 31 to 60 the same way.
+- Measured before: wins matched the plan, 3 stars were random again (levels 32, 34, 35, 36, 37, 46, 48, 50, 60 at 0–4%;
+  level 38 at 56%, levels 43 and 56 at 77–89%). Level 59 (Super Hard) won 6% against a 17% target.
+- Change: `STAR_TUNED_UNTIL` = 60. Star targets get floors so later worlds keep their order (easy ≥ 25%, medium ≥ 12%,
+  Hard 8%): without them, medium would have dropped below Hard by world 6. The builder searches 4× longer when a
+  star-tuned level is still far off (two goals plus chains are rare shapes). Levels 1–30 and 61–200 are byte-identical.
+- After: intros 55–62%, breathers and victory laps 50–58%, easy 22–32% for 3 stars; level 59 wins 16%.
+  Still stingy for the bot: medium 48 (2%) and Hard 55 (2%); both need a planned chain, which the bot doesn't do.
+- Revisit if: real attempt data disagrees, or when tuning levels 61+.
+
 ## 2026-12-14: Smoother difficulty for levels 1–30: every slot gets a 3-star target too
 - Ask (Loai, Dec 14): smooth the difficulty.
 - Measured (`npm run difficulty`, 1000 simulated tries per level): win rates already matched the rhythm, but 3-star

@@ -1,4 +1,4 @@
-level	slot	par	simulated win rate	finale merges	goals	world
+level	slot	par	simulated win / 3 stars	finale merges	goals	world
 1	hand-made	par 2	Make a 3	Three 1s make a 2, and the 2 appears where you tapped. Put it next to the other 2, then finish with a 2.
 2	hand-made	par 2	Make a 4	Your first chain: place the 1 so its 2 lands beside the other 2; then one 2 sets off 2→3→4.
 3	easy	par 4	win 81%, 3 stars 43%	finale 1	Make a 4	First Merges
@@ -29,36 +29,36 @@ level	slot	par	simulated win rate	finale merges	goals	world
 28	medium	par 4	win 52%, 3 stars 15%	finale 2	Chain 2 merges in one move	Chain Reaction
 29	superhard	par 5	win 20%, 3 stars 0%	finale 4	Chain 3 merges in one move	Chain Reaction
 30	victory	par 3	win 85%, 3 stars 47%	finale 2	Chain 2 merges in one move	Chain Reaction
-31	intro	par 3	win 91%, 3 stars 90%	finale 2	Make a 4	Wide Open
-32	easy	par 3	win 77%, 3 stars 1%	finale 3	Make a 5	Wide Open
-33	easy	par 3	win 78%, 3 stars 22%	finale 1	Make a 5	Wide Open
-34	medium	par 5	win 58%, 3 stars 0%	finale 3	Make a 5	Wide Open
-35	hard	par 4	win 36%, 3 stars 0%	finale 4	Make a 5	Wide Open
-36	breather	par 4	win 88%, 3 stars 0%	finale 3	Make a 4	Wide Open
-37	medium	par 5	win 58%, 3 stars 0%	finale 4	Make a 5	Wide Open
-38	medium	par 4	win 56%, 3 stars 56%	finale 1	Make a 5	Wide Open
+31	intro	par 4	win 90%, 3 stars 53%	finale 1	Make a 4	Wide Open
+32	easy	par 3	win 79%, 3 stars 24%	finale 1	Make a 5	Wide Open
+33	easy	par 3	win 81%, 3 stars 28%	finale 1	Make a 5	Wide Open
+34	medium	par 6	win 63%, 3 stars 11%	finale 2	Make a 5	Wide Open
+35	hard	par 4	win 31%, 3 stars 10%	finale 1	Smash every rock	Wide Open
+36	breather	par 4	win 84%, 3 stars 51%	finale 1	Make a 4	Wide Open
+37	medium	par 4	win 61%, 3 stars 5%	finale 2	Make a 5	Wide Open
+38	medium	par 4	win 59%, 3 stars 10%	finale 1	Make a 5	Wide Open
 39	superhard	par 6	win 21%, 3 stars 0%	finale 4	Make a 5	Wide Open
-40	victory	par 3	win 89%, 3 stars 9%	finale 3	Chain 2 merges in one move	Wide Open
-41	intro	par 3	win 93%, 3 stars 1%	finale 1	Smash every rock + Make a 4	Double Trouble
-42	easy	par 4	win 82%, 3 stars 10%	finale 2	Smash every rock + Make a 5	Double Trouble
-43	easy	par 4	win 77%, 3 stars 73%	finale 1	Smash every rock + Make a 5	Double Trouble
-44	medium	par 4	win 48%, 3 stars 29%	finale 1	Smash every rock + Make a 5	Double Trouble
-45	hard	par 6	win 33%, 3 stars 1%	finale 3	Make a 5 + Chain 2 merges in one move	Double Trouble
-46	breather	par 4	win 83%, 3 stars 4%	finale 3	Smash every rock + Make a 4	Double Trouble
-47	medium	par 4	win 59%, 3 stars 36%	finale 2	Make a 5 + Chain 2 merges in one move	Double Trouble
+40	victory	par 3	win 90%, 3 stars 50%	finale 3	Chain 2 merges in one move	Wide Open
+41	intro	par 4	win 92%, 3 stars 59%	finale 1	Smash every rock + Make a 4	Double Trouble
+42	easy	par 3	win 82%, 3 stars 27%	finale 1	Smash every rock + Make a 5	Double Trouble
+43	easy	par 3	win 77%, 3 stars 29%	finale 1	Smash every rock + Make a 5	Double Trouble
+44	medium	par 4	win 55%, 3 stars 5%	finale 1	Smash every rock + Make a 5	Double Trouble
+45	hard	par 7	win 28%, 3 stars 8%	finale 1	Make a 5 + Chain 2 merges in one move	Double Trouble
+46	breather	par 3	win 83%, 3 stars 48%	finale 1	Smash every rock + Make a 4	Double Trouble
+47	medium	par 4	win 57%, 3 stars 9%	finale 2	Make a 5 + Chain 2 merges in one move	Double Trouble
 48	medium	par 4	win 60%, 3 stars 2%	finale 1	Smash every rock + Make a 5	Double Trouble
 49	superhard	par 6	win 12%, 3 stars 1%	finale 3	Make a 5 + Chain 3 merges in one move	Double Trouble
-50	victory	par 5	win 86%, 3 stars 0%	finale 3	Smash every rock + Make a 4	Double Trouble
-51	intro	par 3	win 90%, 3 stars 28%	finale 2	Make a 4	Summit 1
-52	easy	par 3	win 78%, 3 stars 5%	finale 2	Chain 2 merges in one move	Summit 1
-53	easy	par 3	win 74%, 3 stars 3%	finale 3	Make a 5	Summit 1
+50	victory	par 5	win 86%, 3 stars 56%	finale 2	Smash every rock + Make a 4	Double Trouble
+51	intro	par 3	win 89%, 3 stars 56%	finale 1	Make a 4	Summit 1
+52	easy	par 4	win 79%, 3 stars 28%	finale 1	Make a 5	Summit 1
+53	easy	par 4	win 77%, 3 stars 27%	finale 1	Make a 5	Summit 1
 54	medium	par 4	win 53%, 3 stars 9%	finale 2	Chain 2 merges in one move + Make a 5	Summit 1
 55	hard	par 5	win 33%, 3 stars 2%	finale 3	Make a 5 + Chain 2 merges in one move	Summit 1
-56	breather	par 3	win 86%, 3 stars 86%	finale 1	Make a 4	Summit 1
-57	medium	par 4	win 53%, 3 stars 16%	finale 1	Make a 5 + Smash every rock	Summit 1
-58	medium	par 5	win 61%, 3 stars 0%	finale 1	Make a 6	Summit 1
-59	superhard	par 6	win 7%, 3 stars 5%	finale 3	Make a 5 + Chain 3 merges in one move	Summit 1
-60	victory	par 3	win 86%, 3 stars 0%	finale 3	Make a 4	Summit 1
+56	breather	par 4	win 86%, 3 stars 55%	finale 1	Make a 4	Summit 1
+57	medium	par 4	win 51%, 3 stars 14%	finale 3	Chain 2 merges in one move + Make a 5	Summit 1
+58	medium	par 5	win 56%, 3 stars 10%	finale 1	Make a 6	Summit 1
+59	superhard	par 7	win 17%, 3 stars 2%	finale 2	Smash every rock + Make a 5	Summit 1
+60	victory	par 3	win 82%, 3 stars 55%	finale 2	Chain 2 merges in one move	Summit 1
 61	intro	par 3	win 93%, 3 stars 2%	finale 3	Make a 4	Summit 2
 62	easy	par 3	win 73%, 3 stars 0%	finale 3	Make a 5	Summit 2
 63	easy	par 4	win 75%, 3 stars 1%	finale 3	Make a 5	Summit 2

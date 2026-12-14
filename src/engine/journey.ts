@@ -121,15 +121,15 @@ const TARGET: Record<Slot, (w: number) => number> = {
  */
 const TARGET3: Record<Slot, (w: number) => number> = {
   intro: () => 0.55,
-  easy: (w) => 0.45 - 0.05 * w,
-  medium: (w) => 0.22 - 0.03 * w,
+  easy: (w) => Math.max(0.25, 0.45 - 0.05 * w),
+  medium: (w) => Math.max(0.12, 0.22 - 0.03 * w),
   hard: () => 0.08,
   breather: () => 0.5,
   superhard: () => 0.03,
   victory: () => 0.5,
 };
 /** Levels built with star targets. Later levels keep their original design until they get the same pass. */
-export const STAR_TUNED_UNTIL = 30;
+export const STAR_TUNED_UNTIL = 60;
 
 export const levelSeed = (level: number) => (Math.imul(level, 0x9e3779b1) ^ 0x51ed270b) >>> 0;
 
