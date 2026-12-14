@@ -985,7 +985,7 @@ function failGoals(state: PuzzleState): string {
   return state.puzzle.goals
     .map((g, i) => {
       const { have, need, left } = goalProgress(state, i);
-      const what = g.kind === "make" ? (have >= 2 ? `Best tile: ${have} of ${need}` : `No merge yet, goal is ${need}`) : g.kind === "chain" ? `Best chain: ${have} of ${need}` : `Rocks smashed: ${have} of ${need}`;
+      const what = g.kind === "make" ? (have >= 2 ? `Biggest merge: ${have} of ${need}` : "No merges yet") : g.kind === "chain" ? `Best chain: ${have} of ${need}` : `Rocks smashed: ${have} of ${need}`;
       const pct = Math.round((100 * Math.min(have, need)) / need);
       return `<li class="${left === 0 ? "done" : ""}"><span class="gicon">${icon(left === 0 ? "check" : GOAL_ICON[g.kind], 22)}</span><span class="gtxt"><b>${goalText(g)}</b><small>${left === 0 ? "Done" : what}</small><i class="gbar"><i style="width:${pct}%"></i></i></span></li>`;
     })

@@ -376,6 +376,8 @@ export function goalProgress(state: PuzzleState, index: number): { have: number;
     const need = goal.kind === "make" ? goal.tile : goal.kind === "chain" ? goal.length : state.puzzle.board.filter((v) => v === ROCK).length;
     return { have: need, need, left: 0 };
   }
+  // Progress toward "Make a N" is the biggest tile a merge built, not a tile that was dealt: a dealt 3 doesn't
+  // mean you were one step from a 4 (that still takes three 3s).
   if (goal.kind === "make") return { have: state.bestMade, need: goal.tile, left: goal.tile - state.bestMade };
   if (goal.kind === "chain") return { have: state.bestChain, need: goal.length, left: goal.length - state.bestChain };
   const start = state.puzzle.board.filter((v) => v === ROCK).length;

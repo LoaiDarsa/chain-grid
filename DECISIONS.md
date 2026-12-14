@@ -11,7 +11,8 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   replaces the old banner). A new world's first level shows the world intro on the same card, so there is still
   only one popup. Retry skips the card.
 - Fail screen: each goal shows real progress (best tile, best chain, rocks smashed, with a bar), read from
-  `goalProgress()` in the engine. The title says "So close!" only when every goal was at most one step short
+  `goalProgress()` in the engine. For "Make a N" it counts the biggest tile a merge built, not a dealt tile:
+  a 3 dealt onto the board is not one step from a 4. The title says "So close!" only when every goal was at most one step short
   (`soClose()`, tested); otherwise it says "Out of tiles!" / "Board full!" as before. No fake near-misses.
 - Revisit if: players skip the card without reading (then shorten it), or "So close!" shows too often to mean anything.
 

@@ -669,6 +669,12 @@ describe("journey levels", () => {
     expect(soClose(st)).toBe(false);
   });
 
+  it("so close: a 3 dealt onto the board doesn't count as being one step from a 4", () => {
+    const st = startPuzzle(levels[3]); // level 4: Make a 4, a 3 sits on the board from the start
+    expect(goalProgress(st, 0)).toEqual({ have: 0, need: 4, left: 4 });
+    expect(soClose(st)).toBe(false);
+  });
+
   it("ships every level up to the total", () => {
     expect(levels).toHaveLength(TOTAL_LEVELS);
   });
