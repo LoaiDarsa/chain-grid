@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Win screen down to one big and two small buttons; game screen says each thing once
+- Ask (Loai, Dec 14): build round 3, the cleaner win and game screens.
+- Comparison: Candy Crush's level win has one main button; Block Blast keeps its screens minimal.
+- Level win: "Next: level N", then [Replay for 3 stars / Play again] and [Journey map]. Share and Home are gone
+  from level wins (Home is one tap away on the map; sharing stays on the Daily, which is the shared hook).
+  Daily win: Copy result to share, then [Try for 3 stars] while stars are missing, otherwise [Play Endless], and [Home].
+- Game screen: dropped "N tiles left" next to the goal (the star zones show every tile left and what it's worth) and
+  shortened the bottom line on levels to "Level N" (the goal card and zones already say what 3 stars take).
+- Revisit if: players ask how to share a level result, or how many tiles are left.
+
 ## 2026-12-14: Goal card before every level, honest "So close!" fail screen
 - Ask (Loai, Dec 14): build the next round after star zones.
 - Comparison: Candy Crush opens every level with a small card (level, goal, target) and, on a fail, shows how far

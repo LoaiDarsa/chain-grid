@@ -33,7 +33,7 @@ import { chestProgress, chestReward, chestStars, CHEST_STARS, LABEL_WEIGHT, THEM
 import builtLevels from "./engine/levels.json";
 import { generatePuzzle, goalProgress, goalText, puzzleHint, soClose, puzzleMove, starsFor, starZones, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
 import { randomSeed } from "./engine/rng";
-import { shareDaily, shareEndless, shareLevel } from "./engine/share";
+import { shareDaily, shareEndless } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
 import { track } from "./ui/analytics";
 import { BoardView, paintTile, ROCK_COLOR, setTheme, THEME_PALETTES, tileColor } from "./ui/boardview";
@@ -886,7 +886,7 @@ function renderPuzzle() {
         (g, i) =>
           `<span class="pg ${pz!.done[i] ? "done" : ""}"><span class="gicon">${icon(pz!.done[i] ? "check" : GOAL_ICON[g.kind], 22)}</span><b>${goalText(g)}</b></span>`,
       )
-      .join("") + `<span class="pmoves">${p.queue.length - pz.step} tiles left</span>`;
+      .join(""); // how many tiles are left, and what each is worth, is shown by the star zones below
   $("queue").innerHTML = queueHtml(p.par, p.queue, pz.step, pz.solved);
   const level = inLevel();
   ($("pRestart") as HTMLButtonElement).disabled = busy || !pz.step || pz.solved;
@@ -904,7 +904,9 @@ function renderPuzzle() {
       : "Board full."
     : pz.solved
       ? "Solved!"
-      : `${where} · solve it in ${p.par} moves for 3 stars`;
+      : level
+        ? where // the goal card and the star zones already say what 3 stars take
+        : `${where} · solve it in ${p.par} moves for 3 stars`;
   consoleEl.dataset.label = label ?? "";
 }
 
@@ -1035,8 +1037,13 @@ async function puzzleSolved() {
   );
   $("pdShare").textContent = "Copy result to share";
   $("pdNext").hidden = true;
-  $("pdRetry").textContent = stars < 3 ? "Try for 3 stars" : "Play it again";
+  $("pdShare").hidden = false;
+  // Two small buttons at most: a retry while 3 stars are still open, otherwise Endless; and Home.
+  $("pdRetry").textContent = "Try for 3 stars";
+  $("pdRetry").hidden = stars >= 3;
   $("pdEndless").textContent = "Play Endless";
+  $("pdEndless").hidden = stars < 3;
+  $("pdHome").hidden = false;
   showOnly($("pdone"));
   $("pdShare").focus();
 }
@@ -1144,14 +1151,17 @@ async function levelSolved(level: number, stars: number, moves: number, par: num
       ? `+${gained} chest star${gained > 1 ? "s" : ""}${weight > 1 ? ` (×${weight}, ${LABELS[level - 1] === "hard" ? "Hard" : "Super Hard"} level)` : ""}`
       : `${total} stars on your Journey`;
   $("pdChest").innerHTML = chestBar();
-  $("pdShareOut").textContent = shareLevel(level, worldOf(level).name, stars, moves, par, { url: location.origin + location.pathname, totalStars: total });
-  $("pdShare").textContent = "Share";
-  $("pdShare").className = "btn sec";
-  $("pdShareOut").hidden = true; // the text is still copied; the win screen stays about the win
+  $("pdShareOut").hidden = true;
+  // One big button (Next) and two small ones (replay, map). Share stays on the Daily, where it matters;
+  // Home is one tap away on the map.
+  $("pdShare").hidden = true;
   $("pdNext").hidden = level >= TOTAL_LEVELS;
   $("pdNext").textContent = `Next: level ${level + 1}`;
-  $("pdRetry").textContent = stars < 3 ? "Replay for 3 stars" : "Play it again";
+  $("pdRetry").textContent = stars < 3 ? "Replay for 3 stars" : "Play again";
+  $("pdRetry").hidden = false;
   $("pdEndless").textContent = "Journey map";
+  $("pdEndless").hidden = false;
+  $("pdHome").hidden = true;
   showOnly($("pdone"));
   if (worldDone) {
     fx.confetti(160);

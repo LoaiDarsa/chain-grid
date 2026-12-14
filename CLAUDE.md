@@ -31,7 +31,7 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 - Hearts (`src/engine/lives.ts`): 5, lose one on fail / restart / leave after a move, +1 per 20 min, opt-in ad +1,
   never sold. No undo in puzzles. Star chests (`src/engine/chests.ts`): every 30 chest stars (Hard ×2, Super Hard ×3),
   fixed reward cycle incl. tile themes.
-- Screens: Home (Journey button, Endless, daily card, stats, collection) · Journey map → focused game screen (console only) with a pause menu
+- Screens: Home (Journey button, Endless, daily card with day streak, collection) · Journey map → goal card → focused game screen (console only) with a pause menu
   (Restart, Home, How to play, Sound, Guide, fair-dealer schedule). Tutorial = before/after mini boards.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
   everywhere. Add new UI only when it earns its space.

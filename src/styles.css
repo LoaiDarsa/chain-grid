@@ -148,8 +148,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .pgoal[hidden] { display: none; }
 .pg { display: inline-flex; align-items: center; gap: 6px; transition: opacity .3s; }
 .pg.done b { text-decoration: line-through; opacity: .6; }
-.pmoves { margin-left: auto; }
-.pmoves { font: 600 14px/1 Fredoka, sans-serif; opacity: .9; white-space: nowrap; }
 .gicon { display: grid; place-items: center; }
 .queue { display: flex; align-items: center; gap: 5px; padding: 4px 4px 9px; overflow-x: auto; }
 .queue[hidden] { display: none; }
@@ -458,3 +456,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .worldmodal[data-label="hard"] { box-shadow: 0 0 0 3px #ff5a5a; }
 .worldmodal[data-label="superhard"] { box-shadow: 0 0 0 3px #b36bff, 0 0 30px 4px rgba(179,107,255,.5); }
 @media (prefers-reduced-motion: reduce) { .gbar i { animation: none; } }
+
+/* Win screen: hidden buttons leave the row */
+#pdone .btn[hidden] { display: none; }
