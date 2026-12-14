@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Game dashboard (KPIs, charts, tables) replaces the control panel as the place to follow the game
+- Ask (Loai): the control panel was too messy; he wants a dashboard with KPIs, lists, tables and charts to understand
+  what is going on with the game.
+- Built as a claude.ai Data dashboard (private): https://claude.ai/artifact/KGao3LN7wShPNwcW79zHBB
+  KPIs (levels live, Hard + Super Hard, average win rate, levels off target, first chest level, Endless minutes,
+  real player data: not yet), Journey difficulty chart (win vs plan per level), worlds table, levels that need a look,
+  star chest timeline, themes check, hearts and prize rules, Endless game length chart, roadmap progress, recent
+  changes, and the events the game will measure. Every number links to its source file.
+- Data: `npx vite-node tools/dashboard/build-data.ts` (after `npm run sim 300 > /tmp/sim_now.txt`), then upload the
+  files in tools/dashboard/out/ and point each dataset at them. Page source: tools/dashboard/index.html.
+- Findings at build: Endless casual game ≈ 6.2 min (149 moves) since the rock rule change, above the 2–4 min goal;
+  Pearl theme has neighbouring colours that look alike; no real player data until analytics is connected.
+
 ## 2026-12-14: Control panel (private claude.ai page) for prizes, themes, hearts and levels
 - Ask (Loai): a separate admin site about prizes, awards and themes. He chose a design panel (tweak + simulate,
   Claude applies saved changes) plus player stats (simulated until analytics is connected).

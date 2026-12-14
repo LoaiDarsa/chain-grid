@@ -4,3 +4,4 @@ dist/
 *.log
 .env*
 tools/control-panel/index.html
+tools/dashboard/out/
