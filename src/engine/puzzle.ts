@@ -286,10 +286,12 @@ export interface PuzzleState {
   solved: boolean;
   failed: boolean;
   bestChain: number;
+  /** Biggest tile any merge made this attempt (0 = no merge yet). */
+  bestMade: number;
 }
 
 export function startPuzzle(puzzle: Puzzle): PuzzleState {
-  return { puzzle, board: puzzle.board.slice(), step: 0, done: puzzle.goals.map(() => false), history: [], solved: false, failed: false, bestChain: 0 };
+  return { puzzle, board: puzzle.board.slice(), step: 0, done: puzzle.goals.map(() => false), history: [], solved: false, failed: false, bestChain: 0, bestMade: 0 };
 }
 
 export function puzzleMove(state: PuzzleState, at: number): { state: PuzzleState; steps: MergeStep[]; points: number; reached: number[] } | null {
@@ -309,6 +311,7 @@ export function puzzleMove(state: PuzzleState, at: number): { state: PuzzleState
       solved,
       failed,
       bestChain: Math.max(state.bestChain, r.steps.length),
+      bestMade: Math.max(state.bestMade, ...r.steps.map((s) => s.to)),
     },
     steps: r.steps,
     points: r.points,
@@ -361,3 +364,25 @@ export function auditSolution(p: Pick<Puzzle, "board" | "queue">, solution: read
   });
   return { parked: solution.length - used.size, finale };
 }
+
+/**
+ * How far an attempt got on one goal, from what actually happened (nothing invented):
+ * make → biggest tile a merge made; rocks → rocks smashed of the rocks the level started with;
+ * chain → longest chain. `left` is how many steps short it is (0 = reached).
+ */
+export function goalProgress(state: PuzzleState, index: number): { have: number; need: number; left: number } {
+  const goal = state.puzzle.goals[index];
+  if (state.done[index]) {
+    const need = goal.kind === "make" ? goal.tile : goal.kind === "chain" ? goal.length : state.puzzle.board.filter((v) => v === ROCK).length;
+    return { have: need, need, left: 0 };
+  }
+  if (goal.kind === "make") return { have: state.bestMade, need: goal.tile, left: goal.tile - state.bestMade };
+  if (goal.kind === "chain") return { have: state.bestChain, need: goal.length, left: goal.length - state.bestChain };
+  const start = state.puzzle.board.filter((v) => v === ROCK).length;
+  const now = state.board.filter((v) => v === ROCK).length;
+  return { have: start - now, need: start, left: now };
+}
+
+/** "So close": every goal still open is exactly one step short (one tile value, one rock, one chain link). */
+export const soClose = (state: PuzzleState) =>
+  !state.solved && state.puzzle.goals.every((_, i) => goalProgress(state, i).left <= 1);

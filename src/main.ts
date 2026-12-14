@@ -27,11 +27,11 @@ import {
   type Tool,
 } from "./engine/game";
 import { PERKS, type PerkId } from "./engine/perks";
-import { isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, TOTAL_LEVELS, worldAt, worldOf, type World } from "./engine/journey";
+import { isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, TOTAL_LEVELS, worldAt, worldOf } from "./engine/journey";
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, settle, spendLife, type Lives } from "./engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, LABEL_WEIGHT, THEMES, type ThemeId } from "./engine/chests";
 import builtLevels from "./engine/levels.json";
-import { generatePuzzle, goalText, puzzleHint, puzzleMove, starsFor, starZones, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
+import { generatePuzzle, goalProgress, goalText, puzzleHint, soClose, puzzleMove, starsFor, starZones, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
 import { randomSeed } from "./engine/rng";
 import { shareDaily, shareEndless, shareLevel } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
@@ -971,11 +971,25 @@ async function puzzleFailed() {
   loseHeart();
   track({ name: "level_failed", level: pzKind.level, attempt: levelAttempts });
   await sleep(800);
-  $("pfTitle").textContent = `${why}!`;
-  $("pfSub").textContent = `Level ${pzKind.level} needs ${pz!.puzzle.par} well-placed tiles. Look for where each merge lands.`;
+  const close = soClose(pz!);
+  $("pfTitle").textContent = close ? "So close!" : `${why}!`;
+  $("pfGoals").innerHTML = failGoals(pz!);
+  $("pfSub").textContent = close ? "One more merge would have done it." : `This one takes ${pz!.puzzle.par} well-placed tiles. Look for where each merge lands.`;
   renderFailHearts();
   showOnly($("pfail"));
   ($("pfRetry").hidden ? $("pfAd") : $("pfRetry")).focus();
+}
+
+/** One line per goal with how far this attempt really got. Numbers come straight from the board, never padded. */
+function failGoals(state: PuzzleState): string {
+  return state.puzzle.goals
+    .map((g, i) => {
+      const { have, need, left } = goalProgress(state, i);
+      const what = g.kind === "make" ? (have >= 2 ? `Best tile: ${have} of ${need}` : `No merge yet, goal is ${need}`) : g.kind === "chain" ? `Best chain: ${have} of ${need}` : `Rocks smashed: ${have} of ${need}`;
+      const pct = Math.round((100 * Math.min(have, need)) / need);
+      return `<li class="${left === 0 ? "done" : ""}"><span class="gicon">${icon(left === 0 ? "check" : GOAL_ICON[g.kind], 22)}</span><span class="gtxt"><b>${goalText(g)}</b><small>${left === 0 ? "Done" : what}</small><i class="gbar"><i style="width:${pct}%"></i></i></span></li>`;
+    })
+    .join("");
 }
 
 function renderFailHearts() {
@@ -1252,18 +1266,25 @@ function openLevel(level: number) {
   levelAttempts = 0;
   pz = null;
   startPuzzleMode(false);
-  const label = LABELS[level - 1];
-  if (stepInWorld(level) === 0 && !(journeyStars()[level - 1] > 0)) showWorldIntro(worldOf(level));
-  else if (label !== "normal") {
-    banner(bannerEl, label === "hard" ? "Hard level" : "Super Hard level", `Take your time. Stars count ×${LABEL_WEIGHT[label]} toward chests.`, 1800, icon(label === "hard" ? "bolt" : "nova", 44), true);
-  }
+  showGoalCard(level);
 }
 
-function showWorldIntro(world: World) {
-  $("wiIcon").innerHTML = icon(world.icon, 64);
-  $("wiStep").textContent = `World ${world.index + 1}`;
-  $("wiTitle").textContent = world.name;
-  $("wiText").textContent = world.intro;
+/** Before every level: what to do and what 3 stars take. A new world's first level opens with that world's intro on the same card. */
+function showGoalCard(level: number) {
+  const p = pz!.puzzle;
+  const label = LABELS[level - 1];
+  const best = journeyStars()[level - 1] || 0;
+  const newWorld = stepInWorld(level) === 0 && !(best > 0);
+  const world = worldOf(level);
+  const card = $("worldIntro").querySelector(".modal")!;
+  card.setAttribute("data-label", label);
+  $("wiIcon").innerHTML = newWorld ? icon(world.icon, 64) : "";
+  $("wiStep").textContent = newWorld ? `World ${world.index + 1}: ${world.name}` : label === "normal" ? world.name : `${label === "hard" ? "Hard" : "Super Hard"} level · stars count ×${LABEL_WEIGHT[label]}`;
+  $("wiTitle").textContent = `Level ${level}`;
+  $("wiText").textContent = newWorld ? world.intro : "";
+  $("wiGoals").innerHTML = p.goals.map((g) => `<li><span class="gicon">${icon(GOAL_ICON[g.kind], 26)}</span><span class="gtxt"><b>${goalText(g)}</b></span></li>`).join("");
+  const bestRow = best > 0 ? `<span class="wibest">Your best ${[1, 2, 3].map((k) => `<span class="${k <= best ? "" : "off"}">${icon("star", 16)}</span>`).join("")}</span>` : "";
+  $("wiPar").innerHTML = `${[1, 2, 3].map(() => icon("star", 18)).join("")} in ${p.par} moves${bestRow}`;
   showOnly($("worldIntro"));
   $("wiGo").focus();
 }

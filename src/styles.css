@@ -435,3 +435,26 @@ button { font: inherit; cursor: pointer; color: inherit; }
 #pdShareOut[hidden] { display: none; }
 .dstreak { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; color: var(--soft); }
 .dstreak:empty, .stats:empty { display: none; }
+
+/* ---------- Goal card before a level, goal progress on a fail ---------- */
+.goalcard { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; text-align: left; }
+.goalcard:empty { display: none; }
+.goalcard li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--bg); }
+.goalcard .gicon { display: grid; place-items: center; flex: none; }
+.goalcard .gtxt { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.goalcard b { font: 600 17px/1.15 Fredoka, sans-serif; }
+.goalcard small { font-weight: 800; font-size: 13px; color: var(--soft); }
+.goalcard li.done small { color: #2fb36a; }
+.gbar { display: block; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--soft), transparent 75%); overflow: hidden; }
+.gbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ffd84d, #ffab52); transform-origin: left; animation: gbarGrow .7s ease-out both; }
+.goalcard li.done .gbar i { background: #2fb36a; }
+@keyframes gbarGrow { from { transform: scaleX(0); } }
+.wipar { margin: 2px 0 6px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 2px; font: 600 16px/1 Fredoka, sans-serif; }
+.wipar .ico { width: 18px; height: 18px; }
+.wibest { flex-basis: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 2px; margin-top: 4px; font: 800 13px/1 system-ui, sans-serif; color: var(--soft); }
+.wibest .ico { width: 16px; height: 16px; }
+.wibest .off { filter: grayscale(1); opacity: .3; }
+.worldmodal .wiicon:empty, .worldmodal .sub:empty { display: none; }
+.worldmodal[data-label="hard"] { box-shadow: 0 0 0 3px #ff5a5a; }
+.worldmodal[data-label="superhard"] { box-shadow: 0 0 0 3px #b36bff, 0 0 30px 4px rgba(179,107,255,.5); }
+@media (prefers-reduced-motion: reduce) { .gbar i { animation: none; } }

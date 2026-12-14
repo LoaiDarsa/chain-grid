@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Goal card before every level, honest "So close!" fail screen
+- Ask (Loai, Dec 14): build the next round after star zones.
+- Comparison: Candy Crush opens every level with a small card (level, goal, target) and, on a fail, shows how far
+  each goal got. Near-miss feedback is a big part of why people press "try again", but only when it is true.
+- Change: every Journey level opens with one card: Level N, its goals with icons, "3 stars in P moves", your best
+  stars if you've played it. A Hard / Super Hard level gets a coloured frame and its star weight on the card (this
+  replaces the old banner). A new world's first level shows the world intro on the same card, so there is still
+  only one popup. Retry skips the card.
+- Fail screen: each goal shows real progress (best tile, best chain, rocks smashed, with a bar), read from
+  `goalProgress()` in the engine. The title says "So close!" only when every goal was at most one step short
+  (`soClose()`, tested); otherwise it says "Out of tiles!" / "Board full!" as before. No fake near-misses.
+- Revisit if: players skip the card without reading (then shorten it), or "So close!" shows too often to mean anything.
+
 ## 2026-12-14: Star zones in the level queue, spare-tile finale, calmer win screen
 - Problem (Loai, Dec 11): levels end with tiles still waiting. Measured: all 200 levels deal par + spare tiles,
   656 of 1,475 shown tiles are never placed when played at par. The spares are deliberate (room for mistakes).

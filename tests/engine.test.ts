@@ -48,7 +48,7 @@ import {
   type MoveResult,
 } from "../src/engine/game";
 import { offerPerks, PERK_IDS } from "../src/engine/perks";
-import { auditSolution, generatePuzzle, goalMet, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, starZones, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
+import { auditSolution, generatePuzzle, goalMet, goalProgress, soClose, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, starZones, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
 import { isOpen, journeyProgress, labelOf, LEVELS_PER_WORLD, levelPlan, slotOf, TOTAL_LEVELS, worldOf } from "../src/engine/journey";
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, REFILL_MS, settle, spendLife } from "../src/engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, THEMES } from "../src/engine/chests";
@@ -645,6 +645,28 @@ describe("journey levels", () => {
       z.forEach((s, k) => expect(s).toBe(starsFor(p.par, k + 1)));
       for (let k = 1; k < z.length; k++) expect(z[k]).toBeLessThanOrEqual(z[k - 1]); // zones never go back up
     });
+  });
+
+  it("goal progress tells the truth: one move short of the par line, open goals are short, reached goals are full", () => {
+    levels.forEach((p, i) => {
+      const st = replay(p, p.solution.slice(0, -1));
+      expect(st.solved, `level ${i + 1}`).toBe(false);
+      p.goals.forEach((_, gi) => {
+        const pr = goalProgress(st, gi);
+        if (st.done[gi]) expect(pr.left).toBe(0);
+        else expect(pr.left, `level ${i + 1} goal ${gi}`).toBeGreaterThan(0);
+        expect(pr.have).toBeLessThanOrEqual(pr.need);
+      });
+      const solved = replay(p, p.solution);
+      p.goals.forEach((_, gi) => expect(goalProgress(solved, gi).left).toBe(0));
+      expect(soClose(solved)).toBe(false); // a solved level is not "so close"
+    });
+  });
+
+  it("so close: level 2 after its first move is two tiles short of a 4, not close", () => {
+    const st = replay(levels[1], [levels[1].solution[0]]);
+    expect(goalProgress(st, 0)).toEqual({ have: 2, need: 4, left: 2 });
+    expect(soClose(st)).toBe(false);
   });
 
   it("ships every level up to the total", () => {
