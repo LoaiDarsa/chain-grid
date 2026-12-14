@@ -48,7 +48,7 @@ import {
   type MoveResult,
 } from "../src/engine/game";
 import { offerPerks, PERK_IDS } from "../src/engine/perks";
-import { auditSolution, generatePuzzle, goalMet, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
+import { auditSolution, generatePuzzle, goalMet, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, starZones, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
 import { isOpen, journeyProgress, labelOf, LEVELS_PER_WORLD, levelPlan, slotOf, TOTAL_LEVELS, worldOf } from "../src/engine/journey";
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, REFILL_MS, settle, spendLife } from "../src/engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, THEMES } from "../src/engine/chests";
@@ -635,6 +635,17 @@ describe("journey levels", () => {
     for (const m of moves) st = puzzleMove(st, m)!.state;
     return st;
   };
+
+  it("star zones: the first par tiles are the 3-star budget, every level has a spare zone, zones match starsFor", () => {
+    expect(starZones(2, 5)).toEqual([3, 3, 2, 2, 1]);
+    levels.forEach((p, i) => {
+      const z = starZones(p.par, p.queue.length);
+      expect(z.filter((s) => s === 3).length, `level ${i + 1}`).toBe(p.par);
+      expect(z.some((s) => s < 3), `level ${i + 1}`).toBe(true);
+      z.forEach((s, k) => expect(s).toBe(starsFor(p.par, k + 1)));
+      for (let k = 1; k < z.length; k++) expect(z[k]).toBeLessThanOrEqual(z[k - 1]); // zones never go back up
+    });
+  });
 
   it("ships every level up to the total", () => {
     expect(levels).toHaveLength(TOTAL_LEVELS);

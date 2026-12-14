@@ -414,3 +414,22 @@ button { font: inherit; cursor: pointer; color: inherit; }
   .nlab small { display: none; }
   .combo .fw { display: none; }
 }
+
+/* Star zones in the puzzle queue: 3-star budget, then spare tiles */
+.queue { gap: 8px; align-items: flex-end; }
+.qz { flex: none; display: grid; gap: 3px; justify-items: start; transition: opacity .25s; }
+.qz + .qz { padding-left: 8px; border-left: 2px dashed rgba(255,255,255,.18); }
+.qz .zl { display: flex; gap: 1px; height: 11px; color: var(--gold); font-style: normal; }
+.qz .zl .ico { width: 11px; height: 11px; }
+.qz .qt { display: flex; align-items: center; gap: 5px; }
+.qz[data-zone="2"] .qt span:not(.now):not(.used), .qz[data-zone="1"] .qt span:not(.now):not(.used) { opacity: .7; }
+.qz.lost .zl { filter: grayscale(1); opacity: .35; }
+.qz.earned .zl { animation: zoneWin .6s ease-out 2 alternate; }
+@keyframes zoneWin { to { transform: scale(1.35); filter: drop-shadow(0 0 6px var(--gold)); } }
+.queue span.cash { animation: cash .45s ease-in forwards; }
+@keyframes cash { 30% { transform: scale(1.25); filter: brightness(1.6); opacity: 1; } 100% { transform: translateY(-22px) scale(.4); opacity: 0; } }
+
+/* Win screen: stars land one by one */
+.bigstars span.land { animation: starLand .45s cubic-bezier(.3,1.6,.6,1) both; }
+@keyframes starLand { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+#pdShareOut[hidden] { display: none; }

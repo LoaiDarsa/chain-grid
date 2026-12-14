@@ -74,6 +74,15 @@ export function starsFor(par: number, moves: number): 1 | 2 | 3 {
   return moves <= par ? 3 : moves <= par + 2 ? 2 : 1;
 }
 
+/**
+ * The star zone of every tile in a queue: placing tile k (0-based) means k + 1 moves,
+ * so tile k sits in the zone `starsFor(par, k + 1)`. The UI groups the queue by zone so
+ * players can see which tiles are their 3-star budget and which are spare.
+ */
+export function starZones(par: number, queueLength: number): (1 | 2 | 3)[] {
+  return Array.from({ length: queueLength }, (_, k) => starsFor(par, k + 1));
+}
+
 // ---------- Solver (beam search, deterministic) ----------
 
 function pairs(board: Board): number {

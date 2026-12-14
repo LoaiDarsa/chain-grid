@@ -31,7 +31,7 @@ import { isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, TOTAL_LEVELS, w
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, settle, spendLife, type Lives } from "./engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, LABEL_WEIGHT, THEMES, type ThemeId } from "./engine/chests";
 import builtLevels from "./engine/levels.json";
-import { generatePuzzle, goalText, puzzleHint, puzzleMove, starsFor, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
+import { generatePuzzle, goalText, puzzleHint, puzzleMove, starsFor, starZones, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
 import { randomSeed } from "./engine/rng";
 import { shareDaily, shareEndless, shareLevel } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
@@ -742,6 +742,16 @@ function todaysPuzzle(): Puzzle {
 
 const TIER_NAME = ["Gentle", "Medium", "Tough"];
 const starRow = (n: number, size: number) => [1, 2, 3].map((k) => `<span class="${k <= n ? "" : "off"}">${icon("star", size)}</span>`).join("");
+/** Win-screen stars land one at a time, each with a rising note (like a star meter filling). */
+function revealStars(n: number) {
+  const host = $("pdStars");
+  host.innerHTML = starRow(n, 52);
+  host.querySelectorAll<HTMLElement>("span").forEach((el, i) => {
+    el.style.animationDelay = `${0.15 + i * 0.28}s`;
+    el.classList.add("land");
+    if (i < n) setTimeout(() => blip(4 + i * 2), 150 + i * 280);
+  });
+}
 
 /* ---------- Hearts ---------- */
 
@@ -822,6 +832,46 @@ function hintStock() {
   return load<number>("hints", 0);
 }
 
+/**
+ * The tile queue, grouped into star zones: the first `par` tiles are the 3-star budget,
+ * the next ones keep 2 stars, the rest 1. A zone the player has used up dims, so spare
+ * tiles read as "stars you still hold" instead of tiles the level forgot to use.
+ */
+function queueHtml(par: number, queue: readonly number[], step: number, solved: boolean): string {
+  const zones = starZones(par, queue.length);
+  let html = "";
+  let k = 0;
+  while (k < queue.length) {
+    const zone = zones[k];
+    let end = k;
+    while (end < queue.length && zones[end] === zone) end++;
+    const lost = !solved && step >= end;
+    const earned = solved && starsFor(par, step) === zone;
+    const tiles = queue
+      .slice(k, end)
+      .map((t, j) => {
+        const at = k + j;
+        const cls = at < step ? "used" : at === step && !solved ? "now" : solved ? "left" : "";
+        return `<span class="${cls}" data-q="${at}" style="background:${tileColor(t)}">${t}</span>`;
+      })
+      .join("");
+    html += `<div class="qz${lost ? " lost" : ""}${earned ? " earned" : ""}" data-zone="${zone}"><i class="zl" aria-label="${zone} star${zone > 1 ? "s" : ""}">${icon("star", 11).repeat(zone)}</i><div class="qt">${tiles}</div></div>`;
+    k = end;
+  }
+  return html;
+}
+
+/** Level finale: every tile you didn't need pops off the queue, one after the other, rising in pitch. */
+async function spareFinale() {
+  const left = [...$("queue").querySelectorAll<HTMLElement>("span.left")];
+  for (let i = 0; i < left.length; i++) {
+    left[i].classList.add("cash");
+    blip(2 + i);
+    await sleep(left.length > 4 ? 90 : 130);
+  }
+  if (left.length) await sleep(260);
+}
+
 function renderPuzzle() {
   if (!pz) return;
   const p = pz.puzzle;
@@ -837,9 +887,7 @@ function renderPuzzle() {
           `<span class="pg ${pz!.done[i] ? "done" : ""}"><span class="gicon">${icon(pz!.done[i] ? "check" : GOAL_ICON[g.kind], 22)}</span><b>${goalText(g)}</b></span>`,
       )
       .join("") + `<span class="pmoves">${p.queue.length - pz.step} tiles left</span>`;
-  $("queue").innerHTML = p.queue
-    .map((t, k) => `<span class="${k < pz!.step ? "used" : k === pz!.step && !pz!.solved ? "now" : ""}" style="background:${tileColor(t)}">${t}</span>`)
-    .join("");
+  $("queue").innerHTML = queueHtml(p.par, p.queue, pz.step, pz.solved);
   const level = inLevel();
   ($("pRestart") as HTMLButtonElement).disabled = busy || !pz.step || pz.solved;
   $("pRestart").innerHTML = `${icon("restart", 22)}Restart${level && attemptAtStake() ? ` <small>−1 ${icon("heart", 14)}</small>` : ""}`;
@@ -945,6 +993,7 @@ async function puzzleSolved() {
   fanfare();
   fx.confetti(140);
   vibrate([30, 40, 80]);
+  await spareFinale();
   if (pzKind.kind === "level") return levelSolved(pzKind.level, stars, moves, p.par);
 
   const prev = dayRecord();
@@ -955,11 +1004,13 @@ async function puzzleSolved() {
   const days = solvedDays();
   if (!days.includes(n)) save("days", [...days, n].slice(-120));
   track({ name: "puzzle_solved", day: n, moves, par: p.par, attempts: rec.attempts, hint: usedHint });
-  await sleep(700);
+  await sleep(300);
 
   const streak = currentDayStreak();
   $("pdTitle").textContent = stars === 3 ? "Perfect!" : "Solved!";
-  $("pdStars").innerHTML = starRow(stars, 52);
+  revealStars(stars);
+  $("pdShareOut").hidden = false;
+  $("pdShare").className = "btn pri";
   $("pdSub").textContent = `${moves} moves · par ${p.par} · ${rec.attempts <= 1 ? "first try" : `try ${rec.attempts}`}${usedHint ? " · used a hint" : ""}`;
   $("pdBadge").textContent = streak > 1 ? `${streak} days in a row! New puzzle in ${untilTomorrow()}` : `New puzzle in ${untilTomorrow()}`;
   $("pdChest").innerHTML = "";
@@ -1067,10 +1118,10 @@ async function levelSolved(level: number, stars: number, moves: number, par: num
   const gained = chestWeighted() - weightedBefore;
   track({ name: "level_complete", level, stars, moves, par, attempts: levelAttempts, hint: usedHint });
   if (worldDone) track({ name: "world_complete", world: worldOf(level).index + 1 });
-  await sleep(700);
+  await sleep(300);
 
   $("pdTitle").textContent = worldDone ? `${worldOf(level).name} complete!` : stars === 3 ? `Level ${level}: perfect!` : `Level ${level} done!`;
-  $("pdStars").innerHTML = starRow(stars, 52);
+  revealStars(stars);
   $("pdSub").textContent = `${moves} moves · par ${par}${stars > before && before ? " · new best!" : ""}${usedHint ? " · used a hint" : ""}`;
   const weight = LABEL_WEIGHT[LABELS[level - 1]];
   $("pdBadge").textContent = worldDone
@@ -1080,7 +1131,9 @@ async function levelSolved(level: number, stars: number, moves: number, par: num
       : `${total} stars on your Journey`;
   $("pdChest").innerHTML = chestBar();
   $("pdShareOut").textContent = shareLevel(level, worldOf(level).name, stars, moves, par, { url: location.origin + location.pathname, totalStars: total });
-  $("pdShare").textContent = "Copy result to share";
+  $("pdShare").textContent = "Share";
+  $("pdShare").className = "btn sec";
+  $("pdShareOut").hidden = true; // the text is still copied; the win screen stays about the win
   $("pdNext").hidden = level >= TOTAL_LEVELS;
   $("pdNext").textContent = `Next: level ${level + 1}`;
   $("pdRetry").textContent = stars < 3 ? "Replay for 3 stars" : "Play it again";

@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Star zones in the level queue, spare-tile finale, calmer win screen
+- Problem (Loai, Dec 11): levels end with tiles still waiting. Measured: all 200 levels deal par + spare tiles,
+  656 of 1,475 shown tiles are never placed when played at par. The spares are deliberate (room for mistakes).
+- Comparison: Candy Crush shows "moves left" as a budget and turns leftover moves into a Sugar Crush finale;
+  King varies difficulty (hard then lighter) and keeps levels short. Block Blast keeps the screen minimal.
+- Change: the queue is grouped into star zones (first `par` tiles = 3 stars, next 2 = 2 stars, rest = 1 star,
+  `starZones()` in the engine, tested on all levels). A zone dims once used up. On a win, every unused tile pops
+  off the queue with a rising note, then the stars land one by one. Level win screen: one main button (Next),
+  share is a small secondary button, the share text preview is hidden (still copied). Daily keeps share as main.
+- No change to levels, stars, chests or the dealer.
+
 ## 2026-12-11 (night): Designed levels, hearts, Hard levels, star chests
 Loai: levels feel weird (place a 1 and a 2 anywhere, then one move finishes it); wants thought in every level and a
 calculated progression; asked whether replays should repeat; undo/restart too easy, maybe lives.
