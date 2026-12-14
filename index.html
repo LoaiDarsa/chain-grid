@@ -14,27 +14,18 @@
   <!-- Home -->
   <section class="home" id="home" aria-labelledby="homeTitle">
     <div class="homein">
+      <div class="hometop">
+        <span class="hchip" id="homeHearts" hidden></span>
+        <button class="iconbtn" id="homeMenu" aria-label="Settings"></button>
+      </div>
       <h1 class="logo" id="homeTitle">Chain Grid</h1>
-      <p class="tag">Match 3. Chain merges. Outlast the rocks.</p>
+      <p class="tag" id="homeTag">Match 3. Chain merges. Outlast the rocks.</p>
       <div class="hero" id="hero" aria-hidden="true"></div>
       <button class="btn pri big" id="playJourney">Play</button>
-      <span class="hchip" id="homeHearts" hidden></span>
-      <button class="endless" id="playEndless" hidden></button>
-      <button class="daily" id="playDaily" hidden>
-        <span class="dhead"><span id="dIcon"></span><b id="dTitle">Daily puzzle</b><span class="dstars" id="dStars"></span></span>
-        <span class="dgoal" id="dGoal">Building today's puzzle…</span>
-        <span class="dcta" id="dCta"></span>
-        <span class="dstreak" id="dStreak"></span>
-      </button>
-      <div class="stats" id="homeStats"></div>
-      <div class="collection" id="collection" aria-label="Your tiles"></div>
-      <div class="homelinks">
-        <button class="link plain" id="homeHow">How to play</button>
-        <button class="link plain" id="homeSound" aria-pressed="false">Sound on</button>
-        <button class="link plain" id="homeMusic" aria-pressed="false">Music on</button>
-        <button class="link plain" id="homeThemes">Themes</button>
+      <div class="homerow">
+        <button class="modecard" id="playDaily" hidden><span id="dIcon"></span><b id="dTitle">Daily</b><small id="dSub"></small></button>
+        <button class="modecard dark" id="playEndless" hidden></button>
       </div>
-      <p class="note">Early build. Ads are placeholders showing where an optional rewarded video will go.</p>
     </div>
   </section>
 
@@ -215,6 +206,24 @@
       <p class="sub">Unlock new colours from star chests.</p>
       <div class="themelist" id="thList"></div>
       <button class="btn sec" id="thClose">Done</button>
+    </div>
+  </div>
+
+  <!-- Home settings: everything that isn't "play" lives here -->
+  <div class="overlay" id="settings" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+      <h2 id="stTitle">Settings</h2>
+      <div class="collection" id="collection" aria-label="Your tiles"></div>
+      <div class="stlist">
+        <button class="btn sec" id="homeHow">How to play</button>
+        <button class="btn sec" id="homeThemes">Tile themes</button>
+        <div class="row">
+          <button class="btn sec" id="homeSound" aria-pressed="false">Sound on</button>
+          <button class="btn sec" id="homeMusic" aria-pressed="false">Music on</button>
+        </div>
+      </div>
+      <p class="note">Early build. Ads are placeholders showing where an optional rewarded video will go.</p>
+      <button class="btn pri" id="stClose">Done</button>
     </div>
   </div>
 

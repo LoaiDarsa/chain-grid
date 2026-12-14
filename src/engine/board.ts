@@ -8,7 +8,8 @@
  * Rule: when a tile lands (placed or swapped), if it is part of a connected
  * group (up/down/left/right) of MIN_GROUP+ equal tiles, the whole group merges
  * into ONE tile of value+1 where it landed. That can chain. Every merge smashes
- * the rocks touching the square where the merged tile lands.
+ * the rocks touching any of the merging tiles (players expect "merge next to a rock"
+ * to break it, wherever the new tile lands).
  */
 export const START_SIZE = 5;
 export const MIN_GROUP = 3;
@@ -122,7 +123,7 @@ export function resolveAt(board: Board, at: number, opts: ResolveOptions = {}): 
     if (group.length < MIN_GROUP) break;
     const from = next[at];
     const to = from + (opts.bigJump && group.length >= 4 ? 2 : 1);
-    const smashed = neighbors(at, size)
+    const smashed = [...new Set(group.flatMap((cell) => neighbors(cell, size)))]
       .filter((n) => next[n] === ROCK)
       .sort((a, b) => a - b);
     for (const cell of group) next[cell] = 0;

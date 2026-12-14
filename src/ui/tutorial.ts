@@ -44,7 +44,7 @@ const CARDS: Card[] = [
   },
   {
     title: "Rocks come in waves",
-    text: "Calm, Build-up, Rush, Breather, and again a bit harder. Rocks creep in from the edges; a red square shows where the next one lands. Merge right next to a rock to smash it. Board full = game over.",
+    text: "Calm, Build-up, Rush, Breather, and again a bit harder. Rocks creep in from the edges; a red square shows where the next one lands. Any merge that touches a rock smashes it. Board full = game over.",
     now: 1,
     before: [".#.", "1.1", "..w"],
     tap: [1, 1],

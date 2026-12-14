@@ -2,6 +2,24 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Rocks break when any merging tile touches them; harder start; simpler home
+- Ask (Loai, Dec 14): "In level 15 the rock was not breaking", "is it normal to be this easy until level 16?",
+  "the main page is too messy with info. Make it simpler."
+- Rock cause: not a code error but the rule. Only rocks touching the square where the merged tile lands broke.
+  On level 15, 5 of the first moves merged a tile sitting right next to a rock and the rock stayed, which looks
+  broken and contradicts our own "merge right next to a rock" text. Change: any rock touching any tile of the
+  merging group breaks (engine `resolveAt` and the C builder). Test added with the exact level 15 board.
+- Endless effect (`npm run sim`): rocks are easier, so games run longer. Casual median 133 → 149 moves, good
+  183 → 241; danger moments 11% → 12% casual, 7% → 6% good. Kept for now.
+  Revisit if real Endless runs feel too long; the rock pacing is the lever.
+- Easy start: the greedy test bot can't plan ahead, so its win targets were too generous for a person who sees the
+  whole queue, and world 1 had no Hard level (level 15 was the first). Change: world 1's 9th level is Hard
+  (Super Hard still waits for world 3), easy levels aim for 64–74% bot wins (was 68–82%), medium 40–54% (was 42–62%).
+  Hand-made teaching levels 1, 2, 11 and 21 unchanged. All 200 levels rebuilt (160 changed) and re-verified.
+  Stars already earned stay.
+- Home: one Play button (with the next level), two small cards (Daily, Endless), hearts and a settings button on
+  top. Collection, how to play, themes, sound and music moved into Settings. Tagline and demo only on a first visit.
+
 ## 2026-12-14: Same difficulty pass for levels 61–90 (first three Summit worlds)
 - Ask (Loai, Dec 14): smooth levels 61 to 90.
 - Measured before: 3 stars random again (61, 62, 63, 65, 66, 72, 80, 82, 88, 89, 90 at 0–3%; 68 at 53%, 75 at 26% for a

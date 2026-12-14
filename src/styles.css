@@ -248,29 +248,11 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .hero .mini { --cell: 52px; }
 .btn.big { font: 600 24px/1 Fredoka, sans-serif; min-height: 62px; border-radius: 20px; box-shadow: 0 6px 0 var(--acc-dark); max-width: 340px; }
 .btn.big small { display: block; font: 800 13px/1.3 Nunito, sans-serif; opacity: .9; margin-top: 4px; }
-.daily { width: 100%; max-width: 340px; border: 0; border-radius: 20px; background: var(--card); box-shadow: 0 4px 0 color-mix(in srgb, var(--soft), transparent 70%); padding: 12px 14px; display: grid; gap: 4px; text-align: left; }
-.daily[hidden] { display: none; }
-.daily:hover { box-shadow: 0 4px 0 var(--acc); }
-.dhead { display: flex; align-items: center; gap: 8px; }
-.dhead b { font: 600 18px/1.1 Fredoka, sans-serif; flex: 1; }
-.dstars { display: inline-flex; gap: 1px; }
-.dstars .ico { width: 20px; height: 20px; }
-.dstars .off { filter: grayscale(1); opacity: .25; }
-.dgoal { display: flex; align-items: center; gap: 6px; color: var(--soft); font-weight: 800; font-size: 14px; }
-.dgoal .ico { width: 20px; height: 20px; }
-.dcta { color: var(--acc); font-weight: 800; font-size: 14px; }
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 340px; }
-.stats:empty { display: none; }
-.stat { background: var(--card); border-radius: 16px; padding: 9px 6px; display: grid; gap: 2px; justify-items: center; box-shadow: 0 2px 0 rgba(0,0,0,.06); }
-.stat b { font: 600 21px/1 Fredoka, sans-serif; display: inline-flex; align-items: center; gap: 3px; }
-.stat b .ico { width: 21px; height: 21px; }
-.stat small { font-size: 12px; color: var(--soft); font-weight: 800; }
 .collection { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 340px; }
 .collection:empty { display: none; }
 .collection span { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; font: 600 15px/1 Fredoka, sans-serif; color: var(--tile-ink); box-shadow: inset 0 -3px 0 rgba(0,0,0,.15); }
 .collection span.locked { background: color-mix(in srgb, var(--soft), transparent 80%); color: color-mix(in srgb, var(--soft), transparent 30%); box-shadow: none; }
 .collection span.locked .ico { width: 60%; height: 60%; }
-.homelinks { display: flex; gap: 18px; }
 .link.plain { font-size: 15px; }
 
 /* ---------- Mini boards (tutorial + home) ---------- */
@@ -303,12 +285,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .console.fever .board { background: linear-gradient(0deg, rgba(255,110,40,.35), rgba(0,0,0,.28) 60%); }
 .combo.fever { background: linear-gradient(90deg, #ff4f4f, #ffab52); padding-right: 9px; animation: bump .5s ease-in-out infinite alternate; }
 
-/* ---------- Home: Endless button ---------- */
-.endless { width: 100%; max-width: 340px; min-height: 54px; border: 0; border-radius: 18px; background: var(--shell); color: #f5eafd; display: flex; align-items: center; gap: 10px; padding: 8px 16px; text-align: left; box-shadow: 0 4px 0 var(--base); }
-.endless[hidden] { display: none; }
-.endless .ico { width: 26px; height: 26px; }
-.endless span { font: 600 18px/1.1 Fredoka, sans-serif; }
-.endless small { display: block; font: 700 12px/1.3 Nunito, sans-serif; opacity: .75; }
 .btn.big small .ico { width: 14px; height: 14px; vertical-align: -2px; }
 
 /* ---------- Journey map ---------- */
@@ -431,8 +407,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .bigstars span.land { animation: starLand .45s cubic-bezier(.3,1.6,.6,1) both; }
 @keyframes starLand { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
 #pdShareOut[hidden] { display: none; }
-.dstreak { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; color: var(--soft); }
-.dstreak:empty, .stats:empty { display: none; }
 
 /* ---------- Goal card before a level, goal progress on a fail ---------- */
 .goalcard { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; text-align: left; }
@@ -462,3 +436,23 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .witip { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 6px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, #ffd84d, transparent 80%); text-align: left; font-weight: 700; font-size: 14px; line-height: 1.35; }
 .witip:empty { display: none; }
 .witip .ico { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+
+/* Home, Dec 14: hearts + settings on top, one Play button, two small mode cards. */
+.hometop { width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+.hometop .hchip[hidden] { visibility: hidden; display: inline-flex; }
+.hometop .iconbtn { background: var(--shell); margin-left: auto; --gear-hole: var(--shell); }
+.homein .tag[hidden], .homein .hero[hidden] { display: none; }
+#playJourney small { display: block; font: 700 14px/1.2 Nunito, sans-serif; opacity: .85; }
+.homerow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 340px; }
+.homerow:not(:has(.modecard:not([hidden]))) { display: none; }
+.modecard { border: 0; border-radius: 18px; background: var(--card); color: var(--ink); padding: 12px 8px; display: grid; justify-items: center; gap: 3px; box-shadow: 0 4px 0 color-mix(in srgb, var(--soft), transparent 70%); }
+.modecard[hidden] { display: none; }
+.modecard .ico { width: 26px; height: 26px; }
+.modecard b { font: 600 18px/1.1 Fredoka, sans-serif; }
+.modecard small { display: inline-flex; align-items: center; gap: 3px; min-height: 18px; font-weight: 800; font-size: 13px; color: var(--soft); }
+.modecard small .ico { width: 14px; height: 14px; }
+.modecard.dark { background: var(--shell); color: #f5eafd; box-shadow: 0 4px 0 var(--base); }
+.modecard.dark small { color: #f5eafd; opacity: .75; }
+#settings .stlist { display: grid; gap: 10px; width: 100%; }
+#settings .collection { margin: 4px 0 8px; }
+.modecard small .off { filter: grayscale(1); opacity: .3; }

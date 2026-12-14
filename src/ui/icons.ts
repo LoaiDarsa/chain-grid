@@ -87,6 +87,8 @@ const PATHS = {
     <path d="M5 13h13a8 8 0 0 1 0 16h-4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>`,
   restart: `<path d="M26 16a10 10 0 1 1-3-7.1" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
     <path d="M24 3v6.5h-6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  gear: `<path d="M13.6 3h4.8l.7 3.4 2.3 1 2.9-1.9 3.4 3.4-1.9 2.9 1 2.3 3.4.7v4.8l-3.4.7-1 2.3 1.9 2.9-3.4 3.4-2.9-1.9-2.3 1-.7 3.4h-4.8l-.7-3.4-2.3-1-2.9 1.9-3.4-3.4 1.9-2.9-1-2.3L3 18.4v-4.8l3.4-.7 1-2.3-1.9-2.9 3.4-3.4 2.9 1.9 2.3-1z" fill="currentColor"/>
+    <circle cx="16" cy="16" r="4.6" fill="var(--gear-hole, #3b1f4d)"/>`,
   home: `<path d="M4 15L16 4l12 11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M8 13v14h16V13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>`,
   calendar: `<rect x="4" y="6" width="24" height="22" rx="4" fill="#fff" stroke="${L}" stroke-width="2"/>

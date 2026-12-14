@@ -14,7 +14,7 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   at the placed cell; merges can chain. Board full = game over.
 - Pacing (Endless): waves of Calm → Build-up → Rush → Breather, each wave tougher (`src/engine/dealer.ts`).
   Rocks follow the rock rule: first empty square, outer ring first, clockwise from a seeded corner; a ghost rock +
-  countdown shows where. A merge smashes rocks touching its landing square. Danger mode at ≤5 empty squares.
+  countdown shows where. A merge smashes every rock touching any of its merging tiles. Danger mode at ≤5 empty squares.
 - Growth and choices: the board grows 5×5 → 6×6 (wave 2) → 7×7 (wave 4); each growth offers 3 perks (pick 1).
 - Tools charge from actions (Hammer ← rocks smashed, Bomb ← chains, Swap ← merges; Swap trades two neighbours).
   Supernova wipes the board for value² points, charged by merges/chains/Combos, costlier each use.
@@ -31,7 +31,7 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 - Hearts (`src/engine/lives.ts`): 5, lose one on fail / restart / leave after a move, +1 per 20 min, opt-in ad +1,
   never sold. No undo in puzzles. Star chests (`src/engine/chests.ts`): every 30 chest stars (Hard ×2, Super Hard ×3),
   fixed reward cycle incl. tile themes.
-- Screens: Home (Journey button, Endless, daily card with day streak, collection) · Journey map → goal card → focused game screen (console only) with a pause menu
+- Screens: Home (Play button, Daily + Endless cards, hearts, Settings with collection/how to play/themes/sound) · Journey map → goal card → focused game screen (console only) with a pause menu
   (Restart, Home, How to play, Sound, Guide, fair-dealer schedule). Tutorial = before/after mini boards.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
   everywhere. Add new UI only when it earns its space.

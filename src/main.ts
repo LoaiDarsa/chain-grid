@@ -147,7 +147,7 @@ async function flyIcon(name: IconName, from: DOMRect, toEl: HTMLElement) {
 }
 
 function showOnly(el: HTMLElement | null) {
-  for (const id of ["over", "pdone", "perk", "pause", "how", "worldIntro", "pfail", "confirm", "nohearts", "chest", "themes"]) $(id).hidden = $(id) !== el;
+  for (const id of ["over", "pdone", "perk", "pause", "how", "worldIntro", "pfail", "confirm", "nohearts", "chest", "themes", "settings"]) $(id).hidden = $(id) !== el;
 }
 
 function setMode(m: Mode) {
@@ -1369,7 +1369,7 @@ function showMap() {
    ===================================================================== */
 
 const GUIDE: Array<[IconName, string, string]> = [
-  ["rock", "Rock", "Blocks a square. Merge right next to it to smash it."],
+  ["rock", "Rock", "Blocks a square. Any merge that touches it smashes it."],
   ["warn", "Ghost rock", "A rock lands here soon. The badge counts the moves left."],
   ["flame", "Combo", "Merge on moves in a row for up to ×3 points."],
   ["hammer", "Hammer", "Smash one rock or tile. Charges when you smash rocks."],
@@ -1487,7 +1487,7 @@ $("hero").append(hero);
 let heroTimer = 0;
 function runHero(k = 0) {
   clearTimeout(heroTimer);
-  if (homeEl.hidden) return;
+  if (homeEl.hidden || $("hero").hidden) return;
   if (reduced()) {
     paintMini(hero, HERO_FRAMES[3][0]);
     return;
@@ -1518,46 +1518,36 @@ function renderCollection() {
 function renderHome() {
   const endlessInProgress = !!state && !state.over && state.moves > 0;
   const jstars = journeyStars();
-  const { total, next } = journeyProgress(jstars);
+  const { next } = journeyProgress(jstars);
   const firstVisit = best === 0 && !solvedDays().length && !endlessInProgress && !dayRecord().attempts && next === 1;
 
-  // Journey: the main button.
+  // Home is just: hearts, Play, and two small cards (Loai, Dec 14: "too messy with info").
+  // Everything else (collection, how to play, sound, themes) is behind the settings button.
   const jp = $("playJourney");
-  const world = worldOf(next);
-  jp.innerHTML = firstVisit ? "Play" : `Journey · Level ${next}<small>${world.name} · ${icon("star", 14)} ${total} stars</small>`;
+  jp.innerHTML = firstVisit ? "Play" : `Play<small>Level ${next}</small>`;
   $("homeHearts").hidden = firstVisit;
+  $("homeTag").hidden = !firstVisit;
+  $("hero").hidden = !firstVisit;
   renderHearts();
   const play = $("playEndless");
   play.hidden = firstVisit;
-  play.innerHTML = endlessInProgress
-    ? `${icon("bolt", 22)}<span>Continue Endless<small>${state.score} points</small></span>`
-    : `${icon("bolt", 22)}<span>Endless<small>${best ? `Best ${best}` : "Survive the rock waves"}</small></span>`;
+  play.innerHTML = `${icon("bolt", 26)}<b>Endless</b><small>${endlessInProgress ? "Continue" : best ? `Best ${best}` : "Rock waves"}</small>`;
 
-  // Daily puzzle card.
   const daily = $("playDaily");
   daily.hidden = firstVisit;
-  const n = dailyNumber(today());
   $("dIcon").innerHTML = icon("calendar", 26);
-  $("dTitle").textContent = `Daily puzzle #${n}`;
+  $("dTitle").textContent = "Daily";
   const rec = dayRecord();
-  $("dStars").innerHTML = rec.solved ? starRow(rec.stars, 20) : "";
-  if (puzzle?.seed === dailySeed(today())) {
-    $("dGoal").innerHTML = `${icon(GOAL_ICON[puzzle.goals[0].kind], 20)}${goalText(puzzle.goals[0])} · ${TIER_NAME[puzzle.tier]}`;
-  } else $("dGoal").textContent = "Building today's puzzle…";
   const inProgress = pz && pzKind.kind === "daily" && pz.puzzle.seed === dailySeed(today()) && pz.history.length > 0 && !pz.solved;
-  $("dCta").textContent = rec.solved
-    ? `Solved in ${rec.moves} · next puzzle in ${untilTomorrow()}`
-    : inProgress
-      ? "Continue →"
-      : "Same puzzle for everyone today. Solve it →";
-
-  // No separate stats row (Loai: keep it simple). Stars are on the Journey button, the
-  // tile collection speaks for itself, and the day streak lives on the Daily card.
   const streak = currentDayStreak();
-  $("homeStats").innerHTML = "";
-  $("dStreak").innerHTML = streak > 1 ? `${icon("flame", 16)}${streak} days in a row` : "";
-  if (firstVisit) $("collection").innerHTML = "";
-  else renderCollection();
+  $("dSub").innerHTML = rec.solved
+    ? starRow(rec.stars, 16)
+    : inProgress
+      ? "Continue"
+      : streak > 1
+        ? `${icon("flame", 14)}${streak} days`
+        : "New today";
+  renderCollection();
   $("homeSound").textContent = muted ? "Sound off" : "Sound on";
   $("homeSound").setAttribute("aria-pressed", String(muted));
   $("homeMusic").textContent = music ? "Music on" : "Music off";
@@ -1652,6 +1642,12 @@ $("resume").addEventListener("click", resume);
 $("restart").addEventListener("click", () => (mode === "endless" ? startEndless() : puzzleRestart()));
 $("pauseThemes").addEventListener("click", showThemes);
 $("homeThemes").addEventListener("click", showThemes);
+$("homeMenu").innerHTML = icon("gear", 24);
+$("homeMenu").addEventListener("click", () => {
+  renderHome();
+  showOnly($("settings"));
+});
+$("stClose").addEventListener("click", () => showOnly(null));
 $("thList").addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>(".theme");
   if (!b || b.hasAttribute("disabled")) return;

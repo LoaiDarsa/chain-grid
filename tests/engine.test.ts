@@ -269,6 +269,20 @@ describe("rocks", () => {
     expect(r.points).toBe(2 * 3 * 10 + 2 * ROCK_POINTS);
   });
 
+  it("break when they touch ANY merging tile, not only the square where it lands (Loai, level 15)", () => {
+    // The 1 lands at 11; the middle of the group (12) sits right above the rock at 17.
+    const b = board([".....", ".....", "..11.", "..#..", "....."]);
+    const r = placeAndResolve(b, 11, 1);
+    expect(r.steps[0].at).toBe(11);
+    expect(r.steps[0].smashed).toEqual([17]);
+    // the exact level 15 move: a 3 at 15 merges with 10, 16 and 20; 16 touches the rock at 17
+    const l15 = [0, 1, 1, 3, 0, 0, ROCK, 0, ROCK, 0, 3, 1, 1, 0, 0, 0, 3, ROCK, 0, 0, 3, 0, 3, 0, 0];
+    expect(placeAndResolve(l15, 15, 3).steps[0].smashed).toEqual([17]);
+    // a rock touching two merging tiles breaks once
+    const twice = board([".....", ".1#..", ".1...", "..1..", "....."]);
+    expect(placeAndResolve(twice, 12, 1).steps[0].smashed).toEqual([7]);
+  });
+
   it("follow the rock rule: outer ring first, clockwise from a corner, every square once", () => {
     for (const size of [5, 6, 7]) {
       for (let corner = 0; corner < 4; corner++) {
@@ -711,8 +725,9 @@ describe("journey levels", () => {
     });
   });
 
-  it("follows each world's rhythm, with Hard levels from world 2 and Super Hard from world 3", () => {
-    expect(Array.from({ length: 10 }, (_, k) => labelOf(k + 1))).not.toContain("hard");
+  it("follows each world's rhythm: one Hard level in world 1, more from world 2, Super Hard from world 3", () => {
+    // World 1 builds up to one Hard level (9), so the start isn't a long flat stretch (Loai, Dec 14).
+    expect(Array.from({ length: 10 }, (_, k) => labelOf(k + 1))).toEqual([...Array(8).fill("normal"), "hard", "normal"]);
     expect(labelOf(15)).toBe("hard");
     expect(labelOf(19)).toBe("hard");
     expect(labelOf(29)).toBe("superhard");

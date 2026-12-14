@@ -88,7 +88,8 @@ static Res place(Board *b, int at, int tile) {
     int n = group(b, at, g);
     if (n < 3) break;
     int to = b->c[at] + 1;
-    for (int k = 0; k < nnb[at]; k++) if (b->c[nbr[at][k]] == ROCK) { b->c[nbr[at][k]] = 0; r.smashed++; }
+    /* rocks touching any merging tile break (each once: it becomes empty) */
+    for (int k = 0; k < n; k++) for (int j = 0; j < nnb[g[k]]; j++) if (b->c[nbr[g[k]][j]] == ROCK) { b->c[nbr[g[k]][j]] = 0; r.smashed++; }
     for (int k = 0; k < n; k++) b->c[g[k]] = 0;
     b->c[at] = (int8_t)to;
     r.steps++;
@@ -208,7 +209,7 @@ static int parked(const Board *start, const int *q, const int8_t *sol, int n, in
       int k = group(&b, at, g);
       if (k < 3) break;
       int to = b.c[at] + 1;
-      for (int j = 0; j < nnb[at]; j++) if (b.c[nbr[at][j]] == ROCK) b.c[nbr[at][j]] = 0;
+      for (int i = 0; i < k; i++) for (int j = 0; j < nnb[g[i]]; j++) if (b.c[nbr[g[i]][j]] == ROCK) b.c[nbr[g[i]][j]] = 0;
       for (int j = 0; j < k; j++) { if (origin[g[j]] >= 0) used[origin[g[j]]] = 1; origin[g[j]] = -1; b.c[g[j]] = 0; }
       b.c[at] = (int8_t)to;
       steps++;

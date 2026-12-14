@@ -68,9 +68,9 @@ const RHYTHM: Slot[] = ["intro", "easy", "easy", "medium", "hard", "breather", "
 export function slotOf(level: number): Slot {
   const w = Math.floor((level - 1) / LEVELS_PER_WORLD);
   const slot = RHYTHM[stepInWorld(level)];
-  // Players meet the first Hard level in world 2 and the first Super Hard in world 3.
-  if (w === 0 && (slot === "hard" || slot === "superhard")) return "medium";
-  if (w === 1 && slot === "superhard") return "hard";
+  // World 1 builds up to one Hard level (its 9th); Super Hard waits for world 3.
+  if (w === 0 && slot === "hard") return "medium";
+  if (w <= 1 && slot === "superhard") return "hard";
   return slot;
 }
 
@@ -106,8 +106,10 @@ export interface LevelPlan {
 
 const TARGET: Record<Slot, (w: number) => number> = {
   intro: () => 0.92,
-  easy: (w) => Math.max(0.68, 0.82 - 0.01 * w),
-  medium: (w) => Math.max(0.42, 0.62 - 0.015 * w),
+  // Dec 14: easy and medium lowered (were 0.82 and 0.62 at the start). The simulated player can't plan ahead,
+  // so a person who reads the whole queue found levels 1-14 far too easy.
+  easy: (w) => Math.max(0.64, 0.74 - 0.01 * w),
+  medium: (w) => Math.max(0.4, 0.54 - 0.015 * w),
   hard: (w) => Math.max(0.22, 0.36 - 0.01 * w),
   breather: () => 0.86,
   superhard: (w) => Math.max(0.1, 0.2 - 0.006 * w),

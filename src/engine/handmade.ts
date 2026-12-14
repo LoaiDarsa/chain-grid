@@ -45,7 +45,7 @@ export const HANDMADE: HandmadeLevel[] = [
   },
   {
     level: 11,
-    lesson: "Rocks break when a merge lands right next to them. Two symmetric merges, two rocks.",
+    lesson: "Rocks break when any merging tile touches them. Two merges, two rocks.",
     picture: [
       "..#..",
       ".1.1.",

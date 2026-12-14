@@ -105,7 +105,7 @@ function heuristic(goals: PuzzleGoal[], done: boolean[], board: Board): number {
     }
     if (goal.kind === "rocks") {
       h -= board.filter((v) => v === ROCK).length * 60;
-      // Room next to a rock means a merge can land there and smash it.
+      // Room next to a rock means a merging tile can sit there and smash it.
       for (let i = 0; i < board.length; i++) {
         if (board[i] !== ROCK) continue;
         for (const j of neighbors(i, n)) if (board[j] === 0) h += 1;
