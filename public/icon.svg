@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Chain Grid</title>
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff6c2" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#ffd84d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- console -->
+  <rect width="512" height="512" rx="116" fill="#3b1c4f"/>
+  <rect x="10" y="8" width="492" height="492" rx="108" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="6"/>
+  <!-- board -->
+  <rect x="56" y="56" width="400" height="400" rx="70" fill="#22102d"/>
+  <!-- three mint 1s -->
+  <g>
+    <rect x="80" y="80" width="168" height="168" rx="40" fill="#7be0b5"/>
+    <rect x="80" y="214" width="168" height="34" rx="17" fill="#000" fill-opacity=".16"/>
+    <rect x="264" y="80" width="168" height="168" rx="40" fill="#7be0b5"/>
+    <rect x="264" y="214" width="168" height="34" rx="17" fill="#000" fill-opacity=".16"/>
+    <rect x="80" y="264" width="168" height="168" rx="40" fill="#7be0b5"/>
+    <rect x="80" y="398" width="168" height="34" rx="17" fill="#000" fill-opacity=".16"/>
+  </g>
+  <g fill="none" stroke="#2a1536" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 136l18-16v84"/>
+    <path d="M334 136l18-16v84"/>
+    <path d="M150 320l18-16v84"/>
+  </g>
+  <!-- the merged gold 2 -->
+  <circle cx="348" cy="348" r="124" fill="url(#glow)"/>
+  <rect x="264" y="264" width="168" height="168" rx="40" fill="#ffd84d"/>
+  <rect x="264" y="398" width="168" height="34" rx="17" fill="#000" fill-opacity=".14"/>
+  <rect x="280" y="276" width="70" height="16" rx="8" fill="#fff" fill-opacity=".55"/>
+  <path d="M322 324c4-18 18-26 32-26 16 0 28 11 28 26 0 26-40 38-60 66h62" fill="none" stroke="#2a1536" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- spark -->
+  <path d="M440 236l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="#fff6c2"/>
+</svg>

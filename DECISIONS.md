@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Game icon (browser tab, home screen, install)
+- Ask (Loai): put an icon for the game.
+- Icon: the purple console with three mint "1" tiles and a glowing gold "2", the core rule (three merge into one
+  bigger tile) in one picture. Readable down to 16px. Files in `public/`: icon.svg (source), favicon.ico
+  (16/32/64), apple-touch-icon.png (180), icon-192/512.png, manifest.webmanifest (installable, standalone).
+- It is a working icon: it gets redrawn if the game gets its final name and theme (ROADMAP, Milestone 2).
+
 ## 2026-12-14: Game dashboard (KPIs, charts, tables) replaces the control panel as the place to follow the game
 - Ask (Loai): the control panel was too messy; he wants a dashboard with KPIs, lists, tables and charts to understand
   what is going on with the game.
