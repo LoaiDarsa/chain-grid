@@ -15,9 +15,10 @@
  * The merge rules mirror src/engine/board.ts exactly; the TypeScript build
  * step replays every solution with the real engine to make sure.
  *
- * Input line:  level size kinds parLo parHi spare maxStart density rocks chain shape target needFinale seed
+ * Input line:  level size kinds parLo parHi spare maxStart density rocks chain shape target needFinale seed target3
+ *   target3: wanted 3-star rate of the simulated player (-1 = not targeted)
  *   kinds: string of r (smash rocks), m (make N), c (chain N), ? (any) e.g. "m", "rm", "?"
- * Output line: level par success finale goals | board | queue | solution
+ * Output line: level par success finale ngoals star3 goals | board | queue | solution
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -220,7 +221,8 @@ static int parked(const Board *start, const int *q, const int8_t *sol, int n, in
 }
 
 /* ---------- simulated player: greedy-ish with noise, many attempts ---------- */
-static double playout(const Board *start, const int *q, int qn) {
+/* Returns the number of moves a win took, or 0 for a loss. */
+static int playout(const Board *start, const int *q, int qn) {
   Board b = *start;
   int done = 0;
   for (int d = 0; d < qn; d++) {
@@ -248,7 +250,7 @@ static double playout(const Board *start, const int *q, int qn) {
     if (bat < 0) return 0;
     Res r = place(&b, bat, q[d]);
     done = mark(done, &b, &r);
-    if (alldone(done)) return 1;
+    if (alldone(done)) return d + 1;
     if (!hasEmpty(&b)) return 0;
   }
   return 0;
@@ -270,7 +272,7 @@ static int shapeVoid(int shape, int i) {
 
 typedef struct {
   int level, size, parLo, parHi, spare, maxStart, rocks, chain, shape, needFinale;
-  double density, target; char kinds[4]; uint32_t seed;
+  double density, target, target3; char kinds[4]; uint32_t seed;
 } Spec;
 
 static int okRock(const Board *b, int c) {
@@ -340,15 +342,19 @@ int main(void) {
   char line[512];
   while (fgets(line, sizeof line, stdin)) {
     Spec s;
-    if (sscanf(line, "%d %d %3s %d %d %d %d %lf %d %d %d %lf %d %u", &s.level, &s.size, s.kinds, &s.parLo, &s.parHi, &s.spare,
-               &s.maxStart, &s.density, &s.rocks, &s.chain, &s.shape, &s.target, &s.needFinale, &s.seed) != 14) continue;
+    if (sscanf(line, "%d %d %3s %d %d %d %d %lf %d %d %d %lf %d %u %lf", &s.level, &s.size, s.kinds, &s.parLo, &s.parHi, &s.spare,
+               &s.maxStart, &s.density, &s.rocks, &s.chain, &s.shape, &s.target, &s.needFinale, &s.seed, &s.target3) != 15) continue;
+    /* target3 < 0: only the win rate is targeted (the original builder, kept for levels not yet tuned for stars) */
+    int stars = s.target3 >= 0;
+    double good = stars ? 0.07 : 0.04;
+    int maxAttempts = stars ? 12000 : 4000;
     setup(s.size);
     rs = s.seed;
     double bestScore = 1e9;
     Board bestB; int bestQ[MAXQ], bestQn = 0, bestPar = 0, bestFin = 0; int8_t bestSol[MAXQ];
-    Goal bestG[MAXG]; int bestNg = 0; double bestSucc = 0;
+    Goal bestG[MAXG]; int bestNg = 0; double bestSucc = 0, bestSucc3 = 0;
     int found = 0;
-    for (int attempt = 0; attempt < 4000 && !(found >= 12 && bestScore < 0.04); attempt++) {
+    for (int attempt = 0; attempt < maxAttempts && !(found >= 12 && bestScore < good); attempt++) {
       Board b; int q[MAXQ], qn;
       candidate(&s, &b, q, &qn);
       int8_t sol[MAXQ];
@@ -365,21 +371,22 @@ int main(void) {
       if (s.needFinale && fin < 2) continue;
       /* difficulty: simulated attempts */
       uint32_t keep = rs;
-      int wins = 0, tries = 400;
-      for (int t = 0; t < tries; t++) wins += (int)playout(&b, q, qn);
+      int wins = 0, threes = 0, tries = 400;
+      for (int t = 0; t < tries; t++) { int m = playout(&b, q, qn); wins += m > 0; threes += m > 0 && m <= par; }
       rs = keep;
-      double succ = (double)wins / tries;
+      double succ = (double)wins / tries, succ3 = (double)threes / tries;
       found++;
-      double score = fabs(succ - s.target) + (fin >= 2 ? 0 : 0.03);
+      /* Stars matter as much as winning: a breather should give 3 stars often, a Hard level rarely. */
+      double score = fabs(succ - s.target) + (stars ? 0.8 * fabs(succ3 - s.target3) : 0) + (fin >= 2 ? 0 : 0.03);
       /* Before keeping it, make sure par really is the minimum with a much wider search. */
       if (score < bestScore) { int8_t tmp[MAXQ]; if (solve(&b, q, par - 1, 1200, tmp)) { found--; continue; } }
       if (score < bestScore) {
         bestScore = score; bestB = b; memcpy(bestQ, q, sizeof q); bestQn = qn; bestPar = par; bestFin = fin;
-        memcpy(bestSol, sol, MAXQ); memcpy(bestG, goals, sizeof goals); bestNg = ngoals; bestSucc = succ;
+        memcpy(bestSol, sol, MAXQ); memcpy(bestG, goals, sizeof goals); bestNg = ngoals; bestSucc = succ; bestSucc3 = succ3;
       }
     }
     if (!found) { printf("%d FAIL\n", s.level); fflush(stdout); continue; }
-    printf("%d %d %.3f %d %d", s.level, bestPar, bestSucc, bestFin, bestNg);
+    printf("%d %d %.3f %d %d %.3f", s.level, bestPar, bestSucc, bestFin, bestNg, bestSucc3);
     for (int k = 0; k < bestNg; k++) printf(" %d:%d", bestG[k].kind, bestG[k].val);
     printf(" |");
     for (int i = 0; i < NN; i++) printf("%s%d", i ? "," : " ", bestB.c[i]);

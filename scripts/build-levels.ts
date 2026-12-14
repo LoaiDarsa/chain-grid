@@ -58,7 +58,7 @@ for (let L = 1; L <= TOTAL_LEVELS; L++) {
   if (handmade.has(L)) continue;
   const p = levelPlan(L);
   const kinds = p.kinds.map((k) => (k ? KIND[k] : "?")).join("");
-  specs.push([L, p.size, kinds, p.par[0], p.par[1], p.spare, p.maxStart, p.density.toFixed(3), p.rocks, p.chain, p.shape, p.target.toFixed(3), p.finale ? 1 : 0, p.seed].join(" "));
+  specs.push([L, p.size, kinds, p.par[0], p.par[1], p.spare, p.maxStart, p.density.toFixed(3), p.rocks, p.chain, p.shape, p.target.toFixed(3), p.finale ? 1 : 0, p.seed, p.target3.toFixed(3)].join(" "));
 }
 const t0 = performance.now();
 const run = (lines: string[]) =>
@@ -83,7 +83,7 @@ const GOAL = ["rocks", "make", "chain"] as const;
 for (const line of outputs.join("").split("\n").filter(Boolean)) {
   if (line.includes("FAIL")) throw new Error(`builder found no level for: ${line}`);
   const [head, boardTxt, queueTxt, solTxt] = line.split(" | ");
-  const [L, par, success, finale, ng, ...gs] = head.split(" ");
+  const [L, par, success, finale, ng, star3, ...gs] = head.split(" ");
   const level = Number(L);
   const goals: PuzzleGoal[] = gs.slice(0, Number(ng)).map((g) => {
     const [k, v] = g.split(":").map(Number);
@@ -101,11 +101,11 @@ for (const line of outputs.join("").split("\n").filter(Boolean)) {
     label: labelOf(level),
   };
   levels[level - 1] = verify(level, p);
-  report.push(`${level}\t${slotOf(level)}\tpar ${par}\twin ${Math.round(Number(success) * 100)}%\tfinale ${finale}\t${goalsText(goals)}\t${worldOf(level).name}`);
+  report.push(`${level}\t${slotOf(level)}\tpar ${par}\twin ${Math.round(Number(success) * 100)}%, 3 stars ${Math.round(Number(star3) * 100)}%\tfinale ${finale}\t${goalsText(goals)}\t${worldOf(level).name}`);
 }
 
 for (let L = 1; L <= TOTAL_LEVELS; L++) if (!levels[L - 1]) throw new Error(`level ${L} missing`);
 writeFileSync(new URL("../src/engine/levels.json", import.meta.url), JSON.stringify(levels));
 report.sort((a, b) => parseInt(a) - parseInt(b));
-writeFileSync(new URL("./levelgen/report.tsv", import.meta.url), "level\tslot\tpar\tsimulated win rate\tfinale merges\tgoals\tworld\n" + report.join("\n") + "\n");
+writeFileSync(new URL("./levelgen/report.tsv", import.meta.url), "level\tslot\tpar\tsimulated win / 3 stars\tfinale merges\tgoals\tworld\n" + report.join("\n") + "\n");
 console.log(`done: ${TOTAL_LEVELS} levels in ${Math.round((performance.now() - t0) / 1000)}s, all verified (report: scripts/levelgen/report.tsv)`);

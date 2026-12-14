@@ -97,6 +97,8 @@ export interface LevelPlan {
   shape: number;
   /** Target success rate of the simulated player over 400 attempts. */
   target: number;
+  /** Target 3-star rate of the same player (wins within par), or -1 where only the win rate is targeted. */
+  target3: number;
   /** Must the winning move be a chain? (Super Hard and victory laps end with a bang.) */
   finale: boolean;
   seed: number;
@@ -111,6 +113,23 @@ const TARGET: Record<Slot, (w: number) => number> = {
   superhard: (w) => Math.max(0.1, 0.2 - 0.006 * w),
   victory: () => 0.88,
 };
+
+/**
+ * 3-star rates per slot (Dec 2026 difficulty pass). Before this, only the win rate followed the rhythm and 3 stars
+ * were a lottery: 0-3% on some breathers, 50%+ on some medium levels. Now stars follow the rhythm too:
+ * easy and breather levels give 3 stars often, Hard rarely, Super Hard is the real test.
+ */
+const TARGET3: Record<Slot, (w: number) => number> = {
+  intro: () => 0.55,
+  easy: (w) => 0.45 - 0.05 * w,
+  medium: (w) => 0.22 - 0.03 * w,
+  hard: () => 0.08,
+  breather: () => 0.5,
+  superhard: () => 0.03,
+  victory: () => 0.5,
+};
+/** Levels built with star targets. Later levels keep their original design until they get the same pass. */
+export const STAR_TUNED_UNTIL = 30;
 
 export const levelSeed = (level: number) => (Math.imul(level, 0x9e3779b1) ^ 0x51ed270b) >>> 0;
 
@@ -162,6 +181,7 @@ export function levelPlan(level: number): LevelPlan {
     chain: slot === "superhard" ? 3 : !easyish && !twoGoals && w >= 3 ? 3 : 2,
     shape: w === 0 && k < 3 ? 0 : shapes[seed % shapes.length],
     target: TARGET[slot](w),
+    target3: level <= STAR_TUNED_UNTIL ? TARGET3[slot](w) : -1,
     finale: slot === "superhard" || slot === "victory",
     seed,
   };

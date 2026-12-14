@@ -9,7 +9,8 @@
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run",
     "sim": "vite-node scripts/simulate.ts",
-    "levels": "vite-node scripts/build-levels.ts"
+    "levels": "vite-node scripts/build-levels.ts",
+    "difficulty": "vite-node scripts/difficulty.ts"
   },
   "repository": {
     "type": "git",

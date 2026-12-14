@@ -49,7 +49,7 @@ import {
 } from "../src/engine/game";
 import { offerPerks, PERK_IDS } from "../src/engine/perks";
 import { auditSolution, generatePuzzle, goalMet, goalProgress, soClose, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, starZones, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
-import { isOpen, journeyProgress, labelOf, LEVELS_PER_WORLD, levelPlan, slotOf, TOTAL_LEVELS, worldOf } from "../src/engine/journey";
+import { isOpen, journeyProgress, labelOf, LEVELS_PER_WORLD, levelPlan, slotOf, STAR_TUNED_UNTIL, TOTAL_LEVELS, worldOf } from "../src/engine/journey";
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, REFILL_MS, settle, spendLife } from "../src/engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, THEMES } from "../src/engine/chests";
 import { HANDMADE } from "../src/engine/handmade";
@@ -823,5 +823,22 @@ describe("share text", () => {
     for (const bit of ["Daily #9", "⭐⭐⭐", "Smash every rock", "par 5", "2 tries", "4 days in a row"]) expect(text).toContain(bit);
     expect(shareLevel(12, "Rock Garden", 2, 6, 5, { totalStars: 30 })).toContain("Level 12 ⭐⭐☆");
     expect(shareDaily({ goals: [{ kind: "make", tile: 5 }], par: 4, moves: null, stars: 0, attempts: 3, usedHint: true }, new Date(2026, 11, 9))).toContain("Not solved");
+  });
+});
+
+describe("difficulty curve", () => {
+  it("the early levels have a 3-star target per slot, and it follows the rhythm", () => {
+    for (let level = 1; level <= TOTAL_LEVELS; level++) {
+      const t3 = levelPlan(level).target3;
+      if (level > STAR_TUNED_UNTIL) { expect(t3).toBe(-1); continue; }
+      expect(t3).toBeGreaterThan(0);
+      expect(t3).toBeLessThanOrEqual(levelPlan(level).target);
+    }
+    // breathers and victory laps are easier to 3-star than the medium levels around them
+    for (let w = 0; w < STAR_TUNED_UNTIL / LEVELS_PER_WORLD; w++) {
+      const at = (i: number) => levelPlan(w * LEVELS_PER_WORLD + i).target3;
+      expect(at(6)).toBeGreaterThan(at(7));
+      expect(at(10)).toBeGreaterThan(at(9));
+    }
   });
 });

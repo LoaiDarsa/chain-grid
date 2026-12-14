@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-14: Smoother difficulty for levels 1–30: every slot gets a 3-star target too
+- Ask (Loai, Dec 14): smooth the difficulty.
+- Measured (`npm run difficulty`, 1000 simulated tries per level): win rates already matched the rhythm, but 3-star
+  chances were random. Some easy, breather and victory levels were almost never 3-starrable (levels 4, 6, 10, 12, 16:
+  0–3%), while some medium levels were very easy (level 7: 43%, level 17: 53%). Level 29 (Super Hard) won only 5%.
+- Change: the level builder now aims at a win rate and a 3-star rate per slot (`TARGET3` in `journey.ts`:
+  intro 55%, easy 45%→, medium 22%→, Hard 8%, breather 50%, Super Hard 3%, victory 50%) for levels 1–30
+  (`STAR_TUNED_UNTIL`). Levels 3–30 were rebuilt (hand-made levels unchanged); levels 31–200 are byte-identical.
+- After: breathers and victory laps are 41–54% for 3 stars, medium levels 16–27%, Hard 7%, level 29 wins 19%.
+  Stars already earned on a rebuilt level stay saved but now belong to a new puzzle.
+- Level 21 (hand-made chain lesson) still measures ~42% for the bot, which doesn't plan chains. Instead of changing
+  the lesson, hand-made levels now show their one-line tip on the goal card (it existed but was never shown).
+- Revisit if: real attempt data disagrees with the bot, or when tuning levels 31+.
+
 ## 2026-12-14: Win screen down to one big and two small buttons; game screen says each thing once
 - Ask (Loai, Dec 14): build round 3, the cleaner win and game screens.
 - Comparison: Candy Crush's level win has one main button; Block Blast keeps its screens minimal.

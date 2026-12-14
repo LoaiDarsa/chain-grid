@@ -27,6 +27,7 @@ import {
   type Tool,
 } from "./engine/game";
 import { PERKS, type PerkId } from "./engine/perks";
+import { HANDMADE } from "./engine/handmade";
 import { isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, TOTAL_LEVELS, worldAt, worldOf } from "./engine/journey";
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, settle, spendLife, type Lives } from "./engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, LABEL_WEIGHT, THEMES, type ThemeId } from "./engine/chests";
@@ -1280,6 +1281,8 @@ function openLevel(level: number) {
 }
 
 /** Before every level: what to do and what 3 stars take. A new world's first level opens with that world's intro on the same card. */
+const LESSON = new Map(HANDMADE.map((h) => [h.level, h.lesson]));
+
 function showGoalCard(level: number) {
   const p = pz!.puzzle;
   const label = LABELS[level - 1];
@@ -1295,6 +1298,8 @@ function showGoalCard(level: number) {
   $("wiGoals").innerHTML = p.goals.map((g) => `<li><span class="gicon">${icon(GOAL_ICON[g.kind], 26)}</span><span class="gtxt"><b>${goalText(g)}</b></span></li>`).join("");
   const bestRow = best > 0 ? `<span class="wibest">Your best ${[1, 2, 3].map((k) => `<span class="${k <= best ? "" : "off"}">${icon("star", 16)}</span>`).join("")}</span>` : "";
   $("wiPar").innerHTML = `${[1, 2, 3].map(() => icon("star", 18)).join("")} in ${p.par} moves${bestRow}`;
+  // Teaching levels (hand-made) carry their one-line lesson, the way a tutorial level would.
+  $("wiTip").innerHTML = LESSON.has(level) ? `${icon("bulb", 18)}<span>${LESSON.get(level)}</span>` : "";
   showOnly($("worldIntro"));
   $("wiGo").focus();
 }

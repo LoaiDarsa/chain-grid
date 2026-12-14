@@ -459,3 +459,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 
 /* Win screen: hidden buttons leave the row */
 #pdone .btn[hidden] { display: none; }
+.witip { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 6px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, #ffd84d, transparent 80%); text-align: left; font-weight: 700; font-size: 14px; line-height: 1.35; }
+.witip:empty { display: none; }
+.witip .ico { flex: none; width: 18px; height: 18px; margin-top: 1px; }
