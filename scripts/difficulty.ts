@@ -11,17 +11,20 @@
  * The simulated player mirrors the one in scripts/levelgen/levelgen.c: it prefers merges, smashing rocks and
  * finishing goals, keeps equal tiles together, and has noise so it is good, not perfect.
  */
-import { placeAndResolve, ROCK, VOID, type Board } from "../src/engine/board";
+import { isRock, placeAndResolve, ROCK, ROCK2, VOID, type Board } from "../src/engine/board";
 import { LEVELS_PER_WORLD, levelPlan, slotOf } from "../src/engine/journey";
-import { markGoals, solve, type Puzzle } from "../src/engine/puzzle";
+import { advanceTally, markGoals, solve, tilesOn, type Puzzle } from "../src/engine/puzzle";
 import { nextRandom, type RngState } from "../src/engine/rng";
 import LEVELS from "../src/engine/levels.json";
 
 const levels = LEVELS as Puzzle[];
 
 export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number; rng: RngState } {
+  // Mirror of the C builder's simulated player (scripts/levelgen/levelgen.c, playout), new goals included.
   let board: Board = p.board.slice();
   let done = p.goals.map(() => false);
+  let tally = p.goals.map(() => 0);
+  const glow = p.glow ?? [];
   const n = Math.round(Math.sqrt(board.length));
   const nbrs = (i: number) => {
     const r = Math.floor(i / n), c = i % n, out: number[] = [];
@@ -31,6 +34,8 @@ export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number
     if (c < n - 1) out.push(i + 1);
     return out;
   };
+  const hits = (b: Board) => b.reduce((k, v) => k + (v === ROCK ? 1 : v === ROCK2 ? 2 : 0), 0);
+  const bits = (x: number) => { let k = 0; for (; x; x &= x - 1) k++; return k; };
   const rocksGoal = p.goals.some((g) => g.kind === "rocks");
   for (let d = 0; d < p.queue.length; d++) {
     const tile = p.queue[d];
@@ -38,14 +43,20 @@ export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number
     for (let at = 0; at < board.length; at++) {
       if (board[at] !== 0) continue;
       const r = placeAndResolve(board, at, tile);
-      const nd = markGoals(p.goals, done, r.board, r.steps);
-      const smashed = board.filter((v) => v === ROCK).length - r.board.filter((v) => v === ROCK).length;
+      const t = advanceTally(p.goals, tally, r.steps, glow);
+      const nd = markGoals(p.goals, done, r.board, r.steps, t, glow.length);
+      const smashed = hits(board) - hits(r.board);
       let s = 60 * r.steps.length + 25 * smashed + 300 * nd.filter((x, i) => x && !done[i]).length;
+      p.goals.forEach((g, i) => {
+        if (g.kind === "glow") s += 30 * (bits(t[i]) - bits(tally[i]));
+        if (g.kind === "order") s += 50 * (t[i] - tally[i]);
+        if (g.kind === "clear" && !done[i]) s -= 30 * tilesOn(r.board);
+      });
       let same = 0, rockn = 0, occ = 0;
       for (const k of nbrs(at)) {
         const v = board[k];
         same += v === tile ? 1 : 0;
-        rockn += v === ROCK ? 1 : 0;
+        rockn += isRock(v) ? 1 : 0;
         occ += v !== 0 && v !== VOID ? 1 : 0;
       }
       if (!r.steps.length) s += 14 * same + 4 * occ;
@@ -58,7 +69,8 @@ export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number
     }
     if (bestAt < 0) return { won: false, moves: d, rng };
     const r = placeAndResolve(board, bestAt, tile);
-    done = markGoals(p.goals, done, r.board, r.steps);
+    tally = advanceTally(p.goals, tally, r.steps, glow);
+    done = markGoals(p.goals, done, r.board, r.steps, tally, glow.length);
     board = r.board;
     if (done.every(Boolean)) return { won: true, moves: d + 1, rng };
     if (!board.includes(0)) return { won: false, moves: d + 1, rng };
@@ -90,9 +102,11 @@ export function measure(level: number, p: Puzzle = levels[level - 1], tries = 10
   let safe = 0;
   for (const at of firsts) {
     const r = placeAndResolve(p.board, at, p.queue[0]);
-    const done = markGoals(p.goals, p.goals.map(() => false), r.board, r.steps);
+    const glow = p.glow ?? [];
+    const tally = advanceTally(p.goals, p.goals.map(() => 0), r.steps, glow);
+    const done = markGoals(p.goals, p.goals.map(() => false), r.board, r.steps, tally, glow.length);
     if (done.every(Boolean)) { safe++; continue; }
-    if (solve(r.board, p.queue.slice(0, p.par), p.goals, 1, 200, done)) safe++;
+    if (solve(r.board, p.queue.slice(0, p.par), p.goals, 1, 200, done, tally, glow)) safe++;
   }
   return { level, slot: slotOf(level), par: p.par, win: wins / tries, star3: threes / tries, safe: safe / firsts.length, target: levelPlan(level).target };
 }
