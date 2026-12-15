@@ -462,7 +462,14 @@ button { font: inherit; cursor: pointer; color: inherit; }
 
 /* ---- Puzzle elements (Dec 15): walls, glowing squares, numbered rocks, goal counters ---- */
 /* Walls between rooms: solid dark blocks (a missing square on the edge stays a cut-out). */
-.cell.void.wall { visibility: visible; background: #2a1536; box-shadow: inset 0 3px 0 rgba(255,255,255,.08), inset 0 -4px 0 rgba(0,0,0,.4); border-radius: calc(30px / var(--n)); }
+/* Loai, Dec 15: dark walls looked like empty squares. Walls are now flat "no entry" stripes, sunk below the
+   board with no square shape or shadow, so they never read as a place to put a tile (or as a breakable rock). */
+.cell.void.wall {
+  visibility: visible; pointer-events: none; cursor: default; transform: scale(.94);
+  border-radius: 4px; box-shadow: none; outline: 2px solid rgba(255, 207, 58, .55); outline-offset: -2px;
+  background: repeating-linear-gradient(45deg, #ffcf3a 0 7px, #2a1536 7px 16px);
+  opacity: .8;
+}
 /* Glowing squares: warm gold you must light with a merge; lit ones turn solid gold. */
 .cell.glow { outline: 3px solid #ffcf3a; outline-offset: -3px; }
 .cell.glow:not(.on) { box-shadow: inset 0 0 0 3px #ffcf3a, inset 0 0 18px 4px rgba(255,214,70,.55); animation: glowPulse 1.6s ease-in-out infinite alternate; }
