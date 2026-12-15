@@ -103,6 +103,24 @@ const PATHS = {
     <path d="M3 18h26" stroke="${L}" stroke-width="2"/>`,
   palette: `<path d="M16 3C8.5 3 3 8.6 3 15.5 3 22 8 27 14 27c2.5 0 3-1.7 2-3.3-1.2-1.8-.2-3.7 2-3.7h3.5C25.6 20 29 17 29 13 29 7.4 23.4 3 16 3z" fill="#fff" stroke="${L}" stroke-width="2"/>
     <circle cx="9.5" cy="14" r="2.4" fill="#ff7f6e"/><circle cx="13" cy="8.5" r="2.4" fill="#ffd84d"/><circle cx="19.5" cy="8.5" r="2.4" fill="#7be0b5"/><circle cx="23.5" cy="13.5" r="2.4" fill="#6cc6ff"/>`,
+  glow: `<rect x="8" y="8" width="16" height="16" rx="4" fill="#ffe58a" stroke="${L}" stroke-width="2"/>
+    <rect x="11" y="11" width="6" height="3" rx="1.5" fill="#fff" opacity=".8"/>
+    <path d="M16 1.5v4M16 26.5v4M1.5 16h4M26.5 16h4M5.5 5.5l2.6 2.6M23.9 23.9l2.6 2.6M26.5 5.5l-2.6 2.6M8.1 23.9l-2.6 2.6" stroke="#ffb020" stroke-width="2.6" stroke-linecap="round"/>`,
+  clearOne: `<rect x="3" y="3" width="26" height="26" rx="6" fill="#3b2d4a" stroke="${L}" stroke-width="2"/>
+    <rect x="10.5" y="10.5" width="11" height="11" rx="3" fill="#7be0b5" stroke="${L}" stroke-width="2"/>
+    <text x="16" y="19.6" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="9" fill="${L}">1</text>
+    <path d="M6.5 6.5l2.5 2.5M25.5 6.5L23 9M6.5 25.5L9 23M25.5 25.5L23 23" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`,
+  order: `<rect x="5" y="5" width="22" height="25" rx="3.5" fill="#fff" stroke="${L}" stroke-width="2"/>
+    <rect x="11" y="2.5" width="10" height="5" rx="2" fill="#b9b3c4" stroke="${L}" stroke-width="2"/>
+    <rect x="9" y="11" width="7" height="7" rx="2" fill="#ff9bd0" stroke="${L}" stroke-width="1.6"/>
+    <rect x="9" y="20.5" width="7" height="7" rx="2" fill="#ff9bd0" stroke="${L}" stroke-width="1.6"/>
+    <path d="M18.5 14.5l2 2 3.5-4M18.5 24l2 2 3.5-4" fill="none" stroke="#2fbf71" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  rock2: `<path d="M4 23l3-11 8-6 10 3 4 10-3 8-13 1z" fill="#8d8499" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="16" cy="17.5" r="6.5" fill="#fff" stroke="${L}" stroke-width="1.8"/>
+    <text x="16" y="21.3" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="10" fill="${L}">2</text>`,
+  walls: `<rect x="3" y="3" width="26" height="26" rx="5" fill="#53316a" stroke="${L}" stroke-width="2"/>
+    <rect x="13.5" y="3" width="5" height="10" fill="#2a1536"/><rect x="13.5" y="19" width="5" height="10" fill="#2a1536"/>
+    <rect x="6" y="7" width="6" height="6" rx="1.8" fill="#7be0b5"/><rect x="20" y="19" width="6" height="6" rx="1.8" fill="#6cc6ff"/>`,
   heartbreak: `<path d="M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z" fill="#d4cce0" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>
     <path d="M16 8l-2.5 6 4 3-3 5" fill="none" stroke="${L}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
 } as const;
@@ -117,7 +135,7 @@ export function icon(name: IconName, size = 24, label?: string): string {
 export const TOOL_ICON = { hammer: "hammer", bomb: "bomb", swap: "swap" } as const satisfies Record<string, IconName>;
 
 /** The picture for each daily puzzle goal. */
-export const GOAL_ICON = { rocks: "smash", make: "tileUp", chain: "chain" } as const satisfies Record<string, IconName>;
+export const GOAL_ICON = { rocks: "smash", make: "tileUp", chain: "chain", clear: "clearOne", glow: "glow", order: "order" } as const satisfies Record<string, IconName>;
 
 /** The picture for each perk. */
 export const PERK_ICON = {

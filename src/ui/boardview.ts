@@ -2,7 +2,7 @@
  * The on-screen board, shared by Endless and the Daily puzzle: builds the
  * squares, paints tiles / rocks / warnings, and plays merge animations.
  */
-import { ROCK, sizeOf, VOID, type Board, type MergeStep } from "../engine/board";
+import { isRock, ROCK, ROCK2, sizeOf, VOID, type Board, type MergeStep } from "../engine/board";
 import type { ThemeId } from "../engine/chests";
 import { blip, crack, floatText, Particles, pop, shake, sleep, toast, vibrate } from "./effects";
 
@@ -28,6 +28,18 @@ export function paintTile(el: HTMLElement, v: number) {
   el.style.background = v > 0 ? tileColor(v) : "";
 }
 
+/** A missing square is a wall (between rooms) if it is inside the board or joins one that is; otherwise a cut edge. */
+function isWall(board: Board, i: number, n: number): boolean {
+  const inside = (j: number) => {
+    const r = Math.floor(j / n), c = j % n;
+    return r > 0 && r < n - 1 && c > 0 && c < n - 1;
+  };
+  if (inside(i)) return true;
+  const r = Math.floor(i / n), c = i % n;
+  const near = [r > 0 ? i - n : -1, r < n - 1 ? i + n : -1, c > 0 ? i - 1 : -1, c < n - 1 ? i + 1 : -1];
+  return near.some((j) => j >= 0 && board[j] === VOID && inside(j));
+}
+
 export interface PaintOptions {
   /** Squares where rocks will land, and in how many moves. */
   targets?: number[];
@@ -41,6 +53,14 @@ export interface PaintOptions {
 
 export class BoardView {
   cells: HTMLButtonElement[] = [];
+  /** Puzzle glowing squares, and which are lit (kept across paints; merges light them as they play). */
+  glow: number[] = [];
+  lit = new Set<number>();
+
+  setGlow(cells: readonly number[], lit: Iterable<number> = []) {
+    this.glow = [...cells];
+    this.lit = new Set(lit);
+  }
 
   constructor(
     readonly el: HTMLElement,
@@ -62,15 +82,21 @@ export class BoardView {
     board.forEach((v, i) => {
       const c = this.cells[i];
       c.classList.toggle("void", v === VOID);
+      // A missing square inside the board (not on its edge) is drawn as a wall between rooms.
+      c.classList.toggle("wall", v === VOID && isWall(board, i, n));
       if (v === VOID) {
         c.removeAttribute("aria-label");
         c.tabIndex = -1;
         return;
       }
-      const rock = v === ROCK;
+      const rock = isRock(v);
       paintTile(c, v);
       c.classList.toggle("on", v !== 0);
       c.classList.toggle("rock", rock);
+      c.classList.toggle("rock2", v === ROCK2);
+      const glowing = this.glow.includes(i);
+      c.classList.toggle("glow", glowing && !this.lit.has(i));
+      c.classList.toggle("lit", glowing && this.lit.has(i));
       const warn = v === 0 && !!o.targets?.includes(i);
       c.classList.toggle("warn", warn);
       if (warn && o.rockIn != null) c.dataset.n = String(o.rockIn);
@@ -78,7 +104,9 @@ export class BoardView {
       c.classList.toggle("hint", o.hint === i);
       c.classList.toggle("picked", o.picked === i);
       c.classList.toggle("mate", !!o.mates?.includes(i));
-      const what = rock ? "rock" : v ? `tile ${v}` : warn ? `empty, a rock lands here in ${o.rockIn}` : "empty";
+      const what =
+        (v === ROCK2 ? "rock that takes two hits" : rock ? "rock" : v ? `tile ${v}` : warn ? `empty, a rock lands here in ${o.rockIn}` : "empty") +
+        (glowing ? (this.lit.has(i) ? ", lit" : ", glowing square") : "");
       c.setAttribute("aria-label", `Row ${Math.floor(i / n) + 1}, column ${(i % n) + 1}, ${what}`);
     });
   }
@@ -110,8 +138,10 @@ export class BoardView {
       step.group.forEach((i) => {
         this.cells[i].classList.remove("hit");
         shown[i] = 0;
+        if (this.glow.includes(i)) this.lit.add(i);
       });
       step.smashed.forEach((i) => (shown[i] = 0));
+      (step.cracked ?? []).forEach((i) => (shown[i] = ROCK));
       shown[step.at] = step.to;
       o.onStep?.(step);
       this.paint(shown);
@@ -135,10 +165,18 @@ export class BoardView {
         const rf = this.center(r);
         floatText(this.host, rf.x, rf.y, "Smash!", true);
       }
-      if (step.smashed.length) {
+      for (const r of step.cracked ?? []) {
+        const rp = this.fxAt(r);
+        this.fx.burst(rp.x, rp.y, ROCK_COLOR, 10, 0.9);
+        const rf = this.center(r);
+        floatText(this.host, rf.x, rf.y, "Crack!", false);
+      }
+      if (step.smashed.length || step.cracked?.length) {
         crack();
         vibrate([10, 20, 40]);
       }
+      const newlyLit = step.group.filter((i) => this.glow.includes(i));
+      if (newlyLit.length) blip(4 + newlyLit.length);
     }
   }
 

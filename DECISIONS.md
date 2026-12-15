@@ -2,6 +2,31 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-15: Levels are recipes: a readable goal, one new element per world, a shape that comes from the goal
+- Ask (Loai, after playing the symmetric levels): symmetry alone is not enough and can't be the idea of every level;
+  the chain goal is not clear (suggested: clear the board down to one tile); study how Brick Out rows, Candy Crush
+  and Block Blast define their levels instead of taking the first idea.
+- Research (summarised in chat): Brick Out grows content by a formula you can feel (row strength = turn number,
+  every 10th row doubled); Candy Crush fixes the objective first and introduces blockers on a "complexity staircase",
+  each with a distinct behaviour that looks like what it does, hard levels followed by lighter ones; Block Blast's
+  puzzle is space; Nintendo's level rhythm is introduce, develop, twist, conclude.
+- Decided (Loai: "start", with my recommendations):
+  - Goals players can see and count: Make a N, Smash every rock, Clear to one tile (replaces Chain N merges in new
+    levels and in the Daily), Light every glowing square (pictures, like Candy Crush's jelly), Orders ("Make two 4s").
+    Each shows a live counter (tiles left, rocks left, 3/7 lit, 1/2 made).
+  - Board elements, one new per world: rocks (W2), glowing squares (W3), numbered rocks that take two hits (W4),
+    walls that split the board into rooms (W5). The first level with a new goal or element shows a one-line tip.
+  - Each world: learn (levels 1-6), twist with an older element (7-8), Super Hard (9), victory lap (10).
+  - The board's shape comes from the goal: glow levels draw pictures (plus, T, arrow, heart, ring, H, stairs, bars),
+    rooms put the mirror line through the door, rocks sit where the plan's merges hit them (found by replaying the
+    plan), numbered rocks where two merges hit. Mirrors stay one composition among these. Tried boards with no
+    structure at all: they looked random, so they're not used (the stairs picture is the one level with no mirror).
+  - The simulated player now counts tiles on clear levels (a person aiming to clear wouldn't park tiles);
+    clear levels get one extra spare tile.
+- Rolled out on worlds 1-5 (levels 1-50) first so Loai can judge; levels 51-200 unchanged until then.
+- Later candidates: a Brick Out style incoming row of rocks on a countdown; a Block Blast style "hand of 3" where
+  you pick the order of the next three tiles.
+
 ## 2026-12-15: Designed levels: every level is built backwards from its solution, as a symmetric pattern
 - Ask (Loai, after ~20 levels): a level is judged by the placement of its tiles as much as by its difficulty; "the
   user should feel the progress of difficulty, and also do not feel at all a randomness in the game". Pattern and

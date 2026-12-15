@@ -7,15 +7,20 @@
  *
  * Rule: when a tile lands (placed or swapped), if it is part of a connected
  * group (up/down/left/right) of MIN_GROUP+ equal tiles, the whole group merges
- * into ONE tile of value+1 where it landed. That can chain. Every merge smashes
+ * into ONE tile of value+1 where it landed. That can chain. Every merge hits
  * the rocks touching any of the merging tiles (players expect "merge next to a rock"
- * to break it, wherever the new tile lands).
+ * to break it, wherever the new tile lands): a rock breaks, a numbered rock (ROCK2)
+ * cracks into a plain rock. Each merge hits a rock at most once.
  */
 export const START_SIZE = 5;
 export const MIN_GROUP = 3;
 export const ROCK = -1;
 /** A hole in a shaped puzzle board: not part of the board at all (never filled, merged or smashed). */
 export const VOID = -2;
+/** A numbered rock (puzzles): it takes two hits. The first merge next to it cracks it into a plain ROCK. */
+export const ROCK2 = -3;
+/** Any kind of rock. */
+export const isRock = (v: number) => v === ROCK || v === ROCK2;
 export const ROCK_POINTS = 25;
 
 export type Board = number[];
@@ -31,6 +36,8 @@ export interface MergeStep {
   chain: number;
   /** Rocks smashed by this merge. */
   smashed: number[];
+  /** Numbered rocks this merge cracked (they are plain rocks now). */
+  cracked: number[];
   points: number;
 }
 
@@ -123,15 +130,16 @@ export function resolveAt(board: Board, at: number, opts: ResolveOptions = {}): 
     if (group.length < MIN_GROUP) break;
     const from = next[at];
     const to = from + (opts.bigJump && group.length >= 4 ? 2 : 1);
-    const smashed = [...new Set(group.flatMap((cell) => neighbors(cell, size)))]
-      .filter((n) => next[n] === ROCK)
-      .sort((a, b) => a - b);
+    const touched = [...new Set(group.flatMap((cell) => neighbors(cell, size)))].sort((a, b) => a - b);
+    const smashed = touched.filter((n) => next[n] === ROCK);
+    const cracked = touched.filter((n) => next[n] === ROCK2);
     for (const cell of group) next[cell] = 0;
     for (const cell of smashed) next[cell] = 0;
+    for (const cell of cracked) next[cell] = ROCK;
     next[at] = to;
-    const p = scoreFor(to, group.length, chain) + smashed.length * rockPts;
+    const p = scoreFor(to, group.length, chain) + (smashed.length + cracked.length) * rockPts;
     points += p;
-    steps.push({ group, at, from, to, chain, smashed, points: p });
+    steps.push({ group, at, from, to, chain, smashed, cracked, points: p });
   }
   return { board: next, steps, points };
 }

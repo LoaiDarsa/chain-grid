@@ -3,7 +3,8 @@
  * place takes part in a merge, and like every level the board is a mirror pattern. The build step solves each one to set its par
  * and checks the design rules, exactly like generated levels.
  *
- * Picture key: "." empty, digit = tile, "#" rock, "x" not part of the board.
+ * Picture key: "." empty, digit = tile, "#" rock, "@" numbered rock (2 hits), "x" not part of the board.
+ * `glow` (optional) marks glowing squares with "*".
  */
 import type { PuzzleGoal } from "./puzzle";
 
@@ -12,6 +13,8 @@ export interface HandmadeLevel {
   /** What this level teaches (for us, not shown in the game). */
   lesson: string;
   picture: string[];
+  /** Glowing squares ("*") for a glow goal. */
+  glow?: string[];
   queue: number[];
   goals: PuzzleGoal[];
 }
@@ -58,15 +61,22 @@ export const HANDMADE: HandmadeLevel[] = [
   },
   {
     level: 21,
-    lesson: "Build the pair first: a 2 under the 1s. Then a 1 between them becomes a 2 that lands between two 2s: a chain.",
+    lesson: "Merges light the glowing squares their tiles sit on. The 1s light the top of the T, then the 2 drops down its stem.",
     picture: [
       ".....",
-      "..2..",
       ".1.1.",
       ".....",
+      "..2..",
       ".....",
     ],
-    queue: [2, 1, 2, 1, 1],
-    goals: [{ kind: "chain", length: 2 }],
+    glow: [
+      ".....",
+      ".***.",
+      "..*..",
+      "..*..",
+      ".....",
+    ],
+    queue: [1, 2, 1, 2],
+    goals: [{ kind: "glow" }],
   },
 ];

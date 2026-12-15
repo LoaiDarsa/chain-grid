@@ -11,6 +11,7 @@ import {
   placeAndResolve,
   resolveAt,
   ROCK,
+  ROCK2,
   ROCK_POINTS,
   rockOrder,
   VOID,
@@ -57,9 +58,9 @@ import builtLevels from "../src/engine/levels.json";
 import { nextRandom } from "../src/engine/rng";
 import { shareDaily, shareEndless, shareLevel } from "../src/engine/share";
 
-/** Build a board from a square picture: digits are tiles, "." is empty, "#" is a rock. */
+/** Build a board from a square picture: digits are tiles, "." is empty, "#" is a rock, "@" a numbered rock (2 hits). */
 function board(rows: string[]): number[] {
-  return rows.join("").split("").map((ch) => (ch === "." ? 0 : ch === "#" ? ROCK : Number(ch)));
+  return rows.join("").split("").map((ch) => (ch === "." ? 0 : ch === "#" ? ROCK : ch === "@" ? ROCK2 : Number(ch)));
 }
 
 /** Play `cell`, first picking the first offered perk if a choice is pending. */
@@ -95,6 +96,72 @@ function at(dealt: number, pic: string[] | number[], extra: Partial<GameState> =
   const b = typeof pic[0] === "string" ? board(pic as string[]) : (pic as number[]);
   return { ...newGame(5), dealt, board: b, ...extra };
 }
+
+describe("new puzzle elements (Dec 15): numbered rocks, clear to one, glowing squares, orders", () => {
+  const puzzle = (pic: string[], queue: number[], goals: Puzzle["goals"], glow?: number[]): Puzzle => ({
+    seed: 1, tier: 0, board: board(pic), queue, goals, par: 0, solution: [], glow,
+  });
+
+  it("a numbered rock takes two hits: the first merge next to it cracks it, the next one breaks it", () => {
+    const b = board([".1.1.", "..@..", ".....", ".....", "....."]);
+    const r = placeAndResolve(b, 2, 1);
+    expect(r.steps[0].cracked).toEqual([7]);
+    expect(r.steps[0].smashed).toEqual([]);
+    expect(r.board[7]).toBe(ROCK);
+    const b2 = r.board.slice();
+    b2[6] = 2; b2[8] = 2; // two 2s around the cracked rock, a 2 waits at 2 already
+    const r2 = placeAndResolve(b2, 12, 3);
+    expect(r2.board[7]).toBe(ROCK); // no merge, no hit
+    const r3 = placeAndResolve(board(["..2..", ".2#2.", ".....", ".....", "....."]), 1, 2);
+    expect(r3.steps[0].smashed).toEqual([7]);
+  });
+
+  it("one merge hits a rock once, even when several merging tiles touch it; each step of a chain hits again", () => {
+    // 1s at 1 and 5 both touch the rock at 6; placing at 0 merges all three: one hit
+    const once = placeAndResolve(board([".1...", "1@...", ".....", ".....", "....."]), 0, 1);
+    expect(once.board).toEqual(board(["2....", ".#...", ".....", ".....", "....."]));
+    // 1s merge at 7 (cracks the rock at 6), then the new 2 merges with the 2s at 8 and 13 (breaks it)
+    const twice = placeAndResolve(board(["..1..", ".@.2.", "..12.", ".....", "....."]), 7, 1);
+    expect(twice.steps.map((s) => [s.cracked, s.smashed])).toEqual([[[6], []], [[], [6]]]);
+    expect(twice.board[6]).toBe(0);
+  });
+
+  it("Clear to one: reached when a single tile is left on the board (rocks don't count)", () => {
+    const p = puzzle([".1.1.", "..2..", "..2..", "....#", "....."], [1, 2], [{ kind: "clear" }]);
+    let st = startPuzzle(p);
+    expect(goalProgress(st, 0)).toEqual({ have: 0, need: 3, left: 3 });
+    st = puzzleMove(st, 2)!.state; // 1s → 2 at 2, then 2s (2,7,12) → 3 at 2: one tile left
+    expect(st.solved).toBe(true);
+    expect(goalMet({ kind: "clear" }, board(["3....", ".....", ".....", "....#", "....."]), [])).toBe(true);
+  });
+
+  it("Light the glow: a merge lights the glowing squares its tiles sit on; every square lit wins", () => {
+    // glow on the 1s' row and below the middle
+    const p = puzzle([".1.1.", ".....", "..2..", ".....", "....."], [1, 2, 1], [{ kind: "glow" }], [1, 2, 3, 7]);
+    let st = startPuzzle(p);
+    st = puzzleMove(st, 2)!.state; // 1,1,1 merge on squares 1,2,3
+    expect(goalProgress(st, 0)).toEqual({ have: 3, need: 4, left: 1 });
+    expect(st.solved).toBe(false);
+    st = puzzleMove(st, 7)!.state; // 2 between the new 2 (at 2) and the 2 at 12: lights 7
+    expect(st.solved).toBe(true);
+    expect(solve(p.board, p.queue, p.goals, 0, 100, undefined, undefined, p.glow)).toEqual([2, 7]);
+  });
+
+  it("Orders count every tile of that number a merge makes, chain steps included", () => {
+    const p = puzzle(["1.1..", "2....", ".2...", "1.1..", "2...."], [1, 1], [{ kind: "order", tile: 2, count: 2 }]);
+    let st = startPuzzle(p);
+    st = puzzleMove(st, 1)!.state; // 1s → a 2 at 1 (one 2 made; it doesn't reach the 2s at 5 and 11)
+    expect(goalProgress(st, 0)).toEqual({ have: 1, need: 2, left: 1 });
+    st = puzzleMove(st, 16)!.state; // second 2
+    expect(st.solved).toBe(true);
+  });
+
+  it("undo restores the tally (lit squares and order counts)", () => {
+    const p = puzzle([".1.1.", ".....", "..2..", ".....", "....."], [1, 2], [{ kind: "glow" }], [1, 2, 3, 7]);
+    const st = puzzleMove(startPuzzle(p), 2)!.state;
+    expect(puzzleUndo(st)!.tally).toEqual([0]);
+  });
+});
 
 describe("rng", () => {
   it("is deterministic for a seed", () => {
@@ -683,6 +750,19 @@ describe("journey levels", () => {
     expect(soClose(st)).toBe(false);
   });
 
+  it("Clear to one: progress counts tiles cleared, and a level's goals are what its world teaches", () => {
+    const clear = levels.findIndex((p) => p.goals.some((g) => g.kind === "clear"));
+    const st = startPuzzle(levels[clear]);
+    const tiles = levels[clear].board.filter((v) => v > 0).length;
+    expect(goalProgress(st, levels[clear].goals.findIndex((g) => g.kind === "clear"))).toEqual({ have: 0, need: tiles - 1, left: tiles - 1 });
+    // worlds 1-5 no longer use the hard-to-read chain goal
+    levels.slice(0, 50).forEach((p, i) => expect(p.goals.some((g) => g.kind === "chain"), `level ${i + 1}`).toBe(false));
+    // glow levels light pictures; Stone Wall has numbered rocks; Rooms has walls inside the board
+    expect(levels.slice(20, 30).every((p) => p.goals.some((g) => g.kind === "glow") && (p.glow ?? []).length >= 4)).toBe(true);
+    expect(levels.slice(30, 40).some((p) => p.board.includes(ROCK2))).toBe(true);
+    expect(levels.slice(40, 50).every((p) => p.board.some((v, c) => v === VOID && c % 5 > 0 && c % 5 < 4 && c > 4 && c < 20) || p.board.includes(VOID))).toBe(true);
+  });
+
   it("so close: a tile dealt onto the board doesn't count as being one step from the goal", () => {
     // the first "Make a N" level that starts with an N-1 on the board
     const p = levels.find((l) => l.goals.length === 1 && l.goals[0].kind === "make" && l.board.includes(l.goals[0].tile - 1))!;
@@ -692,7 +772,7 @@ describe("journey levels", () => {
     expect(soClose(st)).toBe(false);
   });
 
-  it("design: every board is a pattern, symmetric about a mirror line, a half turn or a diagonal", () => {
+  it("design: every board is composed: symmetric about a mirror line, a half turn or a diagonal, or a glow picture", () => {
     levels.forEach((p, i) => {
       const n = Math.round(Math.sqrt(p.board.length));
       const maps = [
@@ -703,7 +783,15 @@ describe("journey levels", () => {
         (r: number, c: number) => (n - 1 - c) * n + (n - 1 - r),
       ];
       const symmetric = maps.some((f) => p.board.every((v, k) => p.board[f(Math.floor(k / n), k % n)] === v));
-      expect(symmetric, `level ${i + 1}`).toBe(true);
+      // a glow level may instead draw one connected picture (the stairs)
+      const glow = p.glow ?? [];
+      const seen = new Set(glow.slice(0, 1));
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const c of glow) if (!seen.has(c) && neighbors(c, n).some((m) => seen.has(m))) { seen.add(c); grew = true; }
+      }
+      const picture = glow.length >= 4 && seen.size === glow.length;
+      expect(symmetric || picture, `level ${i + 1}`).toBe(true);
     });
   });
 

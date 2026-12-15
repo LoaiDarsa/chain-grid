@@ -5,50 +5,50 @@ level	slot	par	simulated win / 3 stars	finale merges	pattern	goals	world
 4	medium	par 3	win 63%, 3 stars 17%	finale 1	mirror ↕	Make a 4	First Merges
 5	medium	par 3	win 56%, 3 stars 20%	finale 2	mirror ↔	Make a 4	First Merges
 6	breather	par 3	win 83%, 3 stars 57%	finale 2	mirror ↕	Make a 4	First Merges
-7	medium	par 3	win 53%, 3 stars 22%	finale 2	mirror ↔	Make a 4	First Merges
-8	medium	par 5	win 56%, 3 stars 5%	finale 1	mirror ↕	Make a 4	First Merges
-9	hard	par 5	win 39%, 3 stars 11%	finale 2	mirror ↔	Make a 4	First Merges
-10	victory	par 3	win 82%, 3 stars 43%	finale 2	mirror ↕	Make a 4	First Merges
+7	medium	par 4	win 39%, 3 stars 22%	finale 2	mirror ↔	Clear to one tile	First Merges
+8	medium	par 3	win 34%, 3 stars 25%	finale 1	mirror ↕	Clear to one tile	First Merges
+9	hard	par 4	win 38%, 3 stars 3%	finale 2	mirror ↔	Make a 4	First Merges
+10	victory	par 3	win 86%, 3 stars 86%	finale 2	mirror ↕	Clear to one tile	First Merges
 11	hand-made	par 2	Smash every rock	Rocks break when any merging tile touches them. Two merges, two rocks.
 12	easy	par 3	win 73%, 3 stars 50%	finale 1	mirror ↔	Smash every rock	Rock Garden
 13	easy	par 3	win 68%, 3 stars 40%	finale 2	mirror ↕	Smash every rock	Rock Garden
-14	medium	par 4	win 53%, 3 stars 20%	finale 1	mirror ↔	Smash every rock	Rock Garden
-15	hard	par 4	win 33%, 3 stars 7%	finale 1	mirror ↕	Smash every rock	Rock Garden
-16	breather	par 3	win 89%, 3 stars 50%	finale 1	mirror ↕	Smash every rock	Rock Garden
-17	medium	par 3	win 54%, 3 stars 18%	finale 2	mirror ↔	Smash every rock	Rock Garden
-18	medium	par 3	win 51%, 3 stars 19%	finale 2	half turn	Smash every rock	Rock Garden
+14	medium	par 3	win 51%, 3 stars 13%	finale 2	mirror ↔	Smash every rock	Rock Garden
+15	hard	par 4	win 33%, 3 stars 9%	finale 2	mirror ↕	Smash every rock	Rock Garden
+16	breather	par 3	win 87%, 3 stars 50%	finale 1	mirror ↕	Smash every rock	Rock Garden
+17	medium	par 4	win 54%, 3 stars 16%	finale 1	mirror ↔	Smash every rock + Make a 4	Rock Garden
+18	medium	par 4	win 61%, 3 stars 27%	finale 2	mirror ↕	Smash every rock + Clear to one tile	Rock Garden
 19	hard	par 4	win 38%, 3 stars 9%	finale 2	mirror ↕	Smash every rock	Rock Garden
-20	victory	par 3	win 90%, 3 stars 55%	finale 2	mirror ↔	Smash every rock	Rock Garden
-21	hand-made	par 2	Chain 2 merges in one move	Build the pair first: a 2 under the 1s. Then a 1 between them becomes a 2 that lands between two 2s: a chain.
-22	easy	par 3	win 71%, 3 stars 16%	finale 2	mirror ↔	Chain 2 merges in one move	Chain Reaction
-23	easy	par 3	win 54%, 3 stars 42%	finale 2	diagonal ⟍ + 2 decoys	Chain 2 merges in one move	Chain Reaction
-24	medium	par 5	win 39%, 3 stars 23%	finale 2	diagonal ⟍ + 2 decoys	Chain 2 merges in one move	Chain Reaction
-25	hard	par 5	win 34%, 3 stars 6%	finale 2	half turn + 4 decoys	Chain 2 merges in one move	Chain Reaction
-26	breather	par 3	win 74%, 3 stars 56%	finale 2	mirror ↔	Chain 2 merges in one move	Chain Reaction
-27	medium	par 5	win 42%, 3 stars 22%	finale 2	half turn	Chain 2 merges in one move	Chain Reaction
-28	medium	par 5	win 35%, 3 stars 23%	finale 2	diagonal ⟍	Chain 2 merges in one move	Chain Reaction
-29	superhard	par 5	win 9%, 3 stars 4%	finale 3	mirror ↔	Chain 3 merges in one move	Chain Reaction
-30	victory	par 5	win 87%, 3 stars 53%	finale 2	mirror ↔	Chain 2 merges in one move	Chain Reaction
-31	intro	par 3	win 100%, 3 stars 88%	finale 2	diagonal ⟋	Smash every rock	Wide Open
-32	easy	par 3	win 68%, 3 stars 23%	finale 1	diagonal ⟋	Make a 5	Wide Open
-33	easy	par 3	win 69%, 3 stars 22%	finale 1	diagonal ⟍	Make a 5	Wide Open
-34	medium	par 5	win 51%, 3 stars 14%	finale 2	diagonal ⟍ + 2 decoys	Smash every rock	Wide Open
-35	hard	par 5	win 32%, 3 stars 5%	finale 2	diagonal ⟋ + 2 decoys	Make a 6	Wide Open
-36	breather	par 3	win 79%, 3 stars 57%	finale 2	diagonal ⟋ + 2 decoys	Smash every rock	Wide Open
-37	medium	par 5	win 49%, 3 stars 4%	finale 1	diagonal ⟍	Make a 5	Wide Open
-38	medium	par 5	win 51%, 3 stars 12%	finale 1	diagonal ⟍	Make a 5	Wide Open
-39	superhard	par 7	win 18%, 3 stars 5%	finale 2	diagonal ⟋ + 2 decoys	Make a 6	Wide Open
-40	victory	par 3	win 91%, 3 stars 2%	finale 2	diagonal ⟋ + 2 decoys	Smash every rock	Wide Open
-41	intro	par 3	win 90%, 3 stars 64%	finale 2	mirror ↔	Smash every rock + Make a 4	Double Trouble
-42	easy	par 3	win 60%, 3 stars 26%	finale 2	half turn + 2 decoys	Smash every rock + Make a 4	Double Trouble
-43	easy	par 4	win 73%, 3 stars 28%	finale 1	mirror ↕	Smash every rock + Make a 5	Double Trouble
-44	medium	par 5	win 51%, 3 stars 11%	finale 1	mirror ↕	Smash every rock + Make a 4	Double Trouble
-45	hard	par 5	win 32%, 3 stars 4%	finale 2	mirror ↔ + 2 decoys	Make a 5 + Chain 2 merges in one move	Double Trouble
-46	breather	par 4	win 78%, 3 stars 49%	finale 1	mirror ↔	Smash every rock + Make a 4	Double Trouble
-47	medium	par 5	win 41%, 3 stars 19%	finale 2	half turn	Make a 5 + Chain 2 merges in one move	Double Trouble
-48	medium	par 5	win 45%, 3 stars 11%	finale 1	diagonal ⟍	Smash every rock + Make a 4	Double Trouble
-49	superhard	par 7	win 9%, 3 stars 5%	finale 3	mirror ↔	Make a 5 + Chain 3 merges in one move	Double Trouble
-50	victory	par 3	win 88%, 3 stars 64%	finale 2	diagonal ⟋	Smash every rock + Make a 4	Double Trouble
+20	victory	par 3	win 91%, 3 stars 51%	finale 2	mirror ↔	Smash every rock	Rock Garden
+21	hand-made	par 2	Light every glowing square	Merges light the glowing squares their tiles sit on. The 1s light the top of the T, then the 2 drops down its stem.
+22	easy	par 4	win 69%, 3 stars 32%	finale 2	mirror ↔ + 1 decoys	Light every glowing square	Light Up
+23	easy	par 3	win 69%, 3 stars 33%	finale 2	mirror ↔ + 2 decoys	Light every glowing square	Light Up
+24	medium	par 6	win 49%, 3 stars 12%	finale 2	mirror ↔	Light every glowing square	Light Up
+25	hard	par 4	win 33%, 3 stars 8%	finale 2	mirror ↔	Light every glowing square	Light Up
+26	breather	par 3	win 80%, 3 stars 64%	finale 2	mirror ↔ + 2 decoys	Light every glowing square	Light Up
+27	medium	par 6	win 47%, 3 stars 11%	finale 2	mirror ↔	Light every glowing square + Smash every rock	Light Up
+28	medium	par 4	win 50%, 3 stars 13%	finale 1	no mirror + 2 decoys	Light every glowing square + Make a 4	Light Up
+29	superhard	par 5	win 18%, 3 stars 9%	finale 2	mirror ↔	Light every glowing square + Smash every rock	Light Up
+30	victory	par 4	win 83%, 3 stars 57%	finale 2	mirror ↔ + 4 decoys	Light every glowing square	Light Up
+31	intro	par 3	win 89%, 3 stars 44%	finale 2	mirror ↔	Smash every rock	Stone Wall
+32	easy	par 3	win 68%, 3 stars 27%	finale 2	diagonal ⟍ + 2 decoys	Smash every rock	Stone Wall
+33	easy	par 4	win 68%, 3 stars 29%	finale 2	mirror ↕ + 2 decoys	Smash every rock	Stone Wall
+34	medium	par 4	win 49%, 3 stars 9%	finale 1	mirror ↕	Smash every rock	Stone Wall
+35	hard	par 5	win 31%, 3 stars 7%	finale 1	diagonal ⟋	Smash every rock	Stone Wall
+36	breather	par 3	win 84%, 3 stars 57%	finale 1	mirror ↔ + 2 decoys	Smash every rock	Stone Wall
+37	medium	par 5	win 49%, 3 stars 14%	finale 2	half turn	Make three 5s	Stone Wall
+38	medium	par 5	win 52%, 3 stars 14%	finale 2	diagonal ⟍	Make three 5s	Stone Wall
+39	superhard	par 7	win 22%, 3 stars 2%	finale 3	mirror ↕	Smash every rock + Make three 5s	Stone Wall
+40	victory	par 5	win 85%, 3 stars 58%	finale 2	diagonal ⟋ + 1 decoys	Smash every rock	Stone Wall
+41	intro	par 3	win 85%, 3 stars 83%	finale 1	mirror ↔	Clear to one tile	Rooms
+42	easy	par 3	win 66%, 3 stars 49%	finale 1	mirror ↔	Clear to one tile	Rooms
+43	easy	par 4	win 84%, 3 stars 26%	finale 2	mirror ↔ + 4 decoys	Make three 3s	Rooms
+44	medium	par 4	win 43%, 3 stars 14%	finale 2	mirror ↕	Smash every rock	Rooms
+45	hard	par 7	win 31%, 3 stars 29%	finale 1	mirror ↔	Clear to one tile	Rooms
+46	breather	par 3	win 80%, 3 stars 57%	finale 1	mirror ↔ + 4 decoys	Light every glowing square	Rooms
+47	medium	par 5	win 44%, 3 stars 4%	finale 2	mirror ↕	Make two 5s	Rooms
+48	medium	par 4	win 48%, 3 stars 18%	finale 2	mirror ↔	Smash every rock + Make three 5s	Rooms
+49	superhard	par 7	win 12%, 3 stars 0%	finale 2	mirror ↔	Clear to one tile + Make three 4s	Rooms
+50	victory	par 3	win 83%, 3 stars 5%	finale 2	mirror ↕ + 2 decoys	Make a 4	Rooms
 51	intro	par 3	win 93%, 3 stars 54%	finale 1	mirror ↔	Make a 4	Summit 1
 52	easy	par 3	win 68%, 3 stars 23%	finale 1	diagonal ⟋	Make a 5	Summit 1
 53	easy	par 3	win 68%, 3 stars 23%	finale 1	mirror ↔	Make a 4	Summit 1

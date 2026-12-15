@@ -1,5 +1,5 @@
 import "./styles.css";
-import { areAdjacent, blastArea, emptyCells, neighbors, ROCK, sizeOf } from "./engine/board";
+import { areAdjacent, blastArea, emptyCells, isRock, neighbors, ROCK, ROCK2, sizeOf, VOID } from "./engine/board";
 import { PHASE_LABEL, wavePhases, type Phase } from "./engine/dealer";
 import {
   canNova,
@@ -32,7 +32,7 @@ import { isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, TOTAL_LEVELS, w
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, settle, spendLife, type Lives } from "./engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, LABEL_WEIGHT, THEMES, type ThemeId } from "./engine/chests";
 import builtLevels from "./engine/levels.json";
-import { generatePuzzle, goalProgress, goalText, puzzleHint, soClose, puzzleMove, starsFor, starZones, startPuzzle, tierFor, type Puzzle, type PuzzleState } from "./engine/puzzle";
+import { generatePuzzle, glowAt, goalProgress, goalText, puzzleHint, soClose, puzzleMove, starsFor, starZones, startPuzzle, tierFor, tilesOn, type Puzzle, type PuzzleState } from "./engine/puzzle";
 import { randomSeed } from "./engine/rng";
 import { shareDaily, shareEndless } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
@@ -153,6 +153,7 @@ function showOnly(el: HTMLElement | null) {
 function setMode(m: Mode) {
   mode = m;
   pendingTap = null;
+  view.setGlow([]); // glowing squares belong to one puzzle; renderPuzzle sets them again
   const endless = m === "endless";
   $("pace").hidden = !endless;
   $("foot").hidden = !endless;
@@ -876,6 +877,7 @@ async function spareFinale() {
 function renderPuzzle() {
   if (!pz) return;
   const p = pz.puzzle;
+  view.setGlow(p.glow ?? [], (p.glow ?? []).filter((c) => glowAt(pz!, c) === "lit"));
   view.paint(pz.board, { hint: hintCell });
   $("score").textContent = String(pz.step);
   shownScore = pz.step;
@@ -885,10 +887,11 @@ function renderPuzzle() {
     p.goals
       .map(
         (g, i) =>
-          `<span class="pg ${pz!.done[i] ? "done" : ""}"><span class="gicon">${icon(pz!.done[i] ? "check" : GOAL_ICON[g.kind], 22)}</span><b>${goalText(g)}</b></span>`,
+          `<span class="pg ${pz!.done[i] ? "done" : ""}"><span class="gicon">${icon(pz!.done[i] ? "check" : GOAL_ICON[g.kind], 22)}</span><b>${goalText(g)}</b>${goalCounter(pz!, i)}</span>`,
       )
       .join(""); // how many tiles are left, and what each is worth, is shown by the star zones below
   $("queue").innerHTML = queueHtml(p.par, p.queue, pz.step, pz.solved);
+  $("queue").classList.toggle("long", p.queue.length > 8);
   const level = inLevel();
   ($("pRestart") as HTMLButtonElement).disabled = busy || !pz.step || pz.solved;
   $("pRestart").innerHTML = `${icon("restart", 22)}Restart${level && attemptAtStake() ? ` <small>−1 ${icon("heart", 14)}</small>` : ""}`;
@@ -983,12 +986,33 @@ async function puzzleFailed() {
   ($("pfRetry").hidden ? $("pfAd") : $("pfRetry")).focus();
 }
 
+/** A live counter next to a goal that has something to count (Brick Out style: the number goes down as you play). */
+function goalCounter(state: PuzzleState, i: number): string {
+  const g = state.puzzle.goals[i];
+  if (state.done[i] || g.kind === "make" || g.kind === "chain") return "";
+  const { have, need } = goalProgress(state, i);
+  if (g.kind === "clear") return `<small class="gcount">${tilesOn(state.board)} tiles</small>`;
+  if (g.kind === "rocks") return `<small class="gcount">${state.board.filter(isRock).length} left</small>`;
+  return `<small class="gcount">${have}/${need}</small>`;
+}
+
 /** One line per goal with how far this attempt really got. Numbers come straight from the board, never padded. */
 function failGoals(state: PuzzleState): string {
   return state.puzzle.goals
     .map((g, i) => {
       const { have, need, left } = goalProgress(state, i);
-      const what = g.kind === "make" ? (have >= 2 ? `Biggest merge: ${have} of ${need}` : "No merges yet") : g.kind === "chain" ? `Best chain: ${have} of ${need}` : `Rocks smashed: ${have} of ${need}`;
+      const what =
+        g.kind === "make"
+          ? have >= 2 ? `Biggest merge: ${have} of ${need}` : "No merges yet"
+          : g.kind === "chain"
+            ? `Best chain: ${have} of ${need}`
+            : g.kind === "clear"
+              ? `${tilesOn(state.board)} tiles left on the board`
+              : g.kind === "glow"
+                ? `Squares lit: ${have} of ${need}`
+                : g.kind === "order"
+                  ? `Made: ${have} of ${need}`
+                  : `Rocks smashed: ${have} of ${need}`;
       const pct = Math.round((100 * Math.min(have, need)) / need);
       return `<li class="${left === 0 ? "done" : ""}"><span class="gicon">${icon(left === 0 ? "check" : GOAL_ICON[g.kind], 22)}</span><span class="gtxt"><b>${goalText(g)}</b><small>${left === 0 ? "Done" : what}</small><i class="gbar"><i style="width:${pct}%"></i></i></span></li>`;
     })
@@ -1283,6 +1307,27 @@ function openLevel(level: number) {
 /** Before every level: what to do and what 3 stars take. A new world's first level opens with that world's intro on the same card. */
 const LESSON = new Map(HANDMADE.map((h) => [h.level, h.lesson]));
 
+/** A one-line explanation the first time a goal or board element shows up on the road. */
+function firstTimeTip(level: number): string | null {
+  const p = LEVELS[level - 1];
+  const before = LEVELS.slice(0, level - 1);
+  const seen = (test: (q: Puzzle) => boolean) => before.some(test);
+  const hasGoal = (q: Puzzle, kind: string) => q.goals.some((g) => g.kind === kind);
+  if (hasGoal(p, "clear") && !seen((q) => hasGoal(q, "clear")))
+    return "New goal: three tiles merge into one, so every merge clears tiles. Finish with a single tile on the board.";
+  if (hasGoal(p, "order") && !seen((q) => hasGoal(q, "order")))
+    return "New goal: an order. Every merge that makes that number counts, chain merges too.";
+  if (p.board.includes(ROCK2) && !seen((q) => q.board.includes(ROCK2)))
+    return "A numbered rock takes two hits: the first merge next to it cracks it, the next one breaks it. One chain can do both.";
+  const walls = (q: Puzzle) => {
+    const n = Math.round(Math.sqrt(q.board.length));
+    const inside = (i: number) => i >= n && i < n * (n - 1) && i % n > 0 && i % n < n - 1;
+    return q.board.filter((v, i) => v === VOID && inside(i)).length >= 2; // one middle hole is a shape, not rooms
+  };
+  if (walls(p) && !seen(walls)) return "Walls split the board into rooms. Tiles only merge with tiles they touch, so build each room toward the doorway.";
+  return null;
+}
+
 function showGoalCard(level: number) {
   const p = pz!.puzzle;
   const label = LABELS[level - 1];
@@ -1298,8 +1343,10 @@ function showGoalCard(level: number) {
   $("wiGoals").innerHTML = p.goals.map((g) => `<li><span class="gicon">${icon(GOAL_ICON[g.kind], 26)}</span><span class="gtxt"><b>${goalText(g)}</b></span></li>`).join("");
   const bestRow = best > 0 ? `<span class="wibest">Your best ${[1, 2, 3].map((k) => `<span class="${k <= best ? "" : "off"}">${icon("star", 16)}</span>`).join("")}</span>` : "";
   $("wiPar").innerHTML = `${[1, 2, 3].map(() => icon("star", 18)).join("")} in ${p.par} moves${bestRow}`;
-  // Teaching levels (hand-made) carry their one-line lesson, the way a tutorial level would.
-  $("wiTip").innerHTML = LESSON.has(level) ? `${icon("bulb", 18)}<span>${LESSON.get(level)}</span>` : "";
+  // Teaching levels (hand-made) carry their one-line lesson, the way a tutorial level would; so does the first
+  // level with a new goal or board element (like Candy Crush introducing a blocker).
+  const tip = LESSON.get(level) ?? firstTimeTip(level);
+  $("wiTip").innerHTML = tip ? `${icon("bulb", 18)}<span>${tip}</span>` : "";
   showOnly($("worldIntro"));
   $("wiGo").focus();
 }

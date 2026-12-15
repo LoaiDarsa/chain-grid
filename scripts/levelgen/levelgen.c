@@ -16,13 +16,16 @@
  * The merge rules mirror src/engine/board.ts exactly; the TypeScript build
  * step replays every solution with the real engine to make sure.
  *
- * Input line:  level size kinds parLo parHi spare maxStart density rocks chain shape target needFinale seed target3 tech decoy sym
+ * Input line:  level size kinds parLo parHi spare maxStart density rocks chain shape target needFinale seed target3 tech decoy sym rock2 mask
  *   target3: wanted 3-star rate of the simulated player
  *   tech: techniques the plan may use (0 givens + merges, 1 + setup moves, 2 + chains inside the plan)
- *   decoy: 1 = may add one symmetric decoy;  sym: preferred symmetry (0 ↔, 1 ↕, 2 half turn, 3 ⟍, 4 ⟋)
+ *   decoy: 1 = may add one symmetric decoy;  sym: preferred symmetry (0 ↔, 1 ↕, 2 half turn, 3 ⟍, 4 ⟋, 5 none)
+ *   kinds: r rocks, m make, c chain, x clear to one, g glow, o order, ? any of r/m/c
+ *   rock2: numbered (two-hit) rocks for a rock goal;  mask: picture for glow levels (-1 none)
+ *   shape: 0 full, 1-6 cut holes, 7-12 walls inside the board (rooms)
  *   density is no longer used (the plan decides how many tiles a board shows)
  *   kinds: string of r (smash rocks), m (make N), c (chain N), ? (any) e.g. "m", "rm", "?"
- * Output line: level par success finale ngoals star3 sym decoys goals | board | queue | solution
+ * Output line: level par success finale ngoals star3 sym decoys kind:val:n... | board | queue | solution | glow cells (or -)
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -33,11 +36,12 @@
 #define MAXN 49
 #define ROCK (-1)
 #define VOID (-2)
+#define ROCK2 (-3) /* numbered rock: two hits */
 #define MAXQ 16
 #define MAXG 2
 
 typedef struct { int8_t c[MAXN]; } Board;
-typedef struct { int kind; int val; } Goal; /* kind: 0 rocks, 1 make, 2 chain */
+typedef struct { int kind; int val; int n; } Goal; /* kind: 0 rocks, 1 make, 2 chain, 3 clear, 4 glow, 5 order (val tile, n count) */
 
 static int N, NN;            /* board side, cells */
 static int nbr[MAXN][4], nnb[MAXN];
@@ -64,7 +68,9 @@ static void setup(int n) {
 }
 
 /* ---------- rules (mirror of board.ts resolveAt) ---------- */
-typedef struct { int steps; int smashed; int top; } Res;
+typedef struct { int steps; int smashed; int top; int tos[12]; uint32_t lit; } Res;
+static int glowIdx[MAXN]; /* glowing square number of a cell, or -1 */
+static int nglow;
 
 static int group(const Board *b, int start, int *out) {
   int v = b->c[start];
@@ -83,19 +89,27 @@ static int group(const Board *b, int start, int *out) {
   return n;
 }
 
-/* Place tile at `at` (must be empty) and resolve merges. */
+/* Place tile at `at` (must be empty) and resolve merges. Each merge hits every rock touching its tiles once:
+   a rock breaks, a numbered rock cracks into a rock. `smashed` counts hits. */
 static Res place(Board *b, int at, int tile) {
-  Res r = {0, 0, 0};
+  Res r = {0, 0, 0, {0}, 0};
   b->c[at] = (int8_t)tile;
   int g[MAXN];
   while (b->c[at] > 0) {
     int n = group(b, at, g);
     if (n < 3) break;
     int to = b->c[at] + 1;
-    /* rocks touching any merging tile break (each once: it becomes empty) */
-    for (int k = 0; k < n; k++) for (int j = 0; j < nnb[g[k]]; j++) if (b->c[nbr[g[k]][j]] == ROCK) { b->c[nbr[g[k]][j]] = 0; r.smashed++; }
+    uint8_t hit[MAXN] = {0};
+    for (int k = 0; k < n; k++) {
+      if (glowIdx[g[k]] >= 0) r.lit |= 1u << glowIdx[g[k]];
+      for (int j = 0; j < nnb[g[k]]; j++) {
+        int y = nbr[g[k]][j];
+        if (!hit[y] && (b->c[y] == ROCK || b->c[y] == ROCK2)) { hit[y] = 1; b->c[y] = b->c[y] == ROCK ? 0 : ROCK; r.smashed++; }
+      }
+    }
     for (int k = 0; k < n; k++) b->c[g[k]] = 0;
     b->c[at] = (int8_t)to;
+    if (r.steps < 12) r.tos[r.steps] = to;
     r.steps++;
     if (to > r.top) r.top = to;
   }
@@ -105,16 +119,40 @@ static Res place(Board *b, int at, int tile) {
 static int ngoals;
 static Goal goals[MAXG];
 
-static int met(const Goal *g, const Board *b, const Res *r) {
-  if (g->kind == 0) { for (int i = 0; i < NN; i++) if (b->c[i] == ROCK) return 0; return 1; }
-  if (g->kind == 1) { for (int i = 0; i < NN; i++) if (b->c[i] >= g->val) return 1; return r->top >= g->val; }
-  return r->steps >= g->val;
+/* Search/play state: bits 0-1 goals reached, 2-9 order counts (4 bits per goal), 16+ lit glowing squares. */
+typedef uint64_t St;
+#define DONE(st) ((int)((st) & 3))
+#define CNT(st, k) ((int)(((st) >> (2 + 4 * (k))) & 15))
+#define LIT(st) ((uint32_t)((st) >> 16))
+static int tilesOn(const Board *b) { int n = 0; for (int i = 0; i < NN; i++) n += b->c[i] > 0; return n; }
+static int rockHits(const Board *b) { int n = 0; for (int i = 0; i < NN; i++) n += b->c[i] == ROCK ? 1 : b->c[i] == ROCK2 ? 2 : 0; return n; }
+
+static St advance(St st, const Board *b, const Res *r) {
+  int done = DONE(st);
+  uint32_t lit = LIT(st) | r->lit;
+  int cnt[MAXG];
+  for (int k = 0; k < ngoals; k++) {
+    cnt[k] = CNT(st, k);
+    if (goals[k].kind == 5) for (int s = 0; s < r->steps && s < 12; s++) cnt[k] += r->tos[s] == goals[k].val;
+    if (cnt[k] > 15) cnt[k] = 15;
+  }
+  for (int k = 0; k < ngoals; k++) {
+    if (done >> k & 1) continue;
+    const Goal *g = &goals[k];
+    int met = 0;
+    if (g->kind == 0) met = rockHits(b) == 0;
+    else if (g->kind == 1) { met = r->top >= g->val; for (int i = 0; i < NN && !met; i++) met = b->c[i] >= g->val; }
+    else if (g->kind == 2) met = r->steps >= g->val;
+    else if (g->kind == 3) met = tilesOn(b) <= 1;
+    else if (g->kind == 4) met = nglow > 0 && lit == (nglow >= 32 ? 0xffffffffu : (1u << nglow) - 1);
+    else met = cnt[k] >= g->n;
+    if (met) done |= 1 << k;
+  }
+  St out = (St)done | ((St)lit << 16);
+  for (int k = 0; k < ngoals; k++) out |= (St)cnt[k] << (2 + 4 * k);
+  return out;
 }
-static int mark(int done, const Board *b, const Res *r) {
-  for (int k = 0; k < ngoals; k++) if (!(done >> k & 1) && met(&goals[k], b, r)) done |= 1 << k;
-  return done;
-}
-static int alldone(int done) { return done == (1 << ngoals) - 1; }
+static int alldone(St st) { return DONE(st) == (1 << ngoals) - 1; }
 static int hasEmpty(const Board *b) { for (int i = 0; i < NN; i++) if (b->c[i] == 0) return 1; return 0; }
 
 /* ---------- beam solver (mirror of puzzle.ts solve) ---------- */
@@ -126,17 +164,21 @@ static int pairs(const Board *b) {
   }
   return k;
 }
-static int heur(const Board *b, int done) {
+static int heur(const Board *b, St st) {
+  int done = DONE(st);
   int h = pairs(b) * 4;
   for (int i = 0; i < NN; i++) h += b->c[i] == 0;
   for (int k = 0; k < ngoals; k++) {
     if (done >> k & 1) { h += 400; continue; }
     if (goals[k].kind == 0) {
-      for (int i = 0; i < NN; i++) if (b->c[i] == ROCK) {
-        h -= 60;
+      for (int i = 0; i < NN; i++) if (b->c[i] == ROCK || b->c[i] == ROCK2) {
+        h -= b->c[i] == ROCK ? 60 : 120;
         for (int j = 0; j < nnb[i]; j++) h += b->c[nbr[i][j]] == 0;
       }
-    } else if (goals[k].kind == 1) {
+    } else if (goals[k].kind == 3) h -= tilesOn(b) * 25;
+    else if (goals[k].kind == 4) h += __builtin_popcount(LIT(st)) * 60;
+    else if (goals[k].kind == 5) h += CNT(st, k) * 80;
+    else if (goals[k].kind == 1) {
       int top = 0, cnt = 0;
       for (int i = 0; i < NN; i++) if (b->c[i] > top) top = b->c[i];
       for (int i = 0; i < NN; i++) cnt += b->c[i] == top;
@@ -146,14 +188,14 @@ static int heur(const Board *b, int done) {
   return h;
 }
 
-typedef struct { Board b; int done; int h; int8_t path[MAXQ]; } Node;
+typedef struct { Board b; St done; int h; int8_t path[MAXQ]; } Node;
 static Node *cur, *nxt;
 static int W = 300;
 #define HS 65536
 static uint64_t hset[HS];
 
-static uint64_t hashb(const Board *b, int done) {
-  uint64_t h = 1469598103934665603ull ^ (uint64_t)done;
+static uint64_t hashb(const Board *b, St done) {
+  uint64_t h = 1469598103934665603ull ^ (uint64_t)done * 0x9E3779B97F4A7C15ull;
   for (int i = 0; i < NN; i++) { h ^= (uint8_t)b->c[i]; h *= 1099511628211ull; }
   return h | 1;
 }
@@ -176,7 +218,7 @@ static int solve(const Board *start, const int *q, int qn, int width, int8_t *ou
         if (cur[s].b.c[at] != 0) continue;
         Board b = cur[s].b;
         Res r = place(&b, at, q[d]);
-        int nd = mark(cur[s].done, &b, &r);
+        St nd = advance(cur[s].done, &b, &r);
         if (alldone(nd)) {
           memcpy(out, cur[s].path, d); out[d] = (int8_t)at; return d + 1;
         }
@@ -229,20 +271,24 @@ static int parked(const Board *start, const int *q, const int8_t *sol, int n, in
 /* Returns the number of moves a win took, or 0 for a loss. */
 static int playout(const Board *start, const int *q, int qn) {
   Board b = *start;
-  int done = 0;
+  St done = 0;
   for (int d = 0; d < qn; d++) {
     double best = -1e9; int bat = -1;
     for (int at = 0; at < NN; at++) {
       if (b.c[at] != 0) continue;
       Board t = b;
       Res r = place(&t, at, q[d]);
-      int nd = mark(done, &t, &r);
+      St nd = advance(done, &t, &r);
       double s = 0;
-      s += 60.0 * r.steps + 25.0 * r.smashed + 300.0 * __builtin_popcount(nd & ~done);
+      s += 60.0 * r.steps + 25.0 * r.smashed + 300.0 * __builtin_popcount(DONE(nd) & ~DONE(done));
+      s += 30.0 * __builtin_popcount(LIT(nd) & ~LIT(done));
+      for (int k = 0; k < ngoals; k++) if (goals[k].kind == 5) s += 50.0 * (CNT(nd, k) - CNT(done, k));
+      /* a player clearing the board counts the tiles left */
+      for (int k = 0; k < ngoals; k++) if (goals[k].kind == 3 && !(DONE(done) >> k & 1)) s -= 30.0 * tilesOn(&t);
       int same = 0, rockn = 0, occ = 0;
       for (int k = 0; k < nnb[at]; k++) {
         int v = b.c[nbr[at][k]];
-        same += v == q[d]; rockn += v == ROCK; occ += v != 0 && v != VOID;
+        same += v == q[d]; rockn += v == ROCK || v == ROCK2; occ += v != 0 && v != VOID;
       }
       if (!r.steps) s += 14.0 * same + 4.0 * occ;
       for (int k = 0; k < ngoals; k++) if (goals[k].kind == 0) s += 6.0 * rockn;
@@ -254,7 +300,7 @@ static int playout(const Board *start, const int *q, int qn) {
     }
     if (bat < 0) return 0;
     Res r = place(&b, bat, q[d]);
-    done = mark(done, &b, &r);
+    done = advance(done, &b, &r);
     if (alldone(done)) return d + 1;
     if (!hasEmpty(&b)) return 0;
   }
@@ -279,17 +325,24 @@ static int shapeVoid(int shape, int i) {
     case 4: return N >= 6 && ((r + c < 2) || (r + (m - c) < 2) || ((m - r) + c < 2) || ((m - r) + (m - c) < 2)); /* diamond-ish */
     case 5: return N == 6 && (r == 0 || r == m) && (c == 2 || c == 3);       /* notches top and bottom */
     case 6: return (c == 0 || c == m) && (r == m / 2 || r == (m + 1) / 2) && N == 6; /* side notches */
+    /* rooms: walls inside the board */
+    case 7: return N % 2 ? c == m / 2 && r != m / 2 : c == 2 && r != 2 && r != 3;                /* two rooms side by side, a door between */
+    case 8: return N % 2 ? r == m / 2 && c != m / 2 : r == 2 && c != 2 && c != 3;                /* two rooms one above the other */
+    case 9: return N % 2 ? (r == 1 || r == m - 1) && (c == 1 || c == m - 1) : (r == 1 || r == 4) && (c == 1 || c == 4); /* four pillars */
+    case 10: return (r == 1 || r == m - 1) && c >= 1 && c <= m - 1 && (N % 2 || c != 0);         /* two bars: three corridors */
+    case 11: return N % 2 ? (c == m / 2 && (r <= 1 || r >= m - 1)) || (r == m / 2 && (c == 0 || c == m)) : 0; /* four rooms around a middle */
+    case 12: return N == 6 && ((r == 0 && c == 5) || (r == 1 && c == 4) || (r == 4 && c == 1) || (r == 5 && c == 0)); /* diagonal wall ends */
     default: return 0;
   }
 }
 
 typedef struct {
-  int level, size, parLo, parHi, spare, maxStart, rocks, chain, shape, needFinale, tech, decoy, sym;
+  int level, size, parLo, parHi, spare, maxStart, rocks, chain, shape, needFinale, tech, decoy, sym, rock2, mask;
   double density, target, target3; char kinds[4]; uint32_t seed;
 } Spec;
 
-/* Symmetries: 0 mirror left-right, 1 mirror top-bottom, 2 half turn, 3 diagonal, 4 other diagonal. */
-#define NSYM 5
+/* Symmetries: 0 mirror left-right, 1 mirror top-bottom, 2 half turn, 3 diagonal, 4 other diagonal, 5 none. */
+#define NSYM 6
 static int symOf(int t, int i) {
   int r = i / N, c = i % N, m = N - 1;
   switch (t) {
@@ -297,7 +350,8 @@ static int symOf(int t, int i) {
     case 1: return (m - r) * N + c;
     case 2: return (m - r) * N + (m - c);
     case 3: return c * N + r;
-    default: return (m - c) * N + (m - r);
+    case 4: return (m - c) * N + (m - r);
+    default: return i;
   }
 }
 /* A symmetry fits a board shape if it maps the shape onto itself and has a cell of its own for the finale. */
@@ -309,6 +363,40 @@ static int symFits(int t, int shape) {
   }
   return fixed > 0;
 }
+
+/* Pictures for "light the glow" levels: the plan is drawn inside the picture, and its squares glow. */
+static const char *MASK5[][5] = {
+  {"..#..", "..#..", "#####", "..#..", "..#.."}, /* 0 plus */
+  {".....", ".###.", ".#.#.", ".###.", "....."}, /* 1 ring */
+  {".....", ".#.#.", "#####", ".###.", "..#.."}, /* 2 heart */
+  {"..#..", ".###.", "#.#.#", "..#..", "..#.."}, /* 3 arrow */
+  {"#####", "..#..", "..#..", "..#..", "....."}, /* 4 T */
+  {".#.#.", ".#.#.", ".###.", ".#.#.", ".#.#."}, /* 5 H */
+  {"#...#", "#...#", "#...#", "#####", "....."}, /* 6 U */
+  {"##...", ".##..", "..##.", "...##", "....."}, /* 7 stairs */
+  {".....", "#####", ".....", "#####", "....."}, /* 8 two bars */
+  {"..#..", ".#.#.", "#...#", ".#.#.", "..#.."}, /* 9 diamond (cells touch only through merges' neighbours) */
+};
+static const char *MASK6[][6] = {
+  {"......", ".####.", ".#..#.", ".#..#.", ".####.", "......"}, /* 0 ring */
+  {"##....", ".##...", "..##..", "...##.", "....##", "......"}, /* 1 stairs */
+  {"######", "..##..", "..##..", "..##..", "......", "......"}, /* 2 T */
+  {"..##..", "..##..", "######", "######", "..##..", "..##.."}, /* 3 plus */
+  {"#.....", "#.....", "#.....", "#.....", "######", "......"}, /* 4 L */
+  {".#..#.", "######", ".#..#.", ".#..#.", "######", ".#..#."}, /* 5 grid */
+};
+static int inMask[MAXN], maskOn, maskSize;
+static void setMask(int m) {
+  maskOn = m >= 0; maskSize = 0;
+  for (int i = 0; i < NN; i++) {
+    inMask[i] = 0;
+    if (!maskOn) continue;
+    char ch = N == 5 ? MASK5[m % 10][i / N][i % N] : MASK6[m % 6][i / N][i % N];
+    inMask[i] = ch == '#';
+    maskSize += inMask[i];
+  }
+}
+static int maskFits(int t) { if (!maskOn) return 1; for (int i = 0; i < NN; i++) if (inMask[i] != inMask[symOf(t, i)]) return 0; return 1; }
 
 enum { C_FREE = 0, C_GIVEN, C_SITE, C_SETUP, C_ROCK, C_VOID, C_DECOY };
 static int role[MAXN], rval[MAXN], smap[MAXN];
@@ -388,9 +476,16 @@ static int pickSupports(int x, int twin, int u, int *T) {
   }
   if (!ns) return 0;
   /* mostly pairs (groups of 3); a group of 4 now and then */
-  double tot = 0; for (int i = 0; i < ns; i++) tot += sz[i] == 2 ? 1.0 : 0.15;
+  /* on picture levels, sets that stay inside the picture are far likelier */
+  static double wt[2400];
+  double tot = 0;
+  for (int i = 0; i < ns; i++) {
+    wt[i] = sz[i] == 2 ? 1.0 : 0.15;
+    if (maskOn) for (int j = 0; j < sz[i]; j++) if (!inMask[sets[i][j]]) wt[i] *= 0.06;
+    tot += wt[i];
+  }
   double r = rnd() * tot; int pick = ns - 1;
-  for (int i = 0; i < ns; i++) { r -= sz[i] == 2 ? 1.0 : 0.15; if (r <= 0) { pick = i; break; } }
+  for (int i = 0; i < ns; i++) { r -= wt[i]; if (r <= 0) { pick = i; break; } }
   memcpy(T, sets[pick], sizeof(int) * 3);
   return sz[pick];
 }
@@ -458,6 +553,37 @@ static void emit(int n, int *out, int *len) {
   out[(*len)++] = n;
 }
 
+/* Replay the plan on the bare board to learn, for every square, which moves' merges would hit a rock there
+   (first and second hit), and how many tiles of each number the plan makes (all moves, and the last move). */
+static int hitA[MAXN], hitB[MAXN], made[16], finalMade[16];
+static int presim(const Board *b0, int len, const int8_t *sol, const int *q, const int *wantSteps) {
+  Board b = *b0;
+  for (int i = 0; i < NN; i++) hitA[i] = hitB[i] = -1;
+  memset(made, 0, sizeof made); memset(finalMade, 0, sizeof finalMade);
+  for (int d = 0; d < len; d++) {
+    int at = sol[d], g[MAXN], steps = 0;
+    b.c[at] = (int8_t)q[d];
+    while (b.c[at] > 0) {
+      int n = group(&b, at, g);
+      if (n < 3) break;
+      uint8_t hit[MAXN] = {0};
+      for (int k = 0; k < n; k++) for (int j = 0; j < nnb[g[k]]; j++) {
+        int y = nbr[g[k]][j];
+        if (hit[y]) continue;
+        hit[y] = 1;
+        if (hitA[y] < 0) hitA[y] = d; else if (hitB[y] < 0) hitB[y] = d;
+      }
+      int to = b.c[at] + 1;
+      for (int k = 0; k < n; k++) b.c[g[k]] = 0;
+      b.c[at] = (int8_t)to;
+      if (to < 16) { made[to]++; if (d == len - 1) finalMade[to]++; }
+      steps++;
+    }
+    if (steps != wantSteps[d]) return 0;
+  }
+  return 1;
+}
+
 static int okRockCell(int c) {
   int r = c / N, col = c % N, m = N - 1;
   if ((r == 0 || r == m) && (col == 0 || col == m)) return 0;
@@ -467,20 +593,21 @@ static int okRockCell(int c) {
   for (int k = 0; k < nnb[c]; k++) open += role[nbr[c][k]] != C_VOID;
   return open >= 2;
 }
-/* Place a symmetric set of rocks on cells that pass `want` (1 = next to the final merge only, 2 = next to any plan merge, 0 = anywhere). */
-static int placeRocks(int count, int want) {
+/* Place `count` rocks (in mirror pairs) where the plan's merges hit them. numbered: two-hit rocks.
+   breakAt >= 0: only squares where the rock would break on that move (the last move, so the goal ends there).
+   planned = 0: obstacles anywhere. Returns rocks placed. */
+static int placeRocks(int count, int numbered, int breakAt, int planned) {
   int got = 0;
-  for (int tries = 0; got < count && tries < 80; tries++) {
+  for (int tries = 0; got < count && tries < 120; tries++) {
     int c = (int)(rnd() * NN);
-    if (!okRockCell(c) || (smap[c] != c && adjc(c, smap[c]))) continue;
-    int planN = 0, finalN = 0, otherN = 0;
-    for (int k = 0; k < nnb[c]; k++) {
-      int y = nbr[c][k], ro = role[y];
-      if (ro == C_GIVEN || ro == C_SETUP || ro == C_SITE) { planN++; if (finalOnly[y]) finalN++; else otherN++; }
+    if (!okRockCell(c) || (smap[c] != c && (adjc(c, smap[c]) || !isFree(smap[c])))) continue;
+    if (planned) {
+      int when = numbered ? hitB[c] : hitA[c];
+      if (when < 0) continue;
+      if (breakAt >= 0 && when != breakAt) continue;
+      if (smap[c] != c && (numbered ? hitB[smap[c]] : hitA[smap[c]]) < 0) continue;
     }
-    if (want == 1 && (finalN == 0 || otherN > 0)) continue;
-    if (want == 2 && planN == 0) continue;
-    reserve(c, C_ROCK, 0, 1);
+    reserve(c, C_ROCK, numbered ? 2 : 1, 1);
     got += smap[c] == c ? 1 : 2;
   }
   return got;
@@ -489,24 +616,26 @@ static int placeRocks(int count, int want) {
 /* Returns the planned length (par) or 0. sol gets the planned cells. */
 static int designed(const Spec *s, int sym, Board *b, int *q, int *qn, int8_t *sol, int *decoys) {
   S = s;
-  /* goals */
+  /* goals: r rocks, m make, c chain, x clear to one, g glow, o order, ? any of rocks / make / chain */
   ngoals = (int)strlen(s->kinds);
   int used = 0;
   for (int k = 0; k < ngoals; k++) {
     int kind; char ch = s->kinds[k];
     if (ch == 'r') kind = 0; else if (ch == 'm') kind = 1; else if (ch == 'c') kind = 2;
+    else if (ch == 'x') kind = 3; else if (ch == 'g') kind = 4; else if (ch == 'o') kind = 5;
     else { do kind = (int)(rnd() * 3); while (used >> kind & 1); }
     used |= 1 << kind;
-    goals[k].kind = kind;
+    goals[k].kind = kind; goals[k].val = goals[k].n = 0;
   }
-  int wantMake = used & 2, wantChain = used & 4, wantRocks = used & 1;
-  for (int i = 0; i < NN; i++) { smap[i] = symOf(sym, i); role[i] = shapeVoid(s->shape, i) ? C_VOID : C_FREE; rval[i] = 0; finalOnly[i] = 0; }
+  int wantMake = used & 2, wantChain = used & 4, wantRocks = used & 1, wantClear = used & 8, wantGlow = used & 16, wantOrder = used & 32;
+  for (int i = 0; i < NN; i++) { smap[i] = symOf(sym, i); role[i] = shapeVoid(s->shape, i) ? C_VOID : C_FREE; rval[i] = 0; finalOnly[i] = 0; glowIdx[i] = -1; }
+  nglow = 0;
   npn = 0; moves = 0;
-  /* the finale cell: on the mirror line, with room around it */
+  /* the finale cell: on the mirror line (inside the picture), with room around it */
   int fc[MAXN], nf = 0;
-  for (int i = 0; i < NN; i++) if (smap[i] == i && role[i] == C_FREE) {
+  for (int i = 0; i < NN; i++) if (smap[i] == i && role[i] == C_FREE && (!maskOn || inMask[i])) {
     int open = 0; for (int k = 0; k < nnb[i]; k++) open += role[nbr[i][k]] == C_FREE;
-    if (open >= 3) fc[nf++] = i;
+    if (open >= (s->shape >= 7 ? 2 : 3)) fc[nf++] = i; /* a doorway between rooms has two open sides */
   }
   if (!nf) return 0;
   /* closer to the middle is likelier: the pattern sits in the centre of the board */
@@ -514,11 +643,11 @@ static int designed(const Spec *s, int sym, Board *b, int *q, int *qn, int8_t *s
   for (int i = 0; i < nf; i++) { double dr = fc[i] / N - (N - 1) / 2.0, dc = fc[i] % N - (N - 1) / 2.0; wf[i] = 1.0 / (1.0 + dr * dr + dc * dc); wsum += wf[i]; }
   double pick = rnd() * wsum; int x = fc[nf - 1];
   for (int i = 0; i < nf; i++) { pick -= wf[i]; if (pick <= 0) { x = fc[i]; break; } }
-  /* how the finale goes */
+  /* how the finale goes (clearing the board usually takes a chain at the end) */
   int steps;
   if (wantChain) steps = s->chain;
   else if (s->needFinale) steps = s->chain >= 3 && rnd() < 0.4 ? 3 : 2;
-  else steps = rnd() < (s->tech >= 1 ? 0.4 : 0.25) ? 2 : 1;
+  else steps = rnd() < (s->tech >= 1 || wantClear ? 0.45 : 0.25) ? 2 : 1;
   subMax = wantChain ? s->chain - 1 : 2;
   int lo = 1, hi = s->maxStart;
   if (wantMake && 4 - steps > lo) lo = 4 - steps;
@@ -538,22 +667,44 @@ static int designed(const Spec *s, int sym, Board *b, int *q, int *qn, int8_t *s
     for (int i = 0; i < len; i++) if (pn[order[i]].steps != 0) o2[l2++] = order[i];
     memcpy(order, o2, sizeof(int) * len);
   }
-  /* rocks: for a rock goal, guarding the finale and the plan's merges; otherwise symmetric obstacles */
+  for (int i = 0; i < len; i++) { q[i] = pn[order[i]].tile; sol[i] = (int8_t)pn[order[i]].at; }
+  /* glowing squares: the plan's squares inside the picture (the picture must read: most of it glows) */
+  if (wantGlow) {
+    int cnt = 0, inside = 0;
+    for (int i = 0; i < NN; i++) {
+      int ro = role[i], plan = ro == C_GIVEN || ro == C_SETUP || ro == C_SITE;
+      if (plan && (!maskOn || inMask[i])) { glowIdx[i] = cnt++; inside++; }
+    }
+    if (cnt < 4 || cnt > 30) return 0;
+    if (maskOn && inside < (maskSize * 7 + 9) / 10) return 0;
+    nglow = cnt;
+  }
+  /* replay the plan on the bare board: where would merges hit rocks, what does it make */
+  Board bare;
+  for (int i = 0; i < NN; i++) bare.c[i] = role[i] == C_VOID ? VOID : role[i] == C_GIVEN ? (int8_t)rval[i] : 0;
+  int want[MAXQ * 2];
+  for (int i = 0; i < len; i++) want[i] = pn[order[i]].steps;
+  if (!presim(&bare, len, sol, q, want)) return 0;
+  /* rocks: for a rock goal, where the plan's merges break them (at least one breaks on the last move);
+     numbered rocks need two of the plan's merges next to them. Otherwise a few obstacles. */
   if (wantRocks) {
-    if (!placeRocks(1, 1)) return 0;
-    placeRocks(1 + s->rocks, 2);
-  } else if (s->rocks) placeRocks(s->rocks, 0);
-  /* decoys: a symmetric tempting tile (or pair) that the plan doesn't need */
+    int nr2 = s->rock2;
+    if (nr2 > 0) { if (!placeRocks(1, 1, len - 1, 1)) return 0; nr2--; }
+    else if (!placeRocks(1, 0, len - 1, 1)) return 0;
+    if (nr2 > 0) placeRocks(nr2, 1, -1, 1);
+    placeRocks(1 + s->rocks, 0, -1, 1);
+  } else if (s->rocks) placeRocks(s->rocks, 0, -1, 0);
+  /* decoys: a tempting tile (or pair) that the plan doesn't need. Never when the board must be cleared. */
   *decoys = 0;
-  if (s->decoy && rnd() < 0.6) {
+  if (s->decoy && !wantClear && rnd() < 0.6) {
     int v = pn[order[(int)(rnd() * len)]].tile;
     for (int tries = 0; tries < 40; tries++) {
       int c = (int)(rnd() * NN);
-      if (!isFree(c) || !isFree(smap[c]) || smap[c] == c) continue;
-      reserve(c, C_DECOY, v, 1); *decoys = 2;
+      if (!isFree(c) || !isFree(smap[c])) continue;
+      reserve(c, C_DECOY, v, 1); *decoys = smap[c] == c ? 1 : 2;
       if (rnd() < 0.5) for (int k = 0; k < nnb[c]; k++) {
         int d = nbr[c][k];
-        if (isFree(d) && isFree(smap[d]) && smap[d] != d && d != smap[c] && smap[d] != c) { reserve(d, C_DECOY, v, 1); *decoys = 4; break; }
+        if (isFree(d) && isFree(smap[d]) && d != smap[c] && smap[d] != c) { reserve(d, C_DECOY, v, 1); *decoys *= 2; break; }
       }
       break;
     }
@@ -561,15 +712,23 @@ static int designed(const Spec *s, int sym, Board *b, int *q, int *qn, int8_t *s
   /* the board, the queue (the plan's tiles in order, then the same rhythm again as spare tiles) */
   for (int i = 0; i < NN; i++) {
     int ro = role[i];
-    b->c[i] = ro == C_VOID ? VOID : ro == C_ROCK ? ROCK : (ro == C_GIVEN || ro == C_DECOY) ? (int8_t)rval[i] : 0;
+    b->c[i] = ro == C_VOID ? VOID : ro == C_ROCK ? (rval[i] == 2 ? ROCK2 : ROCK) : (ro == C_GIVEN || ro == C_DECOY) ? (int8_t)rval[i] : 0;
   }
-  for (int i = 0; i < len; i++) { q[i] = pn[order[i]].tile; sol[i] = (int8_t)pn[order[i]].at; }
   *qn = len + s->spare;
   for (int k = 0; k < s->spare; k++) q[len + k] = q[k % len];
   for (int k = 0; k < ngoals; k++) {
-    goals[k].val = goals[k].kind == 1 ? v0 + steps : goals[k].kind == 2 ? steps : 0;
-    if (goals[k].kind == 1 && goals[k].val < 4) return 0;
+    Goal *g = &goals[k];
+    if (g->kind == 1) { g->val = v0 + steps; if (g->val < 4) return 0; }
+    else if (g->kind == 2) g->val = steps;
+    else if (g->kind == 5) {
+      /* an order the last move completes: a number the finale makes, made at least twice in the plan */
+      int best = -1;
+      for (int v = 15; v >= 2; v--) if (finalMade[v] && made[v] >= 2 && made[v] <= 5) { best = v; break; }
+      if (best < 0) return 0;
+      g->val = best; g->n = made[best];
+    }
   }
+  (void)wantOrder;
   /* the board shows the plan: at least as many tiles waiting as moves to make */
   int shown = 0;
   for (int i = 0; i < NN; i++) shown += role[i] == C_GIVEN;
@@ -577,11 +736,11 @@ static int designed(const Spec *s, int sym, Board *b, int *q, int *qn, int8_t *s
   /* nothing merges at the start */
   for (int i = 0; i < NN; i++) { int g[MAXN]; if (b->c[i] > 0 && group(b, i, g) >= 3) return 0; }
   /* replay the plan: every move merges exactly as planned, and the goals finish on the last move */
-  Board t = *b; int done = 0;
+  Board t = *b; St done = 0;
   for (int d = 0; d < len; d++) {
     Res r = place(&t, sol[d], q[d]);
     if (r.steps != pn[order[d]].steps) return 0;
-    done = mark(done, &t, &r);
+    done = advance(done, &t, &r);
     if (alldone(done) != (d == len - 1)) return 0;
   }
   return len;
@@ -593,10 +752,11 @@ int main(void) {
   char line[512];
   while (fgets(line, sizeof line, stdin)) {
     Spec s;
-    if (sscanf(line, "%d %d %3s %d %d %d %d %lf %d %d %d %lf %d %u %lf %d %d %d", &s.level, &s.size, s.kinds, &s.parLo, &s.parHi, &s.spare,
+    if (sscanf(line, "%d %d %3s %d %d %d %d %lf %d %d %d %lf %d %u %lf %d %d %d %d %d", &s.level, &s.size, s.kinds, &s.parLo, &s.parHi, &s.spare,
                &s.maxStart, &s.density, &s.rocks, &s.chain, &s.shape, &s.target, &s.needFinale, &s.seed, &s.target3,
-               &s.tech, &s.decoy, &s.sym) != 18) continue;
+               &s.tech, &s.decoy, &s.sym, &s.rock2, &s.mask) != 20) continue;
     setup(s.size);
+    setMask(s.mask);
     rs = s.seed;
     /* if the level's shape leaves no room for a clean plan, fall back to the full board, then cut corners */
     int shapes[3] = {s.shape, 0, 1}, printed = 0;
@@ -604,14 +764,15 @@ int main(void) {
     if ((si >= 1 && shapes[si] == shapes[0]) || (si == 2 && shapes[2] == shapes[1])) continue;
     s.shape = shapes[si];
     int fits[NSYM], nfit = 0;
-    for (int t = 0; t < NSYM; t++) if (symFits(t, s.shape)) fits[nfit++] = t;
+    for (int t = 0; t < NSYM; t++) if (symFits(t, s.shape) && maskFits(t) && (t != 5 || s.sym == 5)) fits[nfit++] = t;
     if (!nfit) continue;
-    int prefOk = symFits(s.sym, s.shape);
+    int prefOk = symFits(s.sym, s.shape) && maskFits(s.sym);
     double good = 0.07;
     int maxAttempts = 60000;
     double bestScore = 1e9;
     Board bestB; int bestQ[MAXQ], bestQn = 0, bestPar = 0, bestFin = 0, bestSym = 0, bestDecoys = 0; int8_t bestSol[MAXQ];
     Goal bestG[MAXG]; int bestNg = 0; double bestSucc = 0, bestSucc3 = 0;
+    int bestGlow[MAXN], bestNglow = 0;
     int found = 0;
     for (int attempt = 0; attempt < maxAttempts && !(found >= 40 && bestScore < good) && !(found >= 400); attempt++) {
       /* the level's own symmetry most of the time, the others now and then */
@@ -659,17 +820,22 @@ int main(void) {
       if (score < bestScore) {
         bestScore = score; bestB = b; memcpy(bestQ, q, sizeof q); bestQn = qn; bestPar = par; bestFin = fin; bestSym = sym; bestDecoys = decoys;
         memcpy(bestSol, plan, MAXQ); memcpy(bestG, goals, sizeof goals); bestNg = ngoals; bestSucc = succ; bestSucc3 = succ3;
+        bestNglow = nglow;
+        for (int i = 0; i < NN; i++) if (glowIdx[i] >= 0) bestGlow[glowIdx[i]] = i;
       }
     }
     if (!found) continue;
     printf("%d %d %.3f %d %d %.3f %d %d", s.level, bestPar, bestSucc, bestFin, bestNg, bestSucc3, bestSym, bestDecoys);
-    for (int k = 0; k < bestNg; k++) printf(" %d:%d", bestG[k].kind, bestG[k].val);
+    for (int k = 0; k < bestNg; k++) printf(" %d:%d:%d", bestG[k].kind, bestG[k].val, bestG[k].n);
     printf(" |");
     for (int i = 0; i < NN; i++) printf("%s%d", i ? "," : " ", bestB.c[i]);
     printf(" |");
     for (int k = 0; k < bestQn; k++) printf("%s%d", k ? "," : " ", bestQ[k]);
     printf(" |");
     for (int k = 0; k < bestPar; k++) printf("%s%d", k ? "," : " ", bestSol[k]);
+    printf(" |");
+    if (!bestNglow) printf(" -");
+    for (int k = 0; k < bestNglow; k++) printf("%s%d", k ? "," : " ", bestGlow[k]);
     printf("\n");
     fflush(stdout);
     printed = 1;
