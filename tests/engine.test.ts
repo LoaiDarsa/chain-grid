@@ -683,10 +683,43 @@ describe("journey levels", () => {
     expect(soClose(st)).toBe(false);
   });
 
-  it("so close: a 3 dealt onto the board doesn't count as being one step from a 4", () => {
-    const st = startPuzzle(levels[3]); // level 4: Make a 4, a 3 sits on the board from the start
-    expect(goalProgress(st, 0)).toEqual({ have: 0, need: 4, left: 4 });
+  it("so close: a tile dealt onto the board doesn't count as being one step from the goal", () => {
+    // the first "Make a N" level that starts with an N-1 on the board
+    const p = levels.find((l) => l.goals.length === 1 && l.goals[0].kind === "make" && l.board.includes(l.goals[0].tile - 1))!;
+    const need = p.goals[0].kind === "make" ? p.goals[0].tile : 0;
+    const st = startPuzzle(p);
+    expect(goalProgress(st, 0)).toEqual({ have: 0, need, left: need });
     expect(soClose(st)).toBe(false);
+  });
+
+  it("design: every board is a pattern, symmetric about a mirror line, a half turn or a diagonal", () => {
+    levels.forEach((p, i) => {
+      const n = Math.round(Math.sqrt(p.board.length));
+      const maps = [
+        (r: number, c: number) => r * n + (n - 1 - c),
+        (r: number, c: number) => (n - 1 - r) * n + c,
+        (r: number, c: number) => (n - 1 - r) * n + (n - 1 - c),
+        (r: number, c: number) => c * n + r,
+        (r: number, c: number) => (n - 1 - c) * n + (n - 1 - r),
+      ];
+      const symmetric = maps.some((f) => p.board.every((v, k) => p.board[f(Math.floor(k / n), k % n)] === v));
+      expect(symmetric, `level ${i + 1}`).toBe(true);
+    });
+  });
+
+  it("design: every tile on the board has a job in the par line (at most one symmetric decoy, never in worlds 1-2)", () => {
+    levels.forEach((p, i) => {
+      let st = startPuzzle(p);
+      const start = p.board.map((v) => v > 0);
+      const touched = p.board.map(() => false);
+      for (const m of p.solution) {
+        const before = st.board.slice();
+        st = puzzleMove(st, m)!.state;
+        st.board.forEach((v, k) => { if (v !== before[k]) touched[k] = true; });
+      }
+      const idle = start.filter((s, k) => s && !touched[k]).length;
+      expect(idle, `level ${i + 1}`).toBeLessThanOrEqual(i < 2 * LEVELS_PER_WORLD ? 0 : 4);
+    });
   });
 
   it("ships every level up to the total", () => {

@@ -2,6 +2,30 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-15: Designed levels: every level is built backwards from its solution, as a symmetric pattern
+- Ask (Loai, after ~20 levels): a level is judged by the placement of its tiles as much as by its difficulty; "the
+  user should feel the progress of difficulty, and also do not feel at all a randomness in the game". Pattern and
+  difficulty get the same priority.
+- Before: the builder scattered random tiles (by density), then filtered by the design rules and difficulty.
+  Tiles often had no purpose and boards looked random.
+- Now (`scripts/levelgen/levelgen.c`, `designed()`): a level starts from its plan.
+  - The finale cell sits on the board's mirror line (left-right, top-bottom, half turn or a diagonal; 6×6 uses the
+    diagonals). Each merge it needs is backed by supports: tiles already waiting, tiles you set down first (setup
+    moves) or tiles earlier merges build. Supports come in mirror pairs, so both halves build toward the middle.
+  - Only the tiles the plan needs are placed; the board must show at least as many tiles as there are moves. Rocks
+    sit where the plan's merges smash them (one guards the finale). The queue is the plan's tiles in order.
+  - The plan is replayed with the real rules; a candidate is dropped if anything merges by accident, the goal is
+    reached early, the solver finds a shortcut, or a placed tile is parked.
+  - Difficulty knobs, all rule-based: plan depth, setup moves (from world 1's Hard level), small chains inside the
+    plan (world 3+), one symmetric decoy (world 3+, penalised so it appears only when a level needs the temptation),
+    and the spare tiles: the rhythm again, the ending again, another shot at the finale tile, or the smallest tile.
+  - The simulated player still picks, per level, the candidate closest to the slot's win and 3-star targets. All 200
+    levels now have star targets (STAR_TUNED_UNTIL = 200); the rhythm holds in every world (report.tsv).
+- Hand-made levels 1, 2 and 21 redrawn as mirror patterns with the same lessons (11 already was one).
+- Tests: every board is symmetric; every starting tile is used by the par line (worlds 1–2: no exceptions; later at
+  most one decoy of up to 4 tiles).
+- Revisit when real players' attempt data shows levels off their slot's difficulty.
+
 ## 2026-12-14: Game icon (browser tab, home screen, install)
 - Ask (Loai): put an icon for the game.
 - Icon: the purple console with three mint "1" tiles and a glowing gold "2", the core rule (three merge into one

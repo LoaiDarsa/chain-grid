@@ -95,6 +95,15 @@ export interface LevelPlan {
   chain: number;
   /** Board shape (0 = full square; others cut symmetric holes). */
   shape: number;
+  /**
+   * The board's mirror line: 0 left-right, 1 top-bottom, 2 half turn, 3 diagonal, 4 other diagonal.
+   * Every level is built around one, so its tiles form a pattern (the builder may pick another that fits the shape).
+   */
+  sym: number;
+  /** Techniques the plan may use: 0 givens and merges, 1 + setup moves, 2 + small chains inside the plan, 3 + more. */
+  tech: number;
+  /** May the level place one symmetric decoy (a tile the plan doesn't need, there to tempt)? */
+  decoy: boolean;
   /** Target success rate of the simulated player over 400 attempts. */
   target: number;
   /** Target 3-star rate of the same player (wins within par), or -1 where only the win rate is targeted. */
@@ -130,8 +139,8 @@ const TARGET3: Record<Slot, (w: number) => number> = {
   superhard: () => 0.03,
   victory: () => 0.5,
 };
-/** Levels built with star targets. Later levels keep their original design until they get the same pass. */
-export const STAR_TUNED_UNTIL = 90;
+/** Levels built with star targets: all of them since the designed-levels rebuild (Dec 15). */
+export const STAR_TUNED_UNTIL = TOTAL_LEVELS;
 
 export const levelSeed = (level: number) => (Math.imul(level, 0x9e3779b1) ^ 0x51ed270b) >>> 0;
 
@@ -166,7 +175,11 @@ export function levelPlan(level: number): LevelPlan {
     superhard: grow < 4 ? [5, 7] : [6, 8],
     victory: [3, 5],
   };
-  const shapes = size === 5 ? [0, 1, 2, 3] : [0, 1, 4, 5, 6];
+  // Shapes must map onto themselves under the level's mirror line; on 6×6 only the diagonals have a middle cell.
+  const shapes = size === 5 ? [0, 1, 2, 3] : [0, 1, 4];
+  // World 1 mirrors left-right and top-bottom (easiest to read), then half turns, then diagonals join in.
+  const SYMS = w === 0 ? [0, 1] : w === 1 ? [0, 2, 1] : [0, 2, 3, 1, 4];
+  const tech = Math.min(3, w + (tough ? 1 : 0));
   const seed = levelSeed(level);
   return {
     level,
@@ -182,6 +195,10 @@ export function levelPlan(level: number): LevelPlan {
     // Three-merge chains are for Super Hard levels, and for single-goal Hard / medium levels after world 3.
     chain: slot === "superhard" ? 3 : !easyish && !twoGoals && w >= 3 ? 3 : 2,
     shape: w === 0 && k < 3 ? 0 : shapes[seed % shapes.length],
+    sym: size === 6 ? 3 + ((w + Math.floor(k / 2)) % 2) : SYMS[k % SYMS.length],
+    tech: gentle ? Math.min(tech, 1) : tech,
+    // From world 3 a level may hold one symmetric decoy; the builder uses it only when the level needs the temptation.
+    decoy: w >= 2 && slot !== "intro",
     target: TARGET[slot](w),
     target3: level <= STAR_TUNED_UNTIL ? TARGET3[slot](w) : -1,
     finale: slot === "superhard" || slot === "victory",

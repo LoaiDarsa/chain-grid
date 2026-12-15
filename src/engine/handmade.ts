@@ -1,6 +1,6 @@
 /**
- * Hand-designed Journey levels. Each teaches one thing, and every tile you
- * place takes part in a merge. The build step solves each one to set its par
+ * Hand-designed Journey levels. Each teaches one thing, every tile you
+ * place takes part in a merge, and like every level the board is a mirror pattern. The build step solves each one to set its par
  * and checks the design rules, exactly like generated levels.
  *
  * Picture key: "." empty, digit = tile, "#" rock, "x" not part of the board.
@@ -19,28 +19,28 @@ export interface HandmadeLevel {
 export const HANDMADE: HandmadeLevel[] = [
   {
     level: 1,
-    lesson: "Three 1s make a 2, and the 2 appears where you tapped. Put it next to the other 2, then finish with a 2.",
+    lesson: "Three 1s make a 2, and the 2 appears where you tapped: between the 1s, right above the other 2. Then finish with a 2.",
     picture: [
       ".....",
-      ".11..",
-      "...2.",
       ".....",
+      ".1.1.",
+      "..2..",
       ".....",
     ],
-    queue: [1, 2, 2, 1, 1],
+    queue: [1, 2, 1, 2, 1],
     goals: [{ kind: "make", tile: 3 }],
   },
   {
     level: 2,
-    lesson: "Your first chain: place the 1 so its 2 lands beside the other 2; then one 2 sets off 2→3→4.",
+    lesson: "Your first chain: the 1 between the 1s makes a 2 under the middle; then one 2 in the middle sets off 2→3→4.",
     picture: [
       ".....",
-      ".3.1.",
-      ".3..1",
-      "...2.",
+      "..2..",
+      ".3.3.",
+      ".1.1.",
       ".....",
     ],
-    queue: [1, 2, 1, 2, 3],
+    queue: [1, 2, 1, 1, 2],
     goals: [{ kind: "make", tile: 4 }],
   },
   {
@@ -58,15 +58,15 @@ export const HANDMADE: HandmadeLevel[] = [
   },
   {
     level: 21,
-    lesson: "Build the pair first, then set off a chain: the 1s become a 2 that lands next to two 2s.",
+    lesson: "Build the pair first: a 2 under the 1s. Then a 1 between them becomes a 2 that lands between two 2s: a chain.",
     picture: [
-      ".1...",
-      "1.2..",
-      "...1.",
-      "...1.",
+      ".....",
+      "..2..",
+      ".1.1.",
+      ".....",
       ".....",
     ],
-    queue: [1, 1, 2, 1, 2],
+    queue: [2, 1, 2, 1, 1],
     goals: [{ kind: "chain", length: 2 }],
   },
 ];

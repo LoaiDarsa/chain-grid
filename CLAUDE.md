@@ -31,8 +31,10 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
 - Daily puzzle: a crafted, solver-verified 5×5 board with the whole tile queue shown and one goal; par + stars;
   Mon–Tue gentle, Wed–Fri medium, weekend tough (`src/engine/puzzle.ts`).
 - Journey (the progression): worlds of 10 designed levels with a fixed rhythm (learn → Hard → breather → Super Hard →
-  victory lap), 1–3 stars, same puzzle every replay (`src/engine/journey.ts`). Design rules: every tile in the par
-  line merges, nothing finishes in one move, par is minimal, big levels end with a chain. Built by the C level builder
+  victory lap), 1–3 stars, same puzzle every replay (`src/engine/journey.ts`). Each level is built backwards from its
+  solution as a symmetric pattern (finale on the mirror line, twin halves, every tile has a job; Loai: "do not feel at
+  all a randomness"). Design rules: every tile in the par line merges, nothing finishes in one move, par is minimal,
+  big levels end with a chain, boards are symmetric. Built by the C level builder
   (`scripts/levelgen/levelgen.c`, needs gcc) via `npm run levels` into `src/engine/levels.json` (200 levels);
   hand-made levels in `src/engine/handmade.ts`. Tests re-check every rule on every level.
 - Hearts (`src/engine/lives.ts`): 5, lose one on fail / restart / leave after a move, +1 per 20 min, opt-in ad +1,
