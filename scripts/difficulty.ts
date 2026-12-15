@@ -37,6 +37,9 @@ export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number
   const hits = (b: Board) => b.reduce((k, v) => k + (v === ROCK ? 1 : v === ROCK2 ? 2 : 0), 0);
   const bits = (x: number) => { let k = 0; for (; x; x &= x - 1) k++; return k; };
   const rocksGoal = p.goals.some((g) => g.kind === "rocks");
+  // Long levels (p.view set): a steadier player that keeps equal numbers together (as in the C builder).
+  const long = p.view !== undefined;
+  const noise = long ? 12 : 22;
   for (let d = 0; d < p.queue.length; d++) {
     const tile = p.queue[d];
     let best = -Infinity, bestAt = -1;
@@ -51,6 +54,7 @@ export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number
         if (g.kind === "glow") s += 30 * (bits(t[i]) - bits(tally[i]));
         if (g.kind === "order") s += 50 * (t[i] - tally[i]);
         if (g.kind === "clear" && !done[i]) s -= 30 * tilesOn(r.board);
+        if (g.kind === "make" && r.steps.length) s += 6 * Math.max(...r.steps.map((st) => st.to));
       });
       let same = 0, rockn = 0, occ = 0;
       for (const k of nbrs(at)) {
@@ -60,11 +64,16 @@ export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number
         occ += v !== 0 && v !== VOID ? 1 : 0;
       }
       if (!r.steps.length) s += 14 * same + 4 * occ;
+      if (long) {
+        if (!r.steps.length && !same) s -= 18;
+        if (r.steps.length) s += 10 * nbrs(at).filter((k) => r.board[k] === r.board[at]).length;
+        s += 2 * r.board.filter((v) => v === 0).length;
+      }
       if (rocksGoal) s += 6 * rockn;
       if (!r.board.includes(0) && !nd.every(Boolean)) s -= 500;
       let u: number;
       [u, rng] = nextRandom(rng);
-      s += -Math.log(-Math.log(Math.max(u, 1e-12))) * 22;
+      s += -Math.log(-Math.log(Math.max(u, 1e-12))) * noise;
       if (s > best) [best, bestAt] = [s, at];
     }
     if (bestAt < 0) return { won: false, moves: d, rng };
