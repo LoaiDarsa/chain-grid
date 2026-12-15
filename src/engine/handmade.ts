@@ -6,7 +6,7 @@
  * Picture key: "." empty, digit = tile, "#" rock, "@" numbered rock (2 hits), "x" not part of the board.
  * `glow` (optional) marks glowing squares with "*".
  */
-import type { PuzzleGoal } from "./puzzle";
+import type { GuideStep, PuzzleGoal } from "./puzzle";
 
 export interface HandmadeLevel {
   level: number;
@@ -15,6 +15,8 @@ export interface HandmadeLevel {
   picture: string[];
   /** Glowing squares ("*") for a glow goal. */
   glow?: string[];
+  /** Guided steps: where the hand points for each move, and one short line. */
+  guide?: GuideStep[];
   queue: number[];
   goals: PuzzleGoal[];
 }
@@ -22,7 +24,7 @@ export interface HandmadeLevel {
 export const HANDMADE: HandmadeLevel[] = [
   {
     level: 1,
-    lesson: "Three 1s make a 2, and the 2 appears where you tapped: between the 1s, right above the other 2. Then finish with a 2.",
+    lesson: "Your first merge: three 1s make a 2, right where you tap. Then three 2s make a 3.",
     picture: [
       ".....",
       ".....",
@@ -30,12 +32,16 @@ export const HANDMADE: HandmadeLevel[] = [
       "..2..",
       ".....",
     ],
-    queue: [1, 2, 1, 2, 1],
+    queue: [1, 2, 1, 2, 1, 2],
     goals: [{ kind: "make", tile: 3 }],
+    guide: [
+      { at: 12, text: "Tap here: three 1s merge into a 2!" },
+      { at: 7, text: "Now three 2s in a line make a 3." },
+    ],
   },
   {
     level: 2,
-    lesson: "Your first chain: the 1 between the 1s makes a 2 under the middle; then one 2 in the middle sets off 2→3→4.",
+    lesson: "Your first chain: a merge that lands next to two equal numbers merges again.",
     picture: [
       ".....",
       "..2..",
@@ -43,12 +49,16 @@ export const HANDMADE: HandmadeLevel[] = [
       ".1.1.",
       ".....",
     ],
-    queue: [1, 2, 1, 1, 2],
+    queue: [1, 2, 1, 2, 1, 2],
     goals: [{ kind: "make", tile: 4 }],
+    guide: [
+      { at: 17, text: "Three 1s make a 2, right where you tap." },
+      { at: 12, text: "A 2 in the middle sets off a chain: 2s make a 3, then 3s make a 4!" },
+    ],
   },
   {
-    level: 11,
-    lesson: "Rocks break when any merging tile touches them. Two merges, two rocks.",
+    level: 21,
+    lesson: "A merge next to a rock smashes it.",
     picture: [
       "..#..",
       ".1.1.",
@@ -56,12 +66,16 @@ export const HANDMADE: HandmadeLevel[] = [
       ".2.2.",
       "..#..",
     ],
-    queue: [1, 2, 1, 2, 3],
+    queue: [1, 2, 1, 2, 1, 2],
     goals: [{ kind: "rocks" }],
+    guide: [
+      { at: 7, text: "Merge right next to a rock to smash it." },
+      { at: 17, text: "One more merge, one more rock." },
+    ],
   },
   {
-    level: 21,
-    lesson: "Merges light the glowing squares their tiles sit on. The 1s light the top of the T, then the 2 drops down its stem.",
+    level: 31,
+    lesson: "A merge lights the glowing squares its tiles sit on.",
     picture: [
       ".....",
       ".1.1.",
@@ -76,7 +90,11 @@ export const HANDMADE: HandmadeLevel[] = [
       "..*..",
       ".....",
     ],
-    queue: [1, 2, 1, 2],
+    queue: [1, 2, 1, 2, 1, 2],
     goals: [{ kind: "glow" }],
+    guide: [
+      { at: 7, text: "A merge lights the glowing squares under its tiles." },
+      { at: 12, text: "Light the rest of the picture!" },
+    ],
   },
 ];

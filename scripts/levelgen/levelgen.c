@@ -37,7 +37,7 @@
 #define ROCK (-1)
 #define VOID (-2)
 #define ROCK2 (-3) /* numbered rock: two hits */
-#define MAXQ 16
+#define MAXQ 32
 #define MAXG 2
 
 typedef struct { int8_t c[MAXN]; } Board;
@@ -269,6 +269,10 @@ static int parked(const Board *start, const int *q, const int8_t *sol, int n, in
 
 /* ---------- simulated player: greedy-ish with noise, many attempts ---------- */
 /* Returns the number of moves a win took, or 0 for a loss. */
+/* How sloppy the simulated player is. Long levels use a steadier player: over 20 moves the same per-move
+   slip adds up to far more mistakes than a person makes. */
+static double noise = 22.0;
+static int keepTogether = 0; /* long levels: the player keeps equal numbers together */
 static int playout(const Board *start, const int *q, int qn) {
   Board b = *start;
   St done = 0;
@@ -283,6 +287,8 @@ static int playout(const Board *start, const int *q, int qn) {
       s += 60.0 * r.steps + 25.0 * r.smashed + 300.0 * __builtin_popcount(DONE(nd) & ~DONE(done));
       s += 30.0 * __builtin_popcount(LIT(nd) & ~LIT(done));
       for (int k = 0; k < ngoals; k++) if (goals[k].kind == 5) s += 50.0 * (CNT(nd, k) - CNT(done, k));
+      /* a player making a number aims for bigger merges */
+      for (int k = 0; k < ngoals; k++) if (goals[k].kind == 1 && r.steps) s += 6.0 * r.top;
       /* a player clearing the board counts the tiles left */
       for (int k = 0; k < ngoals; k++) if (goals[k].kind == 3 && !(DONE(done) >> k & 1)) s -= 30.0 * tilesOn(&t);
       int same = 0, rockn = 0, occ = 0;
@@ -291,11 +297,19 @@ static int playout(const Board *start, const int *q, int qn) {
         same += v == q[d]; rockn += v == ROCK || v == ROCK2; occ += v != 0 && v != VOID;
       }
       if (!r.steps) s += 14.0 * same + 4.0 * occ;
+      if (keepTogether) {
+        /* a player who keeps the board tidy: no tile dropped where nothing matches it, and a merge that lands
+           next to its next partner is worth more */
+        if (!r.steps && !same) s -= 18.0;
+        if (r.steps) { int nx = 0; for (int k = 0; k < nnb[at]; k++) nx += t.c[nbr[at][k]] == t.c[at]; s += 10.0 * nx; }
+        int empt = 0; for (int i = 0; i < NN; i++) empt += t.c[i] == 0;
+        s += 2.0 * empt;
+      }
       for (int k = 0; k < ngoals; k++) if (goals[k].kind == 0) s += 6.0 * rockn;
       if (!hasEmpty(&t) && !alldone(nd)) s -= 500;
       /* Gumbel noise: the player is good, not perfect */
       double u = rnd(); if (u < 1e-12) u = 1e-12;
-      s += -log(-log(u)) * 22.0;
+      s += -log(-log(u)) * noise;
       if (s > best) { best = s; bat = at; }
     }
     if (bat < 0) return 0;
@@ -746,12 +760,170 @@ static int designed(const Spec *s, int sym, Board *b, int *q, int *qn, int8_t *s
   return len;
 }
 
+/* ---------- long levels (Dec 15): a composed board, a fair bag of tiles, one goal, a move limit ---------- */
+/*
+ * Input line: F level size goal Nlo Nhi movesLo movesHi bag1 bag2 bag3 bag4 pairs maxBoard rocks rock2 shape sym mask target target3 seed
+ *   goal: m make N, r smash every rock, g light every glowing square (mask = picture)
+ *   bag: how many 1s, 2s, 3s, 4s each bag of tiles holds; bags are shuffled once per level (same deal every replay)
+ *   pairs: mirrored pairs of equal tiles waiting on the start board (the first merges are ready)
+ * Output line: F level par star2 win win3 sym goal | board | queue | solution | glow
+ *   par = most moves for 3 stars, star2 = most moves for 2 stars (both read off the simulated player's wins)
+ */
+typedef struct {
+  int level, size, N, Nlo, Nhi, movesLo, movesHi, bag[4], pairs, maxBoard, rocks, rock2, shape, sym, mask;
+  char goal; double target, target3; uint32_t seed;
+} FSpec;
+
+/* A tile of value v is worth 3^(v-1) ones: making N takes 3^(N-1) of them. */
+static double units(int v) { double u = 1; while (v-- > 1) u *= 3; return u; }
+
+static int flowCandidate(const FSpec *f, int sym, Board *b, int *q, int *Lout) {
+  int L = *Lout;
+  for (int i = 0; i < NN; i++) { smap[i] = symOf(sym, i); role[i] = shapeVoid(f->shape, i) ? C_VOID : C_FREE; rval[i] = 0; glowIdx[i] = -1; }
+  nglow = 0;
+  /* pairs of equal tiles side by side, mirrored: they merge as soon as a matching tile lands next to them */
+  for (int k = 0, tries = 0; k < f->pairs && tries < 200; tries++) {
+    int c = (int)(rnd() * NN);
+    if (!isFree(c) || !isFree(smap[c])) continue;
+    int nb[4], nn = 0;
+    for (int j = 0; j < nnb[c]; j++) { int d = nbr[c][j]; if (isFree(d) && isFree(smap[d]) && d != smap[c] && smap[d] != c && (smap[c] == c) == (smap[d] == d)) nb[nn++] = d; }
+    if (!nn) continue;
+    int d = nb[(int)(rnd() * nn)];
+    double u = rnd();
+    int v = 1 + (int)(u * u * f->maxBoard);
+    if (v > f->maxBoard) v = f->maxBoard;
+    reserve(c, C_GIVEN, v, 1); reserve(d, C_GIVEN, v, 1);
+    k++;
+  }
+  /* rocks in the way (or to smash), mirrored */
+  int want = f->rocks;
+  for (int tries = 0; want > 0 && tries < 200; tries++) {
+    int c = (int)(rnd() * NN);
+    if (!okRockCell(c) || (smap[c] != c && (adjc(c, smap[c]) || !isFree(smap[c])))) continue;
+    reserve(c, C_ROCK, want <= f->rock2 * 2 ? 2 : 1, 1);
+    want -= smap[c] == c ? 1 : 2;
+  }
+  /* glowing squares: the picture */
+  if (f->goal == 'g') {
+    for (int i = 0; i < NN; i++) if (inMask[i] && role[i] != C_VOID && role[i] != C_ROCK) glowIdx[i] = nglow++;
+    if (nglow < 4) return 0;
+  }
+  for (int i = 0; i < NN; i++) {
+    int ro = role[i];
+    b->c[i] = ro == C_VOID ? VOID : ro == C_ROCK ? (rval[i] == 2 ? ROCK2 : ROCK) : ro == C_GIVEN ? (int8_t)rval[i] : 0;
+  }
+  for (int i = 0; i < NN; i++) { int g[MAXN]; if (b->c[i] > 0 && group(b, i, g) >= 3) return 0; }
+  /* the deal: fair bags (each bag holds the same tiles, shuffled), repeated to the move limit */
+  int bag[64], bn = 0;
+  double bagUnits = 0;
+  for (int v = 0; v < 4; v++) for (int k = 0; k < f->bag[v]; k++) { bag[bn++] = v + 1; bagUnits += units(v + 1); }
+  if (!bn) return 0;
+  /* "Make N": enough tiles to reach N with some to spare (how much spare is part of the difficulty) */
+  if (f->goal == 'm') {
+    double board = 0;
+    for (int i = 0; i < NN; i++) if (b->c[i] > 0) board += units(b->c[i]);
+    double ratio = 1.3 + rnd() * 2.4, need = ratio * units(f->N) - board;
+    L = need <= 0 ? f->movesLo : (int)ceil(need / (bagUnits / bn));
+    if (L < f->movesLo) L = f->movesLo;
+    if (L > f->movesHi) {
+      /* not that much room: use every move allowed, if the tiles can still make N with a little to spare */
+      L = f->movesHi;
+      if (board + L * (bagUnits / bn) < 1.15 * units(f->N)) return 0;
+    }
+    *Lout = L;
+  }
+  for (int n = 0; n < L; ) {
+    for (int i = bn - 1; i > 0; i--) { int j = (int)(rnd() * (i + 1)); int t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
+    for (int i = 0; i < bn && n < L; i++) q[n++] = bag[i];
+  }
+  return 1;
+}
+
+static void flowLevel(FSpec *f) {
+  setup(f->size);
+  noise = 12.0; keepTogether = 1;
+  rs = f->seed;
+  setMask(f->goal == 'g' ? f->mask : -1);
+  ngoals = 1;
+  goals[0].kind = f->goal == 'r' ? 0 : f->goal == 'g' ? 4 : 1; goals[0].val = f->N; goals[0].n = 0;
+  int fits[NSYM], nfit = 0;
+  for (int t = 0; t < NSYM; t++) if (symFits(t, f->shape) && maskFits(t) && (t != 5 || f->sym == 5)) fits[nfit++] = t;
+  if (!nfit) { printf("F %d FAIL no symmetry\n", f->level); fflush(stdout); return; }
+  int prefOk = symFits(f->sym, f->shape) && maskFits(f->sym);
+  double bestScore = 1e9; int found = 0;
+  Board bestB; int bestQ[MAXQ], bestL = 0, bestPar = 0, bestS2 = 0, bestSym = 0; int8_t bestSol[MAXQ];
+  double bestWin = 0, bestWin3 = 0; int bestGlow[MAXN], bestNglow = 0, bestN = 0;
+  for (int attempt = 0; attempt < 8000 && !(found >= 30 && bestScore < 0.05) && found < 120; attempt++) {
+    int sym = prefOk && rnd() < 0.75 ? f->sym : fits[(int)(rnd() * nfit)];
+    f->N = f->Nlo + (int)(rnd() * (f->Nhi - f->Nlo + 1));
+    goals[0].val = f->N;
+    int L = f->movesLo + (int)(rnd() * (f->movesHi - f->movesLo + 1));
+    if (L > MAXQ) L = MAXQ;
+    Board b; int q[MAXQ];
+    if (!flowCandidate(f, sym, &b, q, &L)) continue;
+    int8_t sol[MAXQ];
+    if (solve(&b, q, 2, 60, sol)) continue;                 /* never over in two moves */
+    int par0 = solve(&b, q, L, 150, sol);                    /* winnable within the move limit */
+    if (!par0) continue;
+    /* the simulated player: how often it wins, and in how many moves */
+    uint32_t keep = rs;
+    int tries = 400, wins = 0, byMoves[MAXQ + 1] = {0};
+    for (int t = 0; t < tries; t++) { int m = playout(&b, q, L); if (m > 0) { wins++; byMoves[m]++; } }
+    rs = keep;
+    found++;
+    double win = (double)wins / tries;
+    /* star limits from how the player did: 3 stars for the best target3 share, 2 stars for a good share of the rest */
+    int s3 = par0, s2 = 0, cum = 0;
+    for (int m = 1; m <= L; m++) { cum += byMoves[m]; if ((double)cum / tries >= f->target3 - 1e-9) { s3 = m > par0 ? m : par0; break; } }
+    cum = 0;
+    double want2 = f->target3 + 0.6 * (win - f->target3);
+    for (int m = 1; m <= L; m++) { cum += byMoves[m]; if ((double)cum / tries >= want2) { s2 = m; break; } }
+    if (s3 > L - 1) s3 = L - 1;             /* 3 stars must leave at least one move unused */
+    if (s3 < par0) { found--; continue; }   /* too tight to give stars room */
+    if (s2 <= s3) s2 = s3 + 1;
+    if (s2 > L) s2 = L;
+    int w3 = 0; for (int m = 1; m <= s3; m++) w3 += byMoves[m];
+    double win3 = (double)w3 / tries;
+    double score = fabs(win - f->target) + 0.5 * fabs(win3 - f->target3) + (prefOk && sym != f->sym ? 0.03 : 0);
+    if (score < bestScore) {
+      bestScore = score; bestB = b; memcpy(bestQ, q, sizeof q); bestL = L; bestPar = s3; bestS2 = s2; bestSym = sym; bestN = f->N;
+      memcpy(bestSol, sol, MAXQ); bestWin = win; bestWin3 = win3;
+      bestNglow = nglow; for (int i = 0; i < NN; i++) if (glowIdx[i] >= 0) bestGlow[glowIdx[i]] = i;
+      bestSol[0] = sol[0];
+      /* keep the solver's line for hints */
+      for (int k = 0; k < par0; k++) bestSol[k] = sol[k];
+      bestSol[MAXQ - 1] = (int8_t)par0;
+    }
+  }
+  if (!found) { printf("F %d FAIL\n", f->level); fflush(stdout); return; }
+  int par0 = bestSol[MAXQ - 1];
+  printf("F %d %d %d %.3f %.3f %d %d:%d:0 |", f->level, bestPar, bestS2, bestWin, bestWin3, bestSym, goals[0].kind, goals[0].kind == 1 ? bestN : 0);
+  for (int i = 0; i < NN; i++) printf("%s%d", i ? "," : " ", bestB.c[i]);
+  printf(" |");
+  for (int k = 0; k < bestL; k++) printf("%s%d", k ? "," : " ", bestQ[k]);
+  printf(" |");
+  for (int k = 0; k < par0; k++) printf("%s%d", k ? "," : " ", bestSol[k]);
+  printf(" |");
+  if (!bestNglow) printf(" -");
+  for (int k = 0; k < bestNglow; k++) printf("%s%d", k ? "," : " ", bestGlow[k]);
+  printf("\n");
+  fflush(stdout);
+}
+
 int main(void) {
   cur = malloc(sizeof(Node) * 1500 * 40);
   nxt = malloc(sizeof(Node) * 1500 * 40);
   char line[512];
   while (fgets(line, sizeof line, stdin)) {
+    if (line[0] == 'F') {
+      FSpec f;
+      if (sscanf(line + 1, "%d %d %c %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %lf %lf %u", &f.level, &f.size, &f.goal, &f.Nlo, &f.Nhi, &f.movesLo, &f.movesHi,
+                 &f.bag[0], &f.bag[1], &f.bag[2], &f.bag[3], &f.pairs, &f.maxBoard, &f.rocks, &f.rock2, &f.shape, &f.sym, &f.mask,
+                 &f.target, &f.target3, &f.seed) == 21) flowLevel(&f);
+      continue;
+    }
     Spec s;
+    noise = 22.0; keepTogether = 0;
     if (sscanf(line, "%d %d %3s %d %d %d %d %lf %d %d %d %lf %d %u %lf %d %d %d %d %d", &s.level, &s.size, s.kinds, &s.parLo, &s.parHi, &s.spare,
                &s.maxStart, &s.density, &s.rocks, &s.chain, &s.shape, &s.target, &s.needFinale, &s.seed, &s.target3,
                &s.tech, &s.decoy, &s.sym, &s.rock2, &s.mask) != 20) continue;

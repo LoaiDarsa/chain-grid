@@ -40,6 +40,20 @@ export interface Puzzle {
   label?: "normal" | "hard" | "superhard";
   /** Glowing squares (cells) for the "glow" goal. */
   glow?: number[];
+  /**
+   * Journey levels (Dec 15 "long levels"): the queue is the move limit, but only the next `view` tiles are shown
+   * (the current one included). Undefined = the whole queue is shown (the Daily puzzle).
+   */
+  view?: number;
+  /** Most moves for 2 stars (default par + 2). `par` is the most moves for 3 stars. */
+  star2?: number;
+  /** Guided first levels: for move k, the square a pointing hand shows and one short line. Only that square works. */
+  guide?: GuideStep[];
+}
+
+export interface GuideStep {
+  at: number;
+  text: string;
 }
 
 /** What kind of puzzle to build. */
@@ -116,9 +130,15 @@ export function goalMet(goal: PuzzleGoal, board: Board, steps: MergeStep[], tall
 }
 
 /** Stars for a solve: 3 at or under par, 2 within par+2, otherwise 1. */
-export function starsFor(par: number, moves: number): 1 | 2 | 3 {
-  return moves <= par ? 3 : moves <= par + 2 ? 2 : 1;
+export function starsFor(par: number, moves: number, star2 = par + 2): 1 | 2 | 3 {
+  return moves <= par ? 3 : moves <= star2 ? 2 : 1;
 }
+
+/** Stars for a solve of this puzzle in `moves` moves. */
+export const puzzleStars = (p: Pick<Puzzle, "par" | "star2">, moves: number) => starsFor(p.par, moves, p.star2);
+
+/** The guided step for the next move, if this level guides it. */
+export const guideStep = (state: PuzzleState): GuideStep | null => state.puzzle.guide?.[state.step] ?? null;
 
 /**
  * The star zone of every tile in a queue: placing tile k (0-based) means k + 1 moves,

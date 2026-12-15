@@ -49,7 +49,7 @@ import {
   type MoveResult,
 } from "../src/engine/game";
 import { offerPerks, PERK_IDS } from "../src/engine/perks";
-import { auditSolution, generatePuzzle, goalMet, goalProgress, soClose, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, starZones, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
+import { generatePuzzle, goalMet, goalProgress, guideStep, puzzleStars, soClose, markGoals, puzzleHint, puzzleMove, puzzleUndo, solve, starsFor, starZones, startPuzzle, tierFor, type Puzzle } from "../src/engine/puzzle";
 import { isOpen, journeyProgress, labelOf, LEVELS_PER_WORLD, levelPlan, slotOf, STAR_TUNED_UNTIL, TOTAL_LEVELS, worldOf } from "../src/engine/journey";
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, REFILL_MS, settle, spendLife } from "../src/engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, THEMES } from "../src/engine/chests";
@@ -750,17 +750,48 @@ describe("journey levels", () => {
     expect(soClose(st)).toBe(false);
   });
 
-  it("Clear to one: progress counts tiles cleared, and a level's goals are what its world teaches", () => {
-    const clear = levels.findIndex((p) => p.goals.some((g) => g.kind === "clear"));
-    const st = startPuzzle(levels[clear]);
-    const tiles = levels[clear].board.filter((v) => v > 0).length;
-    expect(goalProgress(st, levels[clear].goals.findIndex((g) => g.kind === "clear"))).toEqual({ have: 0, need: tiles - 1, left: tiles - 1 });
-    // worlds 1-5 no longer use the hard-to-read chain goal
-    levels.slice(0, 50).forEach((p, i) => expect(p.goals.some((g) => g.kind === "chain"), `level ${i + 1}`).toBe(false));
-    // glow levels light pictures; Stone Wall has numbered rocks; Rooms has walls inside the board
-    expect(levels.slice(20, 30).every((p) => p.goals.some((g) => g.kind === "glow") && (p.glow ?? []).length >= 4)).toBe(true);
-    expect(levels.slice(30, 40).some((p) => p.board.includes(ROCK2))).toBe(true);
-    expect(levels.slice(40, 50).every((p) => p.board.some((v, c) => v === VOID && c % 5 > 0 && c % 5 < 4 && c > 4 && c < 20) || p.board.includes(VOID))).toBe(true);
+  it("long levels (Dec 15): one goal per level, one goal per world, the next 3 tiles shown, at least 10 moves", () => {
+    levels.forEach((p, i) => {
+      expect(p.goals, `level ${i + 1}`).toHaveLength(1);
+      expect(p.view, `level ${i + 1}`).toBe(3);
+      if (!p.guide) expect(p.queue.length, `level ${i + 1}`).toBeGreaterThanOrEqual(10);
+    });
+    // the first worlds keep one goal for all their levels (testers got lost when goals changed every few levels)
+    const goalsOf = (w: number) => new Set(levels.slice(w * 10, w * 10 + 10).map((p) => p.goals[0].kind));
+    expect([...goalsOf(0)]).toEqual(["make"]);
+    expect([...goalsOf(1)]).toEqual(["make"]);
+    expect([...goalsOf(2)]).toEqual(["rocks"]);
+    expect([...goalsOf(3)]).toEqual(["glow"]);
+    // no more "chain N merges" or other hard-to-read goals
+    levels.forEach((p, i) => expect(["make", "rocks", "glow"], `level ${i + 1}`).toContain(p.goals[0].kind));
+    // numbered rocks in Stone Wall, walls in Rooms
+    expect(levels.slice(40, 50).some((p) => p.board.includes(ROCK2))).toBe(true);
+    expect(levels.slice(50, 60).every((p) => p.board.includes(VOID))).toBe(true);
+  });
+
+  it("guided levels: the hand's squares, in order, win the level", () => {
+    const guided = levels.filter((p) => p.guide);
+    expect(guided.map((p) => levels.indexOf(p) + 1)).toEqual([1, 2, 21, 31]);
+    for (const p of guided) {
+      let st = startPuzzle(p);
+      for (const g of p.guide!) {
+        expect(guideStep(st)).toEqual(g);
+        st = puzzleMove(st, g.at)!.state;
+      }
+      expect(st.solved).toBe(true);
+      expect(guideStep(st)).toBeNull();
+    }
+  });
+
+  it("stars on long levels: 3 stars within par, 2 within star2, 1 within the move limit", () => {
+    levels.forEach((p, i) => {
+      const s2 = p.star2 ?? p.par + 2;
+      expect(p.par, `level ${i + 1}`).toBeLessThan(s2);
+      expect(s2, `level ${i + 1}`).toBeLessThanOrEqual(p.queue.length);
+      expect(puzzleStars(p, p.par)).toBe(3);
+      expect(puzzleStars(p, s2)).toBe(s2 > p.par ? 2 : 3);
+      expect(puzzleStars(p, s2 + 1)).toBe(1);
+    });
   });
 
   it("so close: a tile dealt onto the board doesn't count as being one step from the goal", () => {
@@ -795,54 +826,23 @@ describe("journey levels", () => {
     });
   });
 
-  it("design: every tile on the board has a job in the par line (at most one symmetric decoy, never in worlds 1-2)", () => {
-    levels.forEach((p, i) => {
-      let st = startPuzzle(p);
-      const start = p.board.map((v) => v > 0);
-      const touched = p.board.map(() => false);
-      for (const m of p.solution) {
-        const before = st.board.slice();
-        st = puzzleMove(st, m)!.state;
-        st.board.forEach((v, k) => { if (v !== before[k]) touched[k] = true; });
-      }
-      const idle = start.filter((s, k) => s && !touched[k]).length;
-      expect(idle, `level ${i + 1}`).toBeLessThanOrEqual(i < 2 * LEVELS_PER_WORLD ? 0 : 4);
-    });
-  });
-
   it("ships every level up to the total", () => {
     expect(levels).toHaveLength(TOTAL_LEVELS);
   });
 
-  it("every level: solvable in exactly par, the same puzzle every time", () => {
+  it("every level: its known line wins within the 3-star limit, the same puzzle every time", () => {
     levels.forEach((p, i) => {
       const s = replay(p, p.solution);
       expect(s.solved, `level ${i + 1}`).toBe(true);
-      expect(s.step, `level ${i + 1}`).toBe(p.par);
+      expect(s.step, `level ${i + 1}`).toBeLessThanOrEqual(p.par);
       expect(startPuzzle(p).board).toEqual(p.board); // replays start from the same board
     });
   });
 
-  it("design rule: every tile in the par solution takes part in a merge", () => {
-    levels.forEach((p, i) => expect(auditSolution(p, p.solution).parked, `level ${i + 1}`).toBe(0));
-  });
-
-  it("design rule: no level can be finished in one move, none is shorter than its par", () => {
+  it("no level can be finished in one move, and no board starts with a merge waiting to happen by itself", () => {
     levels.forEach((p, i) => {
-      expect(solve(p.board, p.queue.slice(0, 1), p.goals, 0, 300), `level ${i + 1}`).toBeNull();
-    });
-    // A deeper check on a sample (the full check runs when levels are built).
-    for (const i of [0, 4, 18, 37, 58, 99, 150, 199]) {
-      const p = levels[i];
-      expect(solve(p.board, p.queue.slice(0, p.par - 1), p.goals, 0, 300), `level ${i + 1}`).toBeNull();
-    }
-  });
-
-  it("design rule: Super Hard levels and victory laps end with a chain", () => {
-    levels.forEach((p, i) => {
-      const slot = slotOf(i + 1);
-      const hand = HANDMADE.some((h) => h.level === i + 1);
-      if ((slot === "superhard" || slot === "victory") && !hand) expect(auditSolution(p, p.solution).finale, `level ${i + 1}`).toBeGreaterThanOrEqual(2);
+      expect(solve(p.board, p.queue.slice(0, 1), p.goals, 0, 300, undefined, undefined, p.glow ?? []), `level ${i + 1}`).toBeNull();
+      p.board.forEach((v, c) => v > 0 && expect(connectedGroup(p.board, c).length, `level ${i + 1}`).toBeLessThan(3));
     });
   });
 

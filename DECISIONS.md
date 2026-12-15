@@ -2,6 +2,29 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-15: Long levels with one goal, and a guided start (testers: "boring", "lost with the goals")
+- Feedback from Loai's testers: boring, and first-timers don't know what to do; the goal changes every level.
+  Loai's answers: boring = too short / too easy, too much thinking, nothing exciting happens.
+- What a first-timer saw: two paragraphs of rules, "par", stars and star zones before touching anything; levels of
+  2-5 moves (~15 s) that are riddles, and 5 goal types + 4 elements inside 50 levels.
+- Decided (Loai picked the recommended options):
+  - Long levels (Candy Crush model): 10-24 moves (30 on 6×6), the next 3 tiles shown (Now + Next), "Moves left" and
+    the stars you're still on track for in the header. A composed start board (mirrored pairs ready to merge), tiles
+    from a fair bag (each bag the same tiles, shuffled once per level: same deal every replay, no droughts).
+  - One goal per world for the first worlds: First Merges + Rock Garden "Make the target number", Rock Smash "Smash
+    every rock", Light Up "Light every glowing square", then numbered rocks (Stone Wall) and walls (Rooms) as obstacles
+    under "Make". Summit worlds: one goal per level (make, rocks, glow). Clear-to-one, orders and chains are retired
+    from the Journey (still in the engine).
+  - The target number climbs slowly (4s, then 5s, 6s on 6×6) with a ladder (2 3 [4]) that lights up as you build.
+  - Guided levels 1, 2 (merge, chain), 21 (first rock), 31 (first glow): no card, a hand on the one square that works,
+    one line above the board. Restart and Hint are hidden there. Other level cards: goal + "N moves", nothing else.
+  - Win screen: "Done with N moves to spare" (no "par"). Home tagline: "Merge three equal numbers. Make the target."
+- Builder: C "F" mode; the move limit is sized from the value a level needs (a tile of v is worth 3^(v-1) ones);
+  star limits come from the simulated player's wins (3★ = the slot's 3-star share, 2★ part-way to its win rate).
+  The simulated player for long levels keeps equal numbers together and is steadier (it was filling the board with
+  lone tiles, which no person does).
+- Revisit with real attempt data (analytics) once wired.
+
 ## 2026-12-15: Levels are recipes: a readable goal, one new element per world, a shape that comes from the goal
 - Ask (Loai, after playing the symmetric levels): symmetry alone is not enough and can't be the idea of every level;
   the chain goal is not clear (suggested: clear the board down to one tile); study how Brick Out rows, Candy Crush

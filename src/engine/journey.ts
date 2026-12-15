@@ -4,6 +4,8 @@
  * Every level is designed, not rolled at play time:
  *  - Each world follows the same rhythm (like Royal Match): learn → ramp →
  *    Hard → easy breather → ramp → Super Hard → victory lap.
+ *  - Since Dec 15 (testers: "boring", "lost with the goals"), levels are long (10-24 moves, the next 3 tiles shown)
+ *    and a world keeps ONE goal: Make the target number for the first worlds, then one new goal or obstacle per world.
  *  - The first level of the early worlds is hand-made (src/engine/handmade.ts).
  *  - The rest come from the offline level builder (scripts/levelgen), which
  *    generates hundreds of candidates per level and keeps the one that follows
@@ -29,20 +31,16 @@ export interface World {
 }
 
 /**
- * The worlds climb a staircase of board elements (like Candy Crush's blockers): each world adds ONE new thing that
- * looks like what it does, practises it, then twists it by mixing in something older (Dec 15 redesign, worlds 1-5).
+ * The worlds climb a staircase (like Candy Crush's blockers), slowly: each world keeps one goal for all its levels and
+ * adds one new thing. Testers got lost when goals changed every few levels (Dec 15).
  */
 const NAMED: Omit<World, "index">[] = [
-  {
-    name: "First Merges",
-    intro: "Tap a square to place the glowing tile. 3 touching equal numbers merge into the next number, right where you placed. You can see every tile coming, so plan ahead!",
-    color: "#7be0b5",
-    icon: "tileUp",
-  },
-  { name: "Rock Garden", intro: "Rocks block squares. Merge right next to a rock to smash it. Clear them all.", color: "#b8b0c4", icon: "smash" },
-  { name: "Light Up", intro: "Glowing squares draw a picture. A merge lights every glowing square its tiles sit on. Light the whole picture.", color: "#ffd84d", icon: "glow" },
-  { name: "Stone Wall", intro: "Numbered rocks take two hits: the first merge next to one cracks it, the next one breaks it. And orders: make the tiles asked for.", color: "#c9a27a", icon: "rock2" },
-  { name: "Rooms", intro: "Walls split the board into rooms with doors between them. Both rooms build toward the doorway, so decide which room each tile is for.", color: "#6cc6ff", icon: "walls" },
+  { name: "First Merges", intro: "Three touching equal numbers merge into the next number. Make the target number before you run out of moves.", color: "#7be0b5", icon: "tileUp" },
+  { name: "Rock Garden", intro: "Rocks take up space. A merge right next to a rock smashes it.", color: "#b8b0c4", icon: "smash" },
+  { name: "Rock Smash", intro: "New goal: smash every rock. Merge right next to them.", color: "#ff9bd0", icon: "smash" },
+  { name: "Light Up", intro: "New goal: glowing squares draw a picture. A merge lights the squares its tiles sit on. Light them all.", color: "#ffd84d", icon: "glow" },
+  { name: "Stone Wall", intro: "Numbered rocks take two hits: the first merge next to one cracks it, the next one breaks it.", color: "#c9a27a", icon: "rock2" },
+  { name: "Rooms", intro: "Walls split the board into rooms. Tiles only merge with tiles they touch.", color: "#6cc6ff", icon: "walls" },
 ];
 
 /** World i (worlds after the named ones are the Summit: everything, harder each time). */
@@ -83,41 +81,35 @@ export function labelOf(level: number): LevelLabel {
   return slot === "hard" ? "hard" : slot === "superhard" ? "superhard" : "normal";
 }
 
-/** Everything the level builder needs to design one level. */
+/** Everything the level builder needs to make one level (long levels, Dec 15). */
 export interface LevelPlan {
   level: number;
   slot: Slot;
   size: 5 | 6;
-  /** Goal kinds; null = any. */
-  kinds: (GoalKind | null)[];
-  par: [number, number];
-  /** Extra tiles beyond the longest par, so imperfect play can still win (for fewer stars). */
-  spare: number;
-  maxStart: number;
-  density: number;
+  /** The level's one goal (a list for the tests and older code). */
+  kinds: GoalKind[];
+  /** "Make a N": the builder picks N in this range (gentler levels end up with the smaller one). */
+  tile: [number, number];
+  /** Move limit range (the queue length); for "make" the builder sizes it from the tiles needed. */
+  moves: [number, number];
+  /** The fair dealer's bag: how many 1s, 2s, 3s, 4s each bag holds. */
+  bag: [number, number, number, number];
+  /** Mirrored pairs of equal tiles waiting on the start board. */
+  pairs: number;
+  /** Biggest tile on the start board. */
+  maxBoard: number;
+  /** Rocks on the board (obstacles, or the goal), and how many of them take two hits. */
   rocks: number;
-  chain: number;
-  /** Board shape (0 = full square; others cut symmetric holes). */
-  shape: number;
-  /**
-   * The board's mirror line: 0 left-right, 1 top-bottom, 2 half turn, 3 diagonal, 4 other diagonal.
-   * Every level is built around one, so its tiles form a pattern (the builder may pick another that fits the shape).
-   */
-  sym: number;
-  /** Techniques the plan may use: 0 givens and merges, 1 + setup moves, 2 + small chains inside the plan, 3 + more. */
-  tech: number;
-  /** May the level place one symmetric decoy (a tile the plan doesn't need, there to tempt)? */
-  decoy: boolean;
-  /** Target success rate of the simulated player over 400 attempts. */
-  target: number;
-  /** Target 3-star rate of the same player (wins within par), or -1 where only the win rate is targeted. */
-  target3: number;
-  /** Must the winning move be a chain? (Super Hard and victory laps end with a bang.) */
-  finale: boolean;
-  /** Numbered (two-hit) rocks for a rock goal. */
   rock2: number;
-  /** Picture for a glow level (index into the builder's pictures), or -1. */
+  /** Board shape: 0 full, 1 cut corners, 7-11 walls (rooms). */
+  shape: number;
+  /** Preferred mirror line: 0 left-right, 1 top-bottom, 2 half turn, 3 diagonal, 4 other diagonal. */
+  sym: number;
+  /** Picture for a glow level, or -1. */
   mask: number;
+  /** Target win rate and 3-star rate of the simulated player over 400 attempts. */
+  target: number;
+  target3: number;
   seed: number;
 }
 
@@ -159,78 +151,54 @@ export function levelPlan(level: number): LevelPlan {
   const summit = w >= NAMED.length;
   const tough = slot === "hard" || slot === "superhard";
   const gentle = slot === "intro" || slot === "breather" || slot === "victory";
-
-  const easyish = gentle || slot === "easy";
-  // Worlds 1-5, step by step: learn the world's thing (0-5), twist it with something older (6-7), test it (8), celebrate (9).
-  const WORLD_GOALS: GoalKind[][][] = [
-    // First Merges: make a number; the twist is clearing the board down to one tile
-    [["make"], ["make"], ["make"], ["make"], ["make"], ["make"], ["clear"], ["clear"], ["make"], ["clear"]],
-    // Rock Garden: smash the rocks; twist with make, then with clear
-    [["rocks"], ["rocks"], ["rocks"], ["rocks"], ["rocks"], ["rocks"], ["rocks", "make"], ["rocks", "clear"], ["rocks"], ["rocks"]],
-    // Light Up: light the picture; twist with rocks and make
-    [["glow"], ["glow"], ["glow"], ["glow"], ["glow"], ["glow"], ["glow", "rocks"], ["glow", "make"], ["glow", "rocks"], ["glow"]],
-    // Stone Wall: numbered rocks; orders arrive as the twist
-    [["rocks"], ["rocks"], ["rocks"], ["rocks"], ["rocks"], ["rocks"], ["order"], ["order"], ["rocks", "order"], ["rocks"]],
-    // Rooms: a bigger board split by walls, with everything learned so far
-    [["clear"], ["clear"], ["order"], ["rocks"], ["clear"], ["glow"], ["order"], ["rocks", "order"], ["clear", "order"], ["make"]],
-  ];
-  let kinds: (GoalKind | null)[];
-  if (!summit) kinds = WORLD_GOALS[w][k];
-  // Summit: two goals only where the rhythm asks for a challenge.
-  else kinds = tough || (slot === "medium" && k % 3 === 0) ? [null, null] : [null];
-  const twoGoals = kinds.length > 1;
-
-  const size: 5 | 6 = summit && k % 2 === 1 ? 6 : 5;
-  const grow = Math.min(w, 8); // how far along the Journey
-  const parBase: Record<Slot, [number, number]> = {
-    intro: w === 0 ? [2, 3] : [3, 4],
-    easy: [3, 4],
-    medium: grow < 2 ? [3, 5] : [4, 6],
-    hard: grow < 4 ? [4, 6] : [5, 7],
-    breather: [3, 4],
-    superhard: grow < 4 ? [5, 7] : [6, 8],
-    victory: [3, 5],
-  };
-  // Shapes must map onto themselves under the level's mirror line; on 6×6 only the diagonals have a middle cell.
-  const shapes = size === 5 ? [0, 1, 2, 3] : [0, 1, 4];
-  // Rooms (world 5): walls inside the board. 7 / 8 two rooms with a door in the middle, 9 four pillars,
-  // 10 three corridors, 11 four rooms around a middle. The mirror line runs through the door.
-  const ROOMS = [7, 8, 9, 10, 11, 7, 10, 8, 9, 11];
-  const ROOM_SYM: Record<number, number> = { 7: 0, 8: 1, 9: 2, 10: 0, 11: 0 };
-  // Light Up pictures, one per level: plus, plus, T, arrow, heart, ring, H, stairs, two bars, and the plus again to end. Their mirror line follows.
-  const PICTURES = [0, 0, 4, 3, 2, 1, 5, 7, 8, 0];
-  const PICTURE_SYM = [0, 0, 0, 0, 0, 0, 0, 5, 1, 0];
-  // Boards are composed: a mirror line (the finale sits on it), a picture (glow levels; the stairs have no mirror),
-  // or rooms (the mirror runs through the door). Boards with no structure at all looked random (tried Dec 15).
-  const SYMS = w === 0 ? [0, 1] : w === 1 ? [0, 2, 1] : [0, 2, 3, 1, 4];
-  const mask = w === 2 ? PICTURES[k] : -1;
-  const tech = Math.min(3, w + (tough ? 1 : 0));
   const seed = levelSeed(level);
+
+  // One goal per world; Summit worlds mix the goals one per level (make most often).
+  const SUMMIT_GOALS: GoalKind[] = ["make", "make", "rocks", "make", "glow", "make", "rocks", "make", "make", "glow"];
+  const goal: GoalKind = !summit ? (["make", "make", "rocks", "glow", "make", "make"] as GoalKind[])[w] : SUMMIT_GOALS[k];
+  const size: 5 | 6 = summit && k % 2 === 1 && goal === "make" ? 6 : 5;
+
+  // The target number climbs slowly: 4s in world 1, 5s on Hard levels, then 5s, then 6s on the big boards.
+  const tile: [number, number] =
+    w === 0 ? (tough ? [4, 5] : [4, 4])
+    : !summit ? (gentle ? [4, 5] : tough ? [5, 5] : [4, 5])
+    : size === 6 ? (tough ? [6, 6] : [5, 6]) : (gentle ? [4, 5] : [5, 5]);
+  // Long enough to play, not just solve (testers: "too short"): at least 10 moves.
+  const moves: [number, number] = goal === "make" ? [10, size === 6 ? 30 : 24] : tough ? [12, 20] : [10, 16];
+  const bag: [number, number, number, number] = w < 4 ? [3, 2, 1, 0] : !summit ? [2, 2, 2, 0] : size === 6 && tough ? [2, 2, 1, 1] : [2, 2, 2, 0];
+
+  // Obstacles: rocks from world 2, numbered rocks from world 5, walls in world 6; Summit mixes them by rule.
+  const rocksGoal = goal === "rocks";
+  const obstacles = w === 1 || w === 4 || (summit && k % 3 !== 0);
+  const rocks = rocksGoal ? 4 + (slot === "superhard" ? 4 : tough ? 2 : 0) : obstacles ? (gentle ? 2 : 2 + (tough ? 2 : 0)) : 0;
+  const rock2 = (w === 4 || (summit && tough) || (rocksGoal && slot === "superhard")) && rocks ? (tough ? 2 : 1) : 0;
+  const ROOMS = [7, 8, 9, 10, 11, 7, 10, 8, 9, 11];
+  const shape = w === 5 ? ROOMS[k] : goal === "glow" || size === 6 ? 0 : summit && k % 4 === 2 ? 1 : 0;
+  const ROOM_SYM: Record<number, number> = { 7: 0, 8: 1, 9: 2, 10: 0, 11: 0 };
+  // Light Up pictures: plus, T, arrow, heart, ring, H, two bars, U (and stairs, no mirror). Summit reuses them.
+  const PICTURES = [0, 0, 4, 3, 2, 1, 5, 8, 6, 0];
+  const PICTURE_SYM = [0, 0, 0, 0, 0, 0, 0, 5, 1, 0];
+  const mask = goal === "glow" ? PICTURES[(k + (summit ? w : 0)) % PICTURES.length] : -1;
+  const SYMS = w === 0 ? [0, 1] : [0, 2, 1, 3, 4];
+  const sym = w === 5 ? ROOM_SYM[shape] : goal === "glow" ? PICTURE_SYM[mask] : size === 6 ? 3 + (k % 2) : SYMS[k % SYMS.length];
+
   return {
     level,
     slot,
     size,
-    kinds,
-    par: parBase[slot],
-    // Clearing the board leaves no room for a slip, so those levels get one more spare tile to recover with.
-    spare: (w < 2 ? 3 : 2) + (kinds.includes("clear") ? 1 : 0),
-    maxStart: gentle || w === 0 ? 3 : slot === "easy" || twoGoals ? 3 + Math.min(Math.floor(w / 2), 1) : 3 + Math.min(Math.floor(w / 2), 2),
-    density: Math.min(0.3 + 0.02 * grow + (tough ? 0.05 : 0), 0.5),
-    // Extra rocks (a "smash every rock" goal always adds 2 more). Easy slots get none.
-    rocks: w === 0 || easyish ? 0 : w === 1 ? (tough ? 1 : 0) : Math.min(1 + Math.floor(grow / 4) + (tough ? 1 : 0), 3),
-    // Three-merge chains are for Super Hard levels, and for single-goal Hard / medium levels after world 3.
-    chain: slot === "superhard" ? 3 : !easyish && !twoGoals && w >= 3 ? 3 : 2,
-    shape: w === 4 ? ROOMS[k] : w === 2 ? 0 : w === 0 && k < 3 ? 0 : shapes[seed % shapes.length],
-    sym: w === 4 ? ROOM_SYM[ROOMS[k]] : w === 2 ? PICTURE_SYM[mask] : size === 6 ? 3 + ((w + Math.floor(k / 2)) % 2) : SYMS[k % SYMS.length],
-    tech: gentle ? Math.min(tech, 1) : tech,
-    // From world 3 a level may hold one symmetric decoy; the builder uses it only when the level needs the temptation.
-    decoy: w >= 2 && slot !== "intro",
-    target: TARGET[slot](w),
-    target3: level <= STAR_TUNED_UNTIL ? TARGET3[slot](w) : -1,
-    finale: slot === "superhard" || slot === "victory",
-    // Stone Wall: one numbered rock to learn it, two where the rhythm asks for a test.
-    rock2: w === 3 && kinds.includes("rocks") ? (tough ? 2 : 1) : 0,
+    kinds: [goal],
+    tile,
+    moves,
+    bag,
+    pairs: size === 6 ? 4 : gentle ? 2 : 3,
+    maxBoard: w === 0 ? 2 : summit ? 3 : tough ? 3 : 2,
+    rocks,
+    rock2,
+    shape,
+    sym,
     mask,
+    target: TARGET[slot](w),
+    target3: TARGET3[slot](w),
     seed,
   };
 }

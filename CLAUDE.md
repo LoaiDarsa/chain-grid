@@ -30,16 +30,15 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   Music (`src/ui/music.ts`) follows the phase and Fever.
 - Daily puzzle: a crafted, solver-verified 5×5 board with the whole tile queue shown and one goal; par + stars;
   Mon–Tue gentle, Wed–Fri medium, weekend tough (`src/engine/puzzle.ts`).
-- Journey (the progression): worlds of 10 designed levels with a fixed rhythm (learn → Hard → breather → twist →
-  Super Hard → victory lap), 1–3 stars, same puzzle every replay (`src/engine/journey.ts`). Each level is a recipe: a
-  goal you can count (Make a N, Smash every rock, Clear to one tile, Light every glowing square, Orders "Make two 4s"),
-  one new board element per world (rocks, glowing squares, numbered rocks ROCK2 = two hits, walls/rooms), and a shape
-  that comes from the goal (glow pictures, rooms, mirror lines). Built backwards from its solution (finale on the
-  mirror line / in the doorway, twin halves, every tile has a job; Loai: "do not feel at all a randomness").
-  The chain goal remains only in levels 51-200 until they are rebuilt. Design rules: every tile in the par line merges, nothing finishes in one move, par is minimal,
-  big levels end with a chain, boards are symmetric. Built by the C level builder
-  (`scripts/levelgen/levelgen.c`, needs gcc) via `npm run levels` into `src/engine/levels.json` (200 levels);
-  hand-made levels in `src/engine/handmade.ts`. Tests re-check every rule on every level.
+- Journey (the progression): worlds of 10 levels with a fixed rhythm (learn → Hard → breather → twist → Super Hard →
+  victory lap), 1–3 stars, same level every replay (`src/engine/journey.ts`). Since Dec 15 (testers: boring, lost):
+  LONG levels, 10–24 moves, next 3 tiles shown (Puzzle.view), "Moves left", stars by moves (par = 3★ limit, star2 = 2★),
+  ONE goal per world early on (Make the target number → Smash every rock → Light every glowing square), obstacles
+  added one per world (rocks, numbered rocks ROCK2, walls/rooms). Tiles come from a fair bag per level. Guided levels
+  1, 2, 21, 31 (Puzzle.guide: a hand on the one square that works, one line of text, no card). Built by the C level
+  builder (`scripts/levelgen/levelgen.c`, "F" mode, needs gcc) via `npm run levels` into `src/engine/levels.json`
+  (200 levels); hand-made levels in `src/engine/handmade.ts`. Tests re-check every level. The Daily stays a short
+  riddle with the whole queue shown.
 - Hearts (`src/engine/lives.ts`): 5, lose one on fail / restart / leave after a move, +1 per 20 min, opt-in ad +1,
   never sold. No undo in puzzles. Star chests (`src/engine/chests.ts`): every 30 chest stars (Hard ×2, Super Hard ×3),
   fixed reward cycle incl. tile themes.

@@ -28,7 +28,8 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [x] Difficulty pass levels 1–30: measured with `npm run difficulty`, 3-star targets per slot, rebuilt 3–30; tips on hand-made levels
 - [x] Home: removed the stats row (stars on the Journey button, day streak on the Daily card)
 - [x] Level recipes for worlds 1-5: new goals (clear to one, glow pictures, orders), numbered rocks, rooms, first-time tips
-- [ ] Loai plays worlds 1-5; then rebuild levels 51-200 the same way (Summit mixes), and the Daily with the new goals
+- [x] Long levels with one goal per world + guided first levels (all 200 rebuilt)
+- [ ] Testers play the new start (levels 1-10): do they get it without help? Is it fun?
 - [ ] Later: incoming row of rocks on a countdown (Brick Out), "hand of 3" choose-the-order tiles (Block Blast)
 - [ ] Loai playtests the designed levels; next candidates: new world mechanics (frozen tiles, wild tiles, swap levels) for levels 201+, real player attempt data to retune targets
 

@@ -32,7 +32,7 @@ import { isOpen, journeyProgress, LEVELS_PER_WORLD, stepInWorld, TOTAL_LEVELS, w
 import { fullLives, gainLives, MAX_LIVES, nextHeartIn, settle, spendLife, type Lives } from "./engine/lives";
 import { chestProgress, chestReward, chestStars, CHEST_STARS, LABEL_WEIGHT, THEMES, type ThemeId } from "./engine/chests";
 import builtLevels from "./engine/levels.json";
-import { generatePuzzle, glowAt, goalProgress, goalText, puzzleHint, soClose, puzzleMove, starsFor, starZones, startPuzzle, tierFor, tilesOn, type Puzzle, type PuzzleState } from "./engine/puzzle";
+import { generatePuzzle, glowAt, goalProgress, goalText, guideStep, puzzleHint, puzzleStars, soClose, puzzleMove, starsFor, starZones, startPuzzle, tierFor, tilesOn, type Puzzle, type PuzzleState } from "./engine/puzzle";
 import { randomSeed } from "./engine/rng";
 import { shareDaily, shareEndless } from "./engine/share";
 import { PlaceholderAds, type AdProvider } from "./ui/ads";
@@ -839,6 +839,16 @@ function hintStock() {
  * the next ones keep 2 stars, the rest 1. A zone the player has used up dims, so spare
  * tiles read as "stars you still hold" instead of tiles the level forgot to use.
  */
+/** Long levels: the tile to place now, big, and the next ones after it (only `view` tiles are shown). */
+function viewQueueHtml(p: Puzzle, step: number, solved: boolean): string {
+  if (solved) return "";
+  const next = p.queue.slice(step, step + (p.view ?? 3));
+  return (
+    `<div class="vq"><small>Now</small>${next.slice(0, 1).map((t) => `<span class="now" style="background:${tileColor(t)}">${t}</span>`).join("")}</div>` +
+    `<div class="vq"><small>Next</small><div class="qt">${next.slice(1).map((t) => `<span style="background:${tileColor(t)}">${t}</span>`).join("")}</div></div>`
+  );
+}
+
 function queueHtml(par: number, queue: readonly number[], step: number, solved: boolean): string {
   const zones = starZones(par, queue.length);
   let html = "";
@@ -879,9 +889,22 @@ function renderPuzzle() {
   const p = pz.puzzle;
   view.setGlow(p.glow ?? [], (p.glow ?? []).filter((c) => glowAt(pz!, c) === "lit"));
   view.paint(pz.board, { hint: hintCell });
-  $("score").textContent = String(pz.step);
+  const long = p.view !== undefined;
+  // Long levels (Dec 15): moves left and the stars you're still on track for, instead of Moves / Par.
+  $("scoreLab").textContent = long ? "Moves left" : "Moves";
+  $("score").textContent = String(long ? p.queue.length - pz.step : pz.step);
   shownScore = pz.step;
-  $("best").textContent = String(p.par);
+  $("bestLab").textContent = long ? "Stars" : "Par";
+  if (long) {
+    const on = pz.solved ? puzzleStars(p, pz.step) : puzzleStars(p, pz.step + 1);
+    $("best").innerHTML = `<span class="starsnow">${[1, 2, 3].map((k) => `<span class="${k <= on ? "" : "off"}">${icon("star", 18)}</span>`).join("")}</span>`;
+  } else $("best").textContent = String(p.par);
+  // Guided step: the hand points at one square, with one short line above the board.
+  const guide = pz.solved || pz.failed ? null : guideStep(pz);
+  view.cells.forEach((c, i) => c.classList.toggle("guide", !!guide && i === guide.at));
+  $("guideTip").hidden = !guide;
+  if (guide) $("guideTip").textContent = guide.text;
+  $("pfoot").hidden = !!p.guide;
   // Goals: one line each, ticked when reached.
   $("pgoal").innerHTML =
     p.goals
@@ -890,8 +913,9 @@ function renderPuzzle() {
           `<span class="pg ${pz!.done[i] ? "done" : ""}"><span class="gicon">${icon(pz!.done[i] ? "check" : GOAL_ICON[g.kind], 22)}</span><b>${goalText(g)}</b>${goalCounter(pz!, i)}</span>`,
       )
       .join(""); // how many tiles are left, and what each is worth, is shown by the star zones below
-  $("queue").innerHTML = queueHtml(p.par, p.queue, pz.step, pz.solved);
-  $("queue").classList.toggle("long", p.queue.length > 8);
+  $("queue").innerHTML = long ? viewQueueHtml(p, pz.step, pz.solved) : queueHtml(p.par, p.queue, pz.step, pz.solved);
+  $("queue").classList.toggle("long", !long && p.queue.length > 8);
+  $("queue").classList.toggle("view", long);
   const level = inLevel();
   ($("pRestart") as HTMLButtonElement).disabled = busy || !pz.step || pz.solved;
   $("pRestart").innerHTML = `${icon("restart", 22)}Restart${level && attemptAtStake() ? ` <small>−1 ${icon("heart", 14)}</small>` : ""}`;
@@ -941,6 +965,15 @@ function startPuzzleMode(resume = true) {
 
 async function puzzlePlace(index: number) {
   if (busy || !pz) return;
+  const guide = guideStep(pz);
+  if (guide && index !== guide.at) {
+    // a guided step: only the square the hand points at works; nudge it
+    const c = view.cells[guide.at];
+    c.classList.remove("nudge");
+    void c.offsetWidth;
+    c.classList.add("nudge");
+    return;
+  }
   const r = puzzleMove(pz, index);
   if (!r) return;
   busy = true;
@@ -968,7 +1001,7 @@ async function puzzlePlace(index: number) {
 async function puzzleFailed() {
   thud();
   shake(consoleEl);
-  const why = pz!.board.includes(0) ? "Out of tiles" : "Board full";
+  const why = pz!.board.includes(0) ? (pz!.puzzle.view !== undefined ? "Out of moves" : "Out of tiles") : "Board full";
   toast(toastEl, why, 900);
   if (pzKind.kind === "daily") {
     track({ name: "puzzle_failed", day: dailyNumber(today()), attempt: dayRecord().attempts });
@@ -980,7 +1013,11 @@ async function puzzleFailed() {
   const close = soClose(pz!);
   $("pfTitle").textContent = close ? "So close!" : `${why}!`;
   $("pfGoals").innerHTML = failGoals(pz!);
-  $("pfSub").textContent = close ? "One more merge would have done it." : `This one takes ${pz!.puzzle.par} well-placed tiles. Look for where each merge lands.`;
+  $("pfSub").textContent = close
+    ? "One more merge would have done it."
+    : pz!.puzzle.view !== undefined
+      ? "Keep equal numbers next to each other so they can merge, and build in one spot."
+      : `This one takes ${pz!.puzzle.par} well-placed tiles. Look for where each merge lands.`;
   renderFailHearts();
   showOnly($("pfail"));
   ($("pfRetry").hidden ? $("pfAd") : $("pfRetry")).focus();
@@ -989,6 +1026,13 @@ async function puzzleFailed() {
 /** A live counter next to a goal that has something to count (Brick Out style: the number goes down as you play). */
 function goalCounter(state: PuzzleState, i: number): string {
   const g = state.puzzle.goals[i];
+  // "Make a N": a little ladder of the numbers on the way, lit as you make them.
+  if (g.kind === "make" && !state.done[i] && state.puzzle.view !== undefined) {
+    const top = Math.max(state.bestMade, ...state.board);
+    const steps = [];
+    for (let v = 2; v <= g.tile; v++) steps.push(`<span class="${v <= top ? "got" : ""}${v === g.tile ? " goal" : ""}" style="--lc:${tileColor(v)}">${v}</span>`);
+    return `<span class="ladder" aria-label="Biggest so far: ${top}">${steps.join("")}</span>`;
+  }
   if (state.done[i] || g.kind === "make" || g.kind === "chain") return "";
   const { have, need } = goalProgress(state, i);
   if (g.kind === "clear") return `<small class="gcount">${tilesOn(state.board)} tiles</small>`;
@@ -1030,7 +1074,7 @@ function renderFailHearts() {
 async function puzzleSolved() {
   const p = pz!.puzzle;
   const moves = pz!.step;
-  const stars = starsFor(p.par, moves);
+  const stars = puzzleStars(p, moves);
   fanfare();
   fx.confetti(140);
   vibrate([30, 40, 80]);
@@ -1168,7 +1212,10 @@ async function levelSolved(level: number, stars: number, moves: number, par: num
 
   $("pdTitle").textContent = worldDone ? `${worldOf(level).name} complete!` : stars === 3 ? `Level ${level}: perfect!` : `Level ${level} done!`;
   revealStars(stars);
-  $("pdSub").textContent = `${moves} moves · par ${par}${stars > before && before ? " · new best!" : ""}${usedHint ? " · used a hint" : ""}`;
+  // Long levels speak in moves to spare, not "par" (jargon first-timers don't know).
+  const spare = pz!.puzzle.queue.length - moves;
+  const movesText = pz!.puzzle.view !== undefined ? `Done with ${spare} move${spare === 1 ? "" : "s"} to spare` : `${moves} moves · par ${par}`;
+  $("pdSub").textContent = `${movesText}${stars > before && before ? " · new best!" : ""}${usedHint ? " · used a hint" : ""}`;
   const weight = LABEL_WEIGHT[LABELS[level - 1]];
   $("pdBadge").textContent = worldDone
     ? `New world unlocked: ${worldOf(level + 1).name}`
@@ -1301,7 +1348,11 @@ function openLevel(level: number) {
   levelAttempts = 0;
   pz = null;
   startPuzzleMode(false);
-  showGoalCard(level);
+  // Guided levels start right away: the hand on the board says what to do (testers: lost, too much reading).
+  if (pz && (pz as PuzzleState).puzzle.guide) {
+    showOnly(null);
+    renderPuzzle();
+  } else showGoalCard(level);
 }
 
 /** Before every level: what to do and what 3 stars take. A new world's first level opens with that world's intro on the same card. */
@@ -1342,7 +1393,10 @@ function showGoalCard(level: number) {
   $("wiText").textContent = newWorld ? world.intro : "";
   $("wiGoals").innerHTML = p.goals.map((g) => `<li><span class="gicon">${icon(GOAL_ICON[g.kind], 26)}</span><span class="gtxt"><b>${goalText(g)}</b></span></li>`).join("");
   const bestRow = best > 0 ? `<span class="wibest">Your best ${[1, 2, 3].map((k) => `<span class="${k <= best ? "" : "off"}">${icon("star", 16)}</span>`).join("")}</span>` : "";
-  $("wiPar").innerHTML = `${[1, 2, 3].map(() => icon("star", 18)).join("")} in ${p.par} moves${bestRow}`;
+  $("wiPar").innerHTML =
+    p.view !== undefined
+      ? `${p.queue.length} moves${bestRow}`
+      : `${[1, 2, 3].map(() => icon("star", 18)).join("")} in ${p.par} moves${bestRow}`;
   // Teaching levels (hand-made) carry their one-line lesson, the way a tutorial level would; so does the first
   // level with a new goal or board element (like Candy Crush introducing a blocker).
   const tip = LESSON.get(level) ?? firstTimeTip(level);
