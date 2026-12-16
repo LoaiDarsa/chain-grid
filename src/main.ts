@@ -894,8 +894,15 @@ function renderPuzzle() {
   $("scoreLab").textContent = long ? "Moves left" : "Moves";
   $("score").textContent = String(long ? p.queue.length - pz.step : pz.step);
   shownScore = pz.step;
-  $("bestLab").textContent = long ? "Stars" : "Par";
-  if (long) {
+  $("bestLab").textContent = p.tidy ? "Tiles on board" : long ? "Stars" : "Par";
+  if (p.tidy) {
+    // Tidy levels: the tiles on the board, against the star marks. Merging brings it down, a dumped tile pushes it up.
+    const left = tilesOn(pz.board);
+    const on = puzzleStars(p, pz.step, pz.board);
+    $("best").innerHTML =
+      `<span class="tidynow s${on}">${left}</span>` +
+      `<small class="tilesnow">${icon("star", 11)}${icon("star", 11)}${icon("star", 11)} ≤${p.tidy[0]} · ${icon("star", 11)}${icon("star", 11)} ≤${p.tidy[1]}</small>`;
+  } else if (long) {
     const on = pz.solved ? puzzleStars(p, pz.step) : puzzleStars(p, pz.step + 1);
     $("best").innerHTML = `<span class="starsnow">${[1, 2, 3].map((k) => `<span class="${k <= on ? "" : "off"}">${icon("star", 18)}</span>`).join("")}</span>`;
   } else $("best").textContent = String(p.par);
@@ -1074,7 +1081,7 @@ function renderFailHearts() {
 async function puzzleSolved() {
   const p = pz!.puzzle;
   const moves = pz!.step;
-  const stars = puzzleStars(p, moves);
+  const stars = puzzleStars(p, moves, pz!.board);
   fanfare();
   fx.confetti(140);
   vibrate([30, 40, 80]);
@@ -1214,7 +1221,12 @@ async function levelSolved(level: number, stars: number, moves: number, par: num
   revealStars(stars);
   // Long levels speak in moves to spare, not "par" (jargon first-timers don't know).
   const spare = pz!.puzzle.queue.length - moves;
-  const movesText = pz!.puzzle.view !== undefined ? `Done with ${spare} move${spare === 1 ? "" : "s"} to spare` : `${moves} moves · par ${par}`;
+  const left = tilesOn(pz!.board);
+  const movesText = pz!.puzzle.tidy
+    ? `${left} tile${left === 1 ? "" : "s"} left on the board · ${spare} move${spare === 1 ? "" : "s"} to spare`
+    : pz!.puzzle.view !== undefined
+      ? `Done with ${spare} move${spare === 1 ? "" : "s"} to spare`
+      : `${moves} moves · par ${par}`;
   $("pdSub").textContent = `${movesText}${stars > before && before ? " · new best!" : ""}${usedHint ? " · used a hint" : ""}`;
   const weight = LABEL_WEIGHT[LABELS[level - 1]];
   $("pdBadge").textContent = worldDone
@@ -1364,6 +1376,8 @@ function firstTimeTip(level: number): string | null {
   const before = LEVELS.slice(0, level - 1);
   const seen = (test: (q: Puzzle) => boolean) => before.some(test);
   const hasGoal = (q: Puzzle, kind: string) => q.goals.some((g) => g.kind === kind);
+  if (p.tidy && !p.guide && !seen((q) => !!q.tidy && !q.guide))
+    return "Stars count the tiles you leave on the board. Make every tile you place merge: a tile parked in a corner costs a star.";
   if (hasGoal(p, "clear") && !seen((q) => hasGoal(q, "clear")))
     return "New goal: three tiles merge into one, so every merge clears tiles. Finish with a single tile on the board.";
   if (hasGoal(p, "order") && !seen((q) => hasGoal(q, "order")))
@@ -1393,8 +1407,9 @@ function showGoalCard(level: number) {
   $("wiText").textContent = newWorld ? world.intro : "";
   $("wiGoals").innerHTML = p.goals.map((g) => `<li><span class="gicon">${icon(GOAL_ICON[g.kind], 26)}</span><span class="gtxt"><b>${goalText(g)}</b></span></li>`).join("");
   const bestRow = best > 0 ? `<span class="wibest">Your best ${[1, 2, 3].map((k) => `<span class="${k <= best ? "" : "off"}">${icon("star", 16)}</span>`).join("")}</span>` : "";
-  $("wiPar").innerHTML =
-    p.view !== undefined
+  $("wiPar").innerHTML = p.tidy
+    ? `${p.queue.length} moves · ${[1, 2, 3].map(() => icon("star", 16)).join("")}&nbsp;leave ${p.tidy[0]} tiles or fewer${bestRow}`
+    : p.view !== undefined
       ? `${p.queue.length} moves${bestRow}`
       : `${[1, 2, 3].map(() => icon("star", 18)).join("")} in ${p.par} moves${bestRow}`;
   // Teaching levels (hand-made) carry their one-line lesson, the way a tutorial level would; so does the first

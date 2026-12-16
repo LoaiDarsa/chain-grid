@@ -47,6 +47,11 @@ export interface Puzzle {
   view?: number;
   /** Most moves for 2 stars (default par + 2). `par` is the most moves for 3 stars. */
   star2?: number;
+  /**
+   * Tidy-board stars (Journey, Dec 16): stars count the tiles you leave on the board when you win, not your moves.
+   * [most tiles left for 3 stars, most for 2 stars]. Every tile you place counts: a dumped tile costs a star.
+   */
+  tidy?: [number, number];
   /** Guided first levels: for move k, the square a pointing hand shows and one short line. Only that square works. */
   guide?: GuideStep[];
 }
@@ -134,8 +139,14 @@ export function starsFor(par: number, moves: number, star2 = par + 2): 1 | 2 | 3
   return moves <= par ? 3 : moves <= star2 ? 2 : 1;
 }
 
-/** Stars for a solve of this puzzle in `moves` moves. */
-export const puzzleStars = (p: Pick<Puzzle, "par" | "star2">, moves: number) => starsFor(p.par, moves, p.star2);
+/** Stars for a solve of this puzzle in `moves` moves, leaving `board` (tidy levels count the tiles left on it). */
+export function puzzleStars(p: Pick<Puzzle, "par" | "star2" | "tidy">, moves: number, board?: Board): 1 | 2 | 3 {
+  if (p.tidy && board) {
+    const left = tilesOn(board);
+    return left <= p.tidy[0] ? 3 : left <= p.tidy[1] ? 2 : 1;
+  }
+  return starsFor(p.par, moves, p.star2);
+}
 
 /** The guided step for the next move, if this level guides it. */
 export const guideStep = (state: PuzzleState): GuideStep | null => state.puzzle.guide?.[state.step] ?? null;

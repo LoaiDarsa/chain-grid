@@ -19,7 +19,7 @@ import LEVELS from "../src/engine/levels.json";
 
 const levels = LEVELS as Puzzle[];
 
-export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number; rng: RngState } {
+export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number; left: number; rng: RngState } {
   // Mirror of the C builder's simulated player (scripts/levelgen/levelgen.c, playout), new goals included.
   let board: Board = p.board.slice();
   let done = p.goals.map(() => false);
@@ -76,15 +76,15 @@ export function playout(p: Puzzle, rng: RngState): { won: boolean; moves: number
       s += -Math.log(-Math.log(Math.max(u, 1e-12))) * noise;
       if (s > best) [best, bestAt] = [s, at];
     }
-    if (bestAt < 0) return { won: false, moves: d, rng };
+    if (bestAt < 0) return { won: false, moves: d, left: tilesOn(board), rng };
     const r = placeAndResolve(board, bestAt, tile);
     tally = advanceTally(p.goals, tally, r.steps, glow);
     done = markGoals(p.goals, done, r.board, r.steps, tally, glow.length);
     board = r.board;
-    if (done.every(Boolean)) return { won: true, moves: d + 1, rng };
-    if (!board.includes(0)) return { won: false, moves: d + 1, rng };
+    if (done.every(Boolean)) return { won: true, moves: d + 1, left: tilesOn(board), rng };
+    if (!board.includes(0)) return { won: false, moves: d + 1, left: tilesOn(board), rng };
   }
-  return { won: false, moves: p.queue.length, rng };
+  return { won: false, moves: p.queue.length, left: tilesOn(board), rng };
 }
 
 export interface Measure {
@@ -104,7 +104,7 @@ export function measure(level: number, p: Puzzle = levels[level - 1], tries = 10
     const r = playout(p, rng);
     rng = r.rng;
     if (r.won) wins++;
-    if (r.won && r.moves <= p.par) threes++;
+    if (r.won && (p.tidy ? r.left <= p.tidy[0] : r.moves <= p.par)) threes++;
   }
   // First-move forgiveness: after each possible first tap, can par still be reached?
   const firsts = p.board.map((v, i) => (v === 0 ? i : -1)).filter((i) => i >= 0);

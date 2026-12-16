@@ -36,7 +36,7 @@ const levels = (LEVELS as Puzzle[]).map((p, i) => {
     rng = r.rng;
     if (r.won) {
       win++;
-      if (r.moves <= p.par) three++;
+      if (p.tidy ? r.left <= p.tidy[0] : r.moves <= p.par) three++;
     }
   }
   const plan = levelPlan(L);

@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-16: Composed deals, tight budgets, tidy-board stars, a notch harder
+- Ask (Loai): levels should feel random in their options but exactly what you expect for the level's difficulty;
+  and tiles can be dumped in a corner without cost, which is a poor experience. Then: "step it up a bit".
+- Research (in chat): bags stop streaks (Tetris 7-bag, Threes' 12-card deck); people prefer ~0.6 alternation, so
+  pure random feels unfair; input randomness (seen before you decide) feels fair; match-3 difficulty comes from what
+  is dealt (colors, drop chances) and bots; the pace breathes inside a level (Block Peak); Block Blast reads the board
+  (we never do); Puzzledorf "everything has a purpose, no dead space"; Drop7 makes careless discs clog the well.
+- Decided (Loai approved the recommendation):
+  - Composed deal per level, never reading the board: warm-up (the numbers waiting on the board), build-up (the level's
+    bag), rush (the bag one step up), finale (the bag). Each part from shuffled bags; no number three times in a row.
+  - Tight budget: the deal carries 1.1-1.8x the value the goal needs (was 1.3-3.7x).
+  - Tidy-board stars on every Journey level (Puzzle.tidy): stars count the tiles left on the board at the win
+    (3★ ≤ t3, 2★ ≤ t2), set from the simulated player's wins. Header shows "Tiles on board" with the star marks;
+    the level card says "leave N tiles or fewer"; level 3 explains it once. The Daily keeps moves-based stars.
+  - Targets a notch harder (easy ~60%, medium 35-45%, Hard 20-30%, Super Hard ~10% for the simulated player).
+- Not done (for later worlds, if needed): lonely tiles hardening into rock (Drop7), a hold slot (Triple Town).
+
 ## 2026-12-15: Long levels with one goal, and a guided start (testers: "boring", "lost with the goals")
 - Feedback from Loai's testers: boring, and first-timers don't know what to do; the goal changes every level.
   Loai's answers: boring = too short / too easy, too much thinking, nothing exciting happens.

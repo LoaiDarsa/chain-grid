@@ -272,6 +272,7 @@ static int parked(const Board *start, const int *q, const int8_t *sol, int n, in
 /* How sloppy the simulated player is. Long levels use a steadier player: over 20 moves the same per-move
    slip adds up to far more mistakes than a person makes. */
 static double noise = 22.0;
+static int lastLeft = 0; /* tiles left on the board when the last playout won */
 static int keepTogether = 0; /* long levels: the player keeps equal numbers together */
 static int playout(const Board *start, const int *q, int qn) {
   Board b = *start;
@@ -315,7 +316,7 @@ static int playout(const Board *start, const int *q, int qn) {
     if (bat < 0) return 0;
     Res r = place(&b, bat, q[d]);
     done = advance(done, &b, &r);
-    if (alldone(done)) return d + 1;
+    if (alldone(done)) { lastLeft = tilesOn(&b); return d + 1; }
     if (!hasEmpty(&b)) return 0;
   }
   return 0;
@@ -822,19 +823,43 @@ static int flowCandidate(const FSpec *f, int sym, Board *b, int *q, int *Lout) {
   if (f->goal == 'm') {
     double board = 0;
     for (int i = 0; i < NN; i++) if (b->c[i] > 0) board += units(b->c[i]);
-    double ratio = 1.3 + rnd() * 2.4, need = ratio * units(f->N) - board;
+    /* a tight budget: only a little more than the goal needs, so a wasted tile matters (Dec 16) */
+    double ratio = 1.1 + rnd() * 0.7, need = ratio * units(f->N) - board;
     L = need <= 0 ? f->movesLo : (int)ceil(need / (bagUnits / bn));
     if (L < f->movesLo) L = f->movesLo;
     if (L > f->movesHi) {
       /* not that much room: use every move allowed, if the tiles can still make N with a little to spare */
       L = f->movesHi;
-      if (board + L * (bagUnits / bn) < 1.15 * units(f->N)) return 0;
+      if (board + L * (bagUnits / bn) < 1.08 * units(f->N)) return 0;
     }
     *Lout = L;
   }
+  /* The deal is composed like a song, never by looking at the player's board:
+     warm-up (the numbers waiting on the board, so the first moves merge), build-up (the level's normal bag),
+     rush (the bag one step up: more of the bigger tiles), finale (the normal bag). Each part is dealt from
+     shuffled bags (no droughts, no floods), and no number comes three times in a row (people read streaks as unfair). */
+  int warm[64], wn = 0, rush[64], rn = 0;
+  for (int i = 0; i < NN; i++) if (role[i] == C_GIVEN && rval[i] <= 4 && wn < 32) warm[wn++] = rval[i];
+  if (wn > 6) wn = 6;
+  int lowest = bag[0]; for (int i = 1; i < bn; i++) if (bag[i] < lowest) lowest = bag[i];
+  warm[wn++] = lowest;
+  {
+    int c[4] = {f->bag[0], f->bag[1], f->bag[2], f->bag[3]}, top = 0, most = 0;
+    for (int v = 0; v < 4; v++) { if (c[v]) top = v; if (c[v] > c[most]) most = v; }
+    if (top < 3 && c[most] > 1) { c[most]--; c[top + 1 <= 3 && f->bag[top] > 0 && top + 1 < 4 && top + 1 <= f->maxBoard ? top + 1 : top]++; }
+    for (int v = 0; v < 4; v++) for (int k = 0; k < c[v]; k++) rush[rn++] = v + 1;
+  }
+  int cut1 = (L * 25 + 50) / 100, cut2 = cut1 + (L * 45 + 50) / 100, cut3 = cut2 + (L * 20 + 50) / 100;
   for (int n = 0; n < L; ) {
-    for (int i = bn - 1; i > 0; i--) { int j = (int)(rnd() * (i + 1)); int t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
-    for (int i = 0; i < bn && n < L; i++) q[n++] = bag[i];
+    int *src = n < cut1 ? warm : (n >= cut2 && n < cut3) ? rush : bag;
+    int sn = n < cut1 ? wn : (n >= cut2 && n < cut3) ? rn : bn;
+    int tmp[64]; memcpy(tmp, src, sizeof(int) * sn);
+    for (int i = sn - 1; i > 0; i--) { int j = (int)(rnd() * (i + 1)); int t = tmp[i]; tmp[i] = tmp[j]; tmp[j] = t; }
+    int end = n < cut1 ? cut1 : n < cut2 ? cut2 : n < cut3 ? cut3 : L;
+    for (int i = 0; i < sn && n < end; i++) q[n++] = tmp[i];
+  }
+  for (int i = 2; i < L; i++) if (q[i] == q[i - 1] && q[i] == q[i - 2]) {
+    for (int j = i + 1; j < L; j++) if (q[j] != q[i]) { int t = q[i]; q[i] = q[j]; q[j] = t; break; }
   }
   return 1;
 }
@@ -865,25 +890,24 @@ static void flowLevel(FSpec *f) {
     if (solve(&b, q, 2, 60, sol)) continue;                 /* never over in two moves */
     int par0 = solve(&b, q, L, 150, sol);                    /* winnable within the move limit */
     if (!par0) continue;
-    /* the simulated player: how often it wins, and in how many moves */
+    /* the simulated player: how often it wins, and how many tiles it leaves on the board when it does */
     uint32_t keep = rs;
-    int tries = 400, wins = 0, byMoves[MAXQ + 1] = {0};
-    for (int t = 0; t < tries; t++) { int m = playout(&b, q, L); if (m > 0) { wins++; byMoves[m]++; } }
+    int tries = 400, wins = 0, byLeft[MAXN + 1] = {0};
+    for (int t = 0; t < tries; t++) { int m = playout(&b, q, L); if (m > 0) { wins++; byLeft[lastLeft]++; } }
     rs = keep;
     found++;
     double win = (double)wins / tries;
-    /* star limits from how the player did: 3 stars for the best target3 share, 2 stars for a good share of the rest */
-    int s3 = par0, s2 = 0, cum = 0;
-    for (int m = 1; m <= L; m++) { cum += byMoves[m]; if ((double)cum / tries >= f->target3 - 1e-9) { s3 = m > par0 ? m : par0; break; } }
+    /* tidy stars: 3 for leaving at most t3 tiles (the slot's 3-star share), 2 for at most t2 (part-way to its win rate) */
+    int t3 = 0, t2 = 0, cum = 0;
+    for (int k = 0; k <= NN; k++) { cum += byLeft[k]; if ((double)cum / tries >= f->target3 - 1e-9) { t3 = k; break; } }
+    if (t3 < 1) t3 = 1;
     cum = 0;
     double want2 = f->target3 + 0.6 * (win - f->target3);
-    for (int m = 1; m <= L; m++) { cum += byMoves[m]; if ((double)cum / tries >= want2) { s2 = m; break; } }
-    if (s3 > L - 1) s3 = L - 1;             /* 3 stars must leave at least one move unused */
-    if (s3 < par0) { found--; continue; }   /* too tight to give stars room */
-    if (s2 <= s3) s2 = s3 + 1;
-    if (s2 > L) s2 = L;
-    int w3 = 0; for (int m = 1; m <= s3; m++) w3 += byMoves[m];
+    for (int k = 0; k <= NN; k++) { cum += byLeft[k]; if ((double)cum / tries >= want2) { t2 = k; break; } }
+    if (t2 <= t3) t2 = t3 + 1;
+    int w3 = 0; for (int k = 0; k <= t3; k++) w3 += byLeft[k];
     double win3 = (double)w3 / tries;
+    int s3 = t3, s2 = t2;
     double score = fabs(win - f->target) + 0.5 * fabs(win3 - f->target3) + (prefOk && sym != f->sym ? 0.03 : 0);
     if (score < bestScore) {
       bestScore = score; bestB = b; memcpy(bestQ, q, sizeof q); bestL = L; bestPar = s3; bestS2 = s2; bestSym = sym; bestN = f->N;

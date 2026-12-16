@@ -5,15 +5,16 @@
  * Only some levels: LEVELS=1-50 npm run levels (the others are kept from levels.json).
  *
  * Long levels (Dec 15, after testers found the short puzzles boring and the goals confusing):
- * a composed start board, a fair bag of tiles (same deal every replay), one goal, a move limit, and only the
- * next 3 tiles shown. Star limits come from how the simulated player actually did on the level.
+ * a composed start board, a composed deal from fair bags (warm-up, build-up, rush, finale; same deal every replay),
+ * one goal, a move limit, and only the next 3 tiles shown. Stars count the tiles left on the board at the win (Dec 16);
+ * the limits come from how the simulated player actually did on the level.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { ROCK, ROCK2, VOID } from "../src/engine/board";
 import { HANDMADE } from "../src/engine/handmade";
 import { labelOf, levelPlan, slotOf, TOTAL_LEVELS, worldOf } from "../src/engine/journey";
-import { goalsText, puzzleMove, solve, startPuzzle, type Puzzle, type PuzzleGoal } from "../src/engine/puzzle";
+import { goalsText, puzzleMove, solve, startPuzzle, tilesOn, type Puzzle, type PuzzleGoal } from "../src/engine/puzzle";
 
 /** Tiles shown ahead in Journey levels (the current one included). */
 const VIEW = 3;
@@ -39,7 +40,7 @@ const reportPath = new URL("./levelgen/report.tsv", import.meta.url);
 const kept: Puzzle[] = existsSync(jsonPath) ? JSON.parse(readFileSync(jsonPath, "utf8")) : [];
 const keptReport = existsSync(reportPath) ? readFileSync(reportPath, "utf8").split("\n").slice(1).filter((l) => l && !inRange(parseInt(l))) : [];
 
-/** Check a level with the real engine: its known line wins within the 3-star limit, and the limits are in order. */
+/** Check a level with the real engine: its known line wins within the move limit, and the star limits are in order. */
 function verify(level: number, p: Puzzle): Puzzle {
   let st = startPuzzle(p);
   for (const c of p.solution) {
@@ -48,11 +49,17 @@ function verify(level: number, p: Puzzle): Puzzle {
     st = r.state;
   }
   if (!st.solved) throw new Error(`level ${level}: solution does not win`);
-  if (p.solution.length > p.par) throw new Error(`level ${level}: solution ${p.solution.length} longer than the 3-star limit ${p.par}`);
-  const star2 = p.star2 ?? p.par + 2;
-  if (!(p.par < star2 && star2 <= p.queue.length)) throw new Error(`level ${level}: star limits out of order (${p.par}, ${star2}, ${p.queue.length})`);
+  if (p.solution.length > p.queue.length) throw new Error(`level ${level}: solution longer than the move limit`);
+  if (!p.tidy || !(1 <= p.tidy[0] && p.tidy[0] < p.tidy[1])) throw new Error(`level ${level}: tidy star limits out of order ${p.tidy}`);
   if (solve(p.board, p.queue.slice(0, 1), p.goals, 0, 50, undefined, undefined, p.glow ?? [])) throw new Error(`level ${level}: won in one move`);
   return p;
+}
+
+/** Tiles left on the board after playing a line (for a guided level's tidy stars). */
+function leftAfter(p: Puzzle, line: number[]): number {
+  let st = startPuzzle(p);
+  for (const c of line) st = puzzleMove(st, c)!.state;
+  return tilesOn(st.board);
 }
 
 const levels: Puzzle[] = [];
@@ -64,20 +71,21 @@ for (const h of HANDMADE.filter((x) => inRange(x.level))) {
   // a guided level's solution is its guide
   const solution = h.guide ? h.guide.map((g) => g.at) : solve(board, h.queue, h.goals, 0, 400, undefined, undefined, glow ?? []);
   if (!solution) throw new Error(`hand-made level ${h.level} is not solvable`);
-  levels[h.level - 1] = verify(h.level, {
+  const base: Puzzle = {
     seed: h.level,
     tier: tierOf(h.level),
     board,
     queue: h.queue,
     goals: h.goals,
     par: solution.length,
-    star2: solution.length + 2,
     solution,
     label: labelOf(h.level),
     view: VIEW,
     ...(glow ? { glow } : {}),
     ...(h.guide ? { guide: h.guide } : {}),
-  });
+  };
+  const left = Math.max(1, leftAfter(base, solution));
+  levels[h.level - 1] = verify(h.level, { ...base, tidy: [left, left + 2] });
   report.push(`${h.level}\thand-made${h.guide ? " (guided)" : ""}\tpar ${solution.length}\t\t${goalsText(h.goals)}\t${h.lesson}`);
 }
 
@@ -115,7 +123,7 @@ const SYM_NAME = ["mirror ↔", "mirror ↕", "half turn", "diagonal ⟍", "diag
 for (const line of outputs.join("").split("\n").filter(Boolean)) {
   if (line.includes("FAIL")) throw new Error(`builder found no level for: ${line}`);
   const [head, boardTxt, queueTxt, solTxt, glowTxt] = line.split(" | ");
-  const [, L, par, star2, win, win3, sym, g] = head.split(" ");
+  const [, L, t3, t2, win, win3, sym, g] = head.split(" ");
   const level = Number(L);
   const [k, v] = g.split(":").map(Number);
   const kind = GOAL[k];
@@ -127,8 +135,8 @@ for (const line of outputs.join("").split("\n").filter(Boolean)) {
     board: boardTxt.trim().split(",").map(Number),
     queue: queueTxt.trim().split(",").map(Number),
     goals: [goal],
-    par: Number(par),
-    star2: Number(star2),
+    par: solTxt.trim().split(",").length,
+    tidy: [Number(t3), Number(t2)],
     solution: solTxt.trim().split(",").map(Number),
     label: labelOf(level),
     view: VIEW,
@@ -136,7 +144,7 @@ for (const line of outputs.join("").split("\n").filter(Boolean)) {
   };
   levels[level - 1] = verify(level, p);
   report.push(
-    `${level}\t${slotOf(level)}\t${p.queue.length} moves, 3★ ≤ ${par}, 2★ ≤ ${star2}\twin ${Math.round(Number(win) * 100)}%, 3 stars ${Math.round(Number(win3) * 100)}%\t${goalsText([goal])}\t${SYM_NAME[Number(sym)]}\t${worldOf(level).name}`,
+    `${level}\t${slotOf(level)}\t${p.queue.length} moves, 3★ ≤ ${t3} tiles left, 2★ ≤ ${t2}\twin ${Math.round(Number(win) * 100)}%, 3 stars ${Math.round(Number(win3) * 100)}%\t${goalsText([goal])}\t${SYM_NAME[Number(sym)]}\t${worldOf(level).name}`,
   );
 }
 

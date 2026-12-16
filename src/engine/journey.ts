@@ -113,31 +113,25 @@ export interface LevelPlan {
   seed: number;
 }
 
+// Dec 16 (Loai: "step it up a bit"): every slot a notch harder. Wins of the simulated player over 400 attempts.
 const TARGET: Record<Slot, (w: number) => number> = {
-  intro: () => 0.92,
-  // Dec 14: easy and medium lowered (were 0.82 and 0.62 at the start). The simulated player can't plan ahead,
-  // so a person who reads the whole queue found levels 1-14 far too easy.
-  easy: (w) => Math.max(0.64, 0.74 - 0.01 * w),
-  medium: (w) => Math.max(0.4, 0.54 - 0.015 * w),
-  hard: (w) => Math.max(0.22, 0.36 - 0.01 * w),
-  breather: () => 0.86,
-  superhard: (w) => Math.max(0.1, 0.2 - 0.006 * w),
-  victory: () => 0.88,
+  intro: () => 0.85,
+  easy: (w) => Math.max(0.55, 0.66 - 0.01 * w),
+  medium: (w) => Math.max(0.32, 0.46 - 0.015 * w),
+  hard: (w) => Math.max(0.18, 0.3 - 0.01 * w),
+  breather: () => 0.8,
+  superhard: (w) => Math.max(0.08, 0.16 - 0.006 * w),
+  victory: () => 0.82,
 };
-
-/**
- * 3-star rates per slot (Dec 2026 difficulty pass). Before this, only the win rate followed the rhythm and 3 stars
- * were a lottery: 0-3% on some breathers, 50%+ on some medium levels. Now stars follow the rhythm too:
- * easy and breather levels give 3 stars often, Hard rarely, Super Hard is the real test.
- */
+// Share of attempts that win with 3 stars (a tidy board).
 const TARGET3: Record<Slot, (w: number) => number> = {
-  intro: () => 0.55,
-  easy: (w) => Math.max(0.25, 0.45 - 0.05 * w),
-  medium: (w) => Math.max(0.12, 0.22 - 0.03 * w),
-  hard: () => 0.08,
-  breather: () => 0.5,
-  superhard: () => 0.03,
-  victory: () => 0.5,
+  intro: () => 0.45,
+  easy: (w) => Math.max(0.18, 0.35 - 0.04 * w),
+  medium: (w) => Math.max(0.1, 0.18 - 0.02 * w),
+  hard: () => 0.06,
+  breather: () => 0.4,
+  superhard: () => 0.025,
+  victory: () => 0.4,
 };
 /** Levels built with star targets: all of them since the designed-levels rebuild (Dec 15). */
 export const STAR_TUNED_UNTIL = TOTAL_LEVELS;
@@ -164,7 +158,7 @@ export function levelPlan(level: number): LevelPlan {
     : !summit ? (gentle ? [4, 5] : tough ? [5, 5] : [4, 5])
     : size === 6 ? (tough ? [6, 6] : [5, 6]) : (gentle ? [4, 5] : [5, 5]);
   // Long enough to play, not just solve (testers: "too short"): at least 10 moves.
-  const moves: [number, number] = goal === "make" ? [10, size === 6 ? 30 : 24] : tough ? [12, 20] : [10, 16];
+  const moves: [number, number] = goal === "make" ? [10, size === 6 ? 30 : 24] : goal === "rocks" ? (tough ? [8, 14] : [9, 15]) : tough ? [10, 18] : [10, 16];
   const bag: [number, number, number, number] = w < 4 ? [3, 2, 1, 0] : !summit ? [2, 2, 2, 0] : size === 6 && tough ? [2, 2, 1, 1] : [2, 2, 2, 0];
 
   // Obstacles: rocks from world 2, numbered rocks from world 5, walls in world 6; Summit mixes them by rule.

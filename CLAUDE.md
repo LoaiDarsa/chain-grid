@@ -32,7 +32,8 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   Mon–Tue gentle, Wed–Fri medium, weekend tough (`src/engine/puzzle.ts`).
 - Journey (the progression): worlds of 10 levels with a fixed rhythm (learn → Hard → breather → twist → Super Hard →
   victory lap), 1–3 stars, same level every replay (`src/engine/journey.ts`). Since Dec 15 (testers: boring, lost):
-  LONG levels, 10–24 moves, next 3 tiles shown (Puzzle.view), "Moves left", stars by moves (par = 3★ limit, star2 = 2★),
+  LONG levels, 8–24 moves, next 3 tiles shown (Puzzle.view), "Moves left", TIDY stars (Puzzle.tidy: tiles left on the
+  board at the win; Dec 16), a composed deal (warm-up, build-up, rush, finale from fair bags) on a tight budget,
   ONE goal per world early on (Make the target number → Smash every rock → Light every glowing square), obstacles
   added one per world (rocks, numbered rocks ROCK2, walls/rooms). Tiles come from a fair bag per level. Guided levels
   1, 2, 21, 31 (Puzzle.guide: a hand on the one square that works, one line of text, no card). Built by the C level

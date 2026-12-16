@@ -518,3 +518,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 /* Stars still on track (long levels) */
 .starsnow { display: inline-flex; gap: 1px; color: #ffd84d; }
 .starsnow .off { opacity: .25; }
+.tilesnow { display: flex; align-items: center; justify-content: flex-end; gap: 1px; margin-top: 3px; font: 600 11px/1 Fredoka, sans-serif; opacity: .85; white-space: nowrap; color: #ffd84d; }
+.tidynow { transition: color .2s; }
+.tidynow.s3 { color: #ffd84d; } .tidynow.s2 { color: #fff; } .tidynow.s1 { color: #fff; opacity: .85; }

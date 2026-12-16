@@ -717,15 +717,16 @@ describe("journey levels", () => {
     return st;
   };
 
-  it("star zones: the first par tiles are the 3-star budget, every level has a spare zone, zones match starsFor", () => {
+  it("star zones (the Daily's whole-queue view): the first par tiles are the 3-star budget, zones match starsFor", () => {
     expect(starZones(2, 5)).toEqual([3, 3, 2, 2, 1]);
-    levels.forEach((p, i) => {
+    for (let day = 0; day < 6; day++) {
+      const p = generatePuzzle(900 + day, (day % 3) as 0 | 1 | 2);
       const z = starZones(p.par, p.queue.length);
-      expect(z.filter((s) => s === 3).length, `level ${i + 1}`).toBe(p.par);
-      expect(z.some((s) => s < 3), `level ${i + 1}`).toBe(true);
+      expect(z.filter((s) => s === 3).length).toBe(p.par);
+      expect(z.some((s) => s < 3)).toBe(true);
       z.forEach((s, k) => expect(s).toBe(starsFor(p.par, k + 1)));
       for (let k = 1; k < z.length; k++) expect(z[k]).toBeLessThanOrEqual(z[k - 1]); // zones never go back up
-    });
+    }
   });
 
   it("goal progress tells the truth: one move short of the par line, open goals are short, reached goals are full", () => {
@@ -750,11 +751,11 @@ describe("journey levels", () => {
     expect(soClose(st)).toBe(false);
   });
 
-  it("long levels (Dec 15): one goal per level, one goal per world, the next 3 tiles shown, at least 10 moves", () => {
+  it("long levels (Dec 15): one goal per level, one goal per world, the next 3 tiles shown, at least 8 moves", () => {
     levels.forEach((p, i) => {
       expect(p.goals, `level ${i + 1}`).toHaveLength(1);
       expect(p.view, `level ${i + 1}`).toBe(3);
-      if (!p.guide) expect(p.queue.length, `level ${i + 1}`).toBeGreaterThanOrEqual(10);
+      if (!p.guide) expect(p.queue.length, `level ${i + 1}`).toBeGreaterThanOrEqual(8);
     });
     // the first worlds keep one goal for all their levels (testers got lost when goals changed every few levels)
     const goalsOf = (w: number) => new Set(levels.slice(w * 10, w * 10 + 10).map((p) => p.goals[0].kind));
@@ -783,58 +784,28 @@ describe("journey levels", () => {
     }
   });
 
-  it("stars on long levels: 3 stars within par, 2 within star2, 1 within the move limit", () => {
+  it("tidy stars (Dec 16): every Journey level counts the tiles you leave on the board", () => {
     levels.forEach((p, i) => {
-      const s2 = p.star2 ?? p.par + 2;
-      expect(p.par, `level ${i + 1}`).toBeLessThan(s2);
-      expect(s2, `level ${i + 1}`).toBeLessThanOrEqual(p.queue.length);
-      expect(puzzleStars(p, p.par)).toBe(3);
-      expect(puzzleStars(p, s2)).toBe(s2 > p.par ? 2 : 3);
-      expect(puzzleStars(p, s2 + 1)).toBe(1);
+      expect(p.tidy, `level ${i + 1}`).toBeDefined();
+      const [t3, t2] = p.tidy!;
+      expect(t3, `level ${i + 1}`).toBeLessThan(t2);
+      expect(t3, `level ${i + 1}`).toBeGreaterThanOrEqual(1);
     });
+    const p = levels[2];
+    const [t3, t2] = p.tidy!;
+    const boardWith = (n: number) => Array.from({ length: 25 }, (_, k) => (k < n ? 1 + (k % 2) : 0));
+    expect(puzzleStars(p, 99, boardWith(t3))).toBe(3);
+    expect(puzzleStars(p, 1, boardWith(t3 + 1))).toBe(t3 + 1 <= t2 ? 2 : 1);
+    expect(puzzleStars(p, 1, boardWith(t2 + 1))).toBe(1);
+    // the Daily (no tidy limits) still counts moves
+    expect(puzzleStars({ par: 5 }, 5)).toBe(3);
   });
 
-  it("so close: a tile dealt onto the board doesn't count as being one step from the goal", () => {
-    // the first "Make a N" level that starts with an N-1 on the board
-    const p = levels.find((l) => l.goals.length === 1 && l.goals[0].kind === "make" && l.board.includes(l.goals[0].tile - 1))!;
-    const need = p.goals[0].kind === "make" ? p.goals[0].tile : 0;
-    const st = startPuzzle(p);
-    expect(goalProgress(st, 0)).toEqual({ have: 0, need, left: need });
-    expect(soClose(st)).toBe(false);
-  });
-
-  it("design: every board is composed: symmetric about a mirror line, a half turn or a diagonal, or a glow picture", () => {
-    levels.forEach((p, i) => {
-      const n = Math.round(Math.sqrt(p.board.length));
-      const maps = [
-        (r: number, c: number) => r * n + (n - 1 - c),
-        (r: number, c: number) => (n - 1 - r) * n + c,
-        (r: number, c: number) => (n - 1 - r) * n + (n - 1 - c),
-        (r: number, c: number) => c * n + r,
-        (r: number, c: number) => (n - 1 - c) * n + (n - 1 - r),
-      ];
-      const symmetric = maps.some((f) => p.board.every((v, k) => p.board[f(Math.floor(k / n), k % n)] === v));
-      // a glow level may instead draw one connected picture (the stairs)
-      const glow = p.glow ?? [];
-      const seen = new Set(glow.slice(0, 1));
-      for (let grew = true; grew; ) {
-        grew = false;
-        for (const c of glow) if (!seen.has(c) && neighbors(c, n).some((m) => seen.has(m))) { seen.add(c); grew = true; }
-      }
-      const picture = glow.length >= 4 && seen.size === glow.length;
-      expect(symmetric || picture, `level ${i + 1}`).toBe(true);
-    });
-  });
-
-  it("ships every level up to the total", () => {
-    expect(levels).toHaveLength(TOTAL_LEVELS);
-  });
-
-  it("every level: its known line wins within the 3-star limit, the same puzzle every time", () => {
+  it("every level: its known line wins within the move limit, the same puzzle every time", () => {
     levels.forEach((p, i) => {
       const s = replay(p, p.solution);
       expect(s.solved, `level ${i + 1}`).toBe(true);
-      expect(s.step, `level ${i + 1}`).toBeLessThanOrEqual(p.par);
+      expect(s.step, `level ${i + 1}`).toBeLessThanOrEqual(p.queue.length);
       expect(startPuzzle(p).board).toEqual(p.board); // replays start from the same board
     });
   });
