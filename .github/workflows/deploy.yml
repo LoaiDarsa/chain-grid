@@ -63,7 +63,7 @@ jobs:
       - if: steps.cfg.outputs.skip != '1'
         name: Set up the database (tables and leaderboards; safe to run again)
         run: |
-          jq -Rs '{query: .}' supabase/schema.sql > /tmp/query.json
+          cat supabase/migrations/*.sql | jq -Rs '{query: .}' > /tmp/query.json
           code=$(curl -sS -o /tmp/answer.json -w '%{http_code}' -X POST \
             "https://api.supabase.com/v1/projects/${{ steps.cfg.outputs.ref }}/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/query.json)

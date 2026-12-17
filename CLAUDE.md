@@ -71,9 +71,9 @@ src/ui/       browser-only helpers: effects (sound, particles, haptics), tiles (
               ads (AdProvider, for later), music (kept for a later sound pass)
 src/main.ts   screens, animations, input (swipe / arrows / WASD), saved runs (localStorage cg-swipe-*)
 src/online.ts guest sign-in, nickname, sending runs (queued), leaderboards; loads @supabase/supabase-js lazily
-supabase/     schema.sql (tables, RLS, leaderboard()), functions/game (server function), config.toml
+supabase/     migrations/*.sql (tables, RLS, leaderboard()), functions/game (server function), config.toml
               Deployed by the "server" job in .github/workflows/deploy.yml with the SUPABASE_ACCESS_TOKEN secret
-              (Loai's; never in chat or the repo). scripts/sync-server-engine.mjs copies the engine in first.
+              (Loai's; never in chat or the repo). scripts/sync-server-engine.mjs copies the engine into functions/_shared (committed; a test checks it matches).
 src/styles.css
 scripts/      swipe-sim.ts (bots play many games per rule set)
 tests/        Vitest unit tests for the engine

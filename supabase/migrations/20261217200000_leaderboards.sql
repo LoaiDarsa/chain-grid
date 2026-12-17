@@ -1,4 +1,4 @@
--- Chain Grid leaderboards (Dec 17). Applied on every deploy, so every statement is safe to run again.
+-- Chain Grid leaderboards (Dec 17). Every statement is safe to run again (it may be applied more than once).
 -- Players never write these tables directly: the "game" function replays each run's swipes and stores the result.
 -- They read only through leaderboard(), which shows nicknames and scores, never swipes (a Daily's swipes are spoilers).
 
