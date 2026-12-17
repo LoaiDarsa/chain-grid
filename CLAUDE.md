@@ -39,9 +39,15 @@ the same day and lives only in git history before commit "Remove the classic tap
 - Hook: the Daily + Wordle-style share text. Money: rewarded ads later (player's choice), then capped interstitials and
   "remove ads". Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad
   value), honesty is our selling point.
-- Next (Loai, Dec 17): sign-in + leaderboards (service is Loai's decision; scores can be verified by replaying the
-  saved swipes on a server), then extras like undo, studied first with bots. Loai dropped levels/Journey, hearts and
-  chests for now.
+- **Online (Dec 17, Loai chose Supabase, guest + optional saved account, boards: today's Daily / free game this week /
+  free game all time).** Nothing goes online until a player picks a nickname; then a guest (anonymous) account is
+  made. Finished runs are sent as seed/day + swipes; the server function replays them with the game's own engine
+  (`src/engine/verify.ts`, copied into the function at deploy) and stores the real score. Daily: first finished try
+  only, day must be open in some time zone. Public: nickname + scores only. Runs queue offline (localStorage).
+  "Save my account" (Google / email) is the next step and needs Loai's setup in Supabase.
+  Loai's Supabase project is named in `online.config.json` (URL + publishable key, both public by design); while it
+  is empty the Leaderboards link stays hidden and the server deploy job skips.
+- Next after online: extras like undo, studied first with bots. Loai dropped levels/Journey, hearts and chests for now.
 - Keep it simple: Loai found trophies/double streaks confusing. Add new UI only when it earns its space.
 - Not original as a mechanic (2048-style swipe-merge, Threes; merge games everywhere). Our edge is the chain twist,
   the Daily + share, fairness, feel, and a distinctive theme (still to do). Never copy another game's look.
@@ -59,10 +65,15 @@ the same day and lives only in git history before commit "Remove the classic tap
 ## Architecture
 ```
 src/engine/   pure game logic: rng.ts (seeded mulberry32), swipe.ts (rules, chains, bag, entry rule),
-              swipe-daily.ts (date seed, 40 swipes, bot star lines, stars, streak, share text)
+              swipe-daily.ts (date seed, 40 swipes, bot star lines, stars, streak, share text),
+              verify.ts (strict replay of a run for the server, day/week rules, nickname rules)
 src/ui/       browser-only helpers: effects (sound, particles, haptics), tiles (colours), icons, analytics,
               ads (AdProvider, for later), music (kept for a later sound pass)
 src/main.ts   screens, animations, input (swipe / arrows / WASD), saved runs (localStorage cg-swipe-*)
+src/online.ts guest sign-in, nickname, sending runs (queued), leaderboards; loads @supabase/supabase-js lazily
+supabase/     schema.sql (tables, RLS, leaderboard()), functions/game (server function), config.toml
+              Deployed by the "server" job in .github/workflows/deploy.yml with the SUPABASE_ACCESS_TOKEN secret
+              (Loai's; never in chat or the repo). scripts/sync-server-engine.mjs copies the engine in first.
 src/styles.css
 scripts/      swipe-sim.ts (bots play many games per rule set)
 tests/        Vitest unit tests for the engine

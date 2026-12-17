@@ -1,0 +1,5 @@
+# Only what the deploy needs; the project itself is set up in the Supabase dashboard.
+project_id = "chain-grid"
+
+[functions.game]
+verify_jwt = false

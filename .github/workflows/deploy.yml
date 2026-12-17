@@ -33,6 +33,50 @@ jobs:
         with:
           path: dist
 
+  # The leaderboard server (Supabase): database setup + the "game" function that checks runs.
+  # Runs only once Loai has added the SUPABASE_ACCESS_TOKEN secret and online.config.json names the project.
+  server:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the Supabase project
+        id: cfg
+        run: |
+          url=$(jq -r .url online.config.json)
+          ref=$(echo "$url" | sed -nE 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#p')
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$ref" ]; then
+            echo "Supabase is not set up yet: nothing to deploy."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cfg.outputs.skip != '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.cfg.outputs.skip != '1'
+        name: Copy the game engine into the server function
+        run: node scripts/sync-server-engine.mjs
+      - if: steps.cfg.outputs.skip != '1'
+        name: Set up the database (tables and leaderboards; safe to run again)
+        run: |
+          jq -Rs '{query: .}' supabase/schema.sql > /tmp/query.json
+          code=$(curl -sS -o /tmp/answer.json -w '%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/${{ steps.cfg.outputs.ref }}/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/query.json)
+          echo "HTTP $code"; head -c 2000 /tmp/answer.json; echo
+          test "$code" -lt 300
+      - if: steps.cfg.outputs.skip != '1'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - if: steps.cfg.outputs.skip != '1'
+        name: Deploy the score-checking function
+        run: supabase functions deploy game --project-ref "${{ steps.cfg.outputs.ref }}" --no-verify-jwt --use-api
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

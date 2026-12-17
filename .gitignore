@@ -5,3 +5,4 @@ dist/
 .env*
 tools/control-panel/index.html
 tools/dashboard/out/
+supabase/functions/_shared/

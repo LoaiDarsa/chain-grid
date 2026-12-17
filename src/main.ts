@@ -26,6 +26,7 @@ import { tileColor } from "./ui/tiles";
 import { blip, boom, chime, fanfare, Particles, setMuted, sleep, thud, vibrate } from "./ui/effects";
 import { icon } from "./ui/icons";
 import { track } from "./ui/analytics";
+import { dailyRun, flush, freeRun as freeRunOf, leaderboard, onlineReady, savedNickname, setNickname, submit, type Board, type Run } from "./online";
 
 const $ = (id: string) => document.getElementById(id)!;
 const board = $("swBoard");
@@ -413,6 +414,8 @@ async function gameOver() {
   best = { score: Math.max(best.score, state.score), top: Math.max(best.top, state.top), games: best.games + 1 };
   save("cg-swipe-best", best);
   track({ name: "game_over", mode: "free", score: state.score, swipes: state.moves, top: state.top });
+  lastFinished = freeRunOf(freeRun.seed, freeRun.dirs);
+  void submit(lastFinished);
   freeRun = { seed: 0, dirs: [] };
   save("cg-swipe-free", freeRun);
   await sleep(500);
@@ -421,6 +424,7 @@ async function gameOver() {
   else thud();
   card(newBest ? "New best score!" : "No more moves", `<p>Score <b>${fmt(state.score)}</b> · biggest tile ${chip(state.top)} · ${state.moves} swipes</p>`, [
     { label: "Play again", primary: true, onClick: () => playFree(true) },
+    ...boardButton("week"),
     { label: "Home", onClick: () => goHome() },
   ]);
   busy = false;
@@ -471,6 +475,8 @@ async function dailyEnd(justFinished: boolean) {
     save("cg-swipe-best", best);
     track({ name: "daily_done", day: dNum, score: state.score, stars, top: state.top, bestChain: dBestChain });
   }
+  lastFinished = dailyRun(dNum, rec.dirs);
+  void submit(lastFinished);
   if (justFinished) {
     await sleep(500);
     if (stars >= 2) fanfare();
@@ -492,6 +498,7 @@ async function dailyEnd(justFinished: boolean) {
      <p class="swfine">Next Daily in ${untilTomorrow()}</p>`,
     [
       { label: "Share result", primary: true, onClick: (b) => void share(text, b) },
+      ...boardButton("daily"),
       { label: "Play the free game", onClick: () => playFree() },
       { label: "Home", onClick: () => goHome() },
     ],
@@ -533,6 +540,123 @@ function howTo() {
   );
 }
 
+// ---- online: nickname and leaderboards ----
+let lastFinished: Run | null = null; // the run just finished, sent once the player picks a nickname
+let boardsBack: (() => void) | null = null; // where "Back" goes from the leaderboards
+
+/** A result card's leaderboard button: "Leaderboard" once you have a nickname, "Join the leaderboard" before. */
+function boardButton(tab: Board): Btn[] {
+  if (!onlineReady) return [];
+  const back = $("swHome").hidden ? null : goHome;
+  return [{ label: savedNickname() ? "Leaderboard" : "Join the leaderboard", onClick: () => showBoards(tab, back) }];
+}
+
+function askNickname(then: () => void, back: () => void) {
+  const current = savedNickname() ?? "";
+  card(
+    current ? "Change your nickname" : "Pick a nickname",
+    `<p>It shows next to your scores on the leaderboards. 3 to 16 letters or numbers.</p>
+     <input class="swinput" id="swNick" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Your nickname">
+     <p class="swerr" id="swNickErr" hidden></p>
+     <p class="swfine">Everyone can see your nickname and scores. Nothing else about you is shared, and no email is needed.</p>`,
+    [
+      {
+        label: "Save",
+        primary: true,
+        onClick: async (b) => {
+          const input = $("swNick") as HTMLInputElement;
+          b.disabled = true;
+          b.textContent = "Saving…";
+          try {
+            await setNickname(input.value);
+            if (lastFinished) await submit(lastFinished);
+            then();
+          } catch (e) {
+            $("swNickErr").textContent = (e as Error).message;
+            $("swNickErr").hidden = false;
+            b.disabled = false;
+            b.textContent = "Save";
+          }
+        },
+      },
+      { label: "Back", onClick: back },
+    ],
+  );
+  const input = $("swNick") as HTMLInputElement;
+  input.value = current;
+  input.focus();
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") ($("swOverBtns").querySelector(".swplay") as HTMLButtonElement).click();
+  });
+}
+
+const BOARD_TABS: [Board, string][] = [["daily", "Today's Daily"], ["week", "This week"], ["all", "All time"]];
+async function showBoards(tab: Board, back: (() => void) | null = boardsBack) {
+  boardsBack = back;
+  const leave = () => (boardsBack ? boardsBack() : closeCard());
+  const nick = savedNickname();
+  card(
+    "Leaderboards",
+    `<div class="swtabs" role="tablist">${BOARD_TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join("")}</div>
+     <p class="swfine" id="swBoardNote"></p>
+     <ol class="swranks" id="swRanks"><li class="swloading">Loading…</li></ol>
+     <p class="swfine">${nick ? "You play as <b id=\"swMe\"></b>." : "Pick a nickname to put your scores here."} Scores are checked by replaying every swipe.</p>`,
+    [
+      nick
+        ? { label: "Change nickname", onClick: () => askNickname(() => showBoards(tab), () => showBoards(tab)) }
+        : { label: "Pick a nickname", primary: true, onClick: () => askNickname(() => showBoards(tab), () => showBoards(tab)) },
+      { label: "Back", onClick: leave },
+    ],
+  );
+  if (nick) $("swMe").textContent = nick;
+  $("swOverBody").querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => b.addEventListener("click", () => showBoards(b.dataset.tab as Board)));
+  const today = dailyNumber(new Date());
+  $("swBoardNote").textContent =
+    tab === "daily" ? `Daily #${today}: everyone's first try.` : tab === "week" ? "Free game, best score per player. Resets every Monday." : "Free game, best score per player, ever.";
+  const list = $("swRanks");
+  try {
+    if (nick) await flush();
+    const rows = await leaderboard(tab, tab === "daily" ? today : undefined);
+    if ($("swRanks") !== list) return; // the player moved on
+    list.replaceChildren();
+    if (!rows.length) {
+      const li = document.createElement("li");
+      li.className = "swloading";
+      li.textContent = tab === "daily" ? "Nobody has finished today's Daily yet. Be the first!" : "No scores yet. Be the first!";
+      list.append(li);
+    }
+    for (const r of rows) {
+      const li = document.createElement("li");
+      if (r.is_me) li.className = "me";
+      const rank = document.createElement("span");
+      rank.className = "swrank";
+      rank.textContent = `#${r.rank}`;
+      const name = document.createElement("span");
+      name.className = "swname";
+      name.textContent = r.nickname; // players' text: never as HTML
+      const score = document.createElement("span");
+      score.className = "swpts";
+      score.textContent = fmt(r.score);
+      li.append(rank, name);
+      if (r.stars != null) {
+        const st = document.createElement("span");
+        st.className = "swstars";
+        st.textContent = "★".repeat(r.stars);
+        li.append(st);
+      }
+      li.append(score);
+      list.append(li);
+    }
+  } catch (e) {
+    if ($("swRanks") !== list) return;
+    list.replaceChildren();
+    const li = document.createElement("li");
+    li.className = "swloading";
+    li.textContent = (e as Error).message;
+    list.append(li);
+  }
+}
+
 // ---- home ----
 function goHome() {
   closeCard();
@@ -553,6 +677,7 @@ function goHome() {
       ? `<b>Continue</b><small>${DAILY_SWIPES - rec.dirs.length} swipes left</small>`
       : `<b class="new">Play</b>`;
   $("swDaily").classList.toggle("done", !!rec?.done);
+  $("swBoards").hidden = !onlineReady;
   const streak = streakNow();
   $("swStreak").hidden = streak < 2;
   $("swStreak").textContent = `🔥 ${streak} days`;
@@ -613,6 +738,7 @@ function setSound(off: boolean) {
 $("swPlay").addEventListener("click", () => playFree());
 $("swDaily").addEventListener("click", () => dailyIntro());
 $("swHow").addEventListener("click", () => howTo());
+$("swBoards").addEventListener("click", () => showBoards("daily"));
 $("swHomeBtn").addEventListener("click", () => goHome());
 $("swRestart").addEventListener("click", () => playFree(true));
 $("swMute").addEventListener("click", () => setSound(!muted));
@@ -623,5 +749,6 @@ addEventListener("keydown", (e) => {
 
 setSound(muted);
 goHome();
+void flush(); // send any finished runs that waited for a connection
 // for tests: is any swipe possible?
 (window as unknown as { swCanMove: () => boolean }).swCanMove = () => DIRS.some((d) => canSwipe(state, d));

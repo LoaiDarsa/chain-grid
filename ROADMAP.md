@@ -12,7 +12,9 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 - [x] Home screen (Play, Daily card, how to play, sound)
 - [x] Removed the tap-to-place game; the no-rigging test now checks the swipe dealer
 - [x] Dashboard shows the swipe game (balance numbers, Daily star lines, roadmap, changes)
-- [ ] Sign-in + leaderboards (Daily and best score); scores checked by replaying the swipes (service: Loai decides)
+- [x] Leaderboards built: guest + nickname, today's Daily / this week / all time, server replays every run (Supabase)
+- [ ] Loai creates the Supabase project; connect it (online.config.json + GitHub secret), test live
+- [ ] "Save my account" (Google or email) so a guest account moves to another device
 - [ ] Extras like undo, studied first (bot sims + fairness): which extras, how earned, effect on the Daily
 
 ## Milestone 2: Make it ours and make it stick

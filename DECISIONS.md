@@ -11,6 +11,20 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-17 (night): Sign-in and leaderboards on Supabase
+- Loai chose Supabase (over Firebase, whose server code needs the paid Blaze plan, and CrazyGames' own leaderboard,
+  which is invite-only, one weekly board, CrazyGames site only). PlayFab was ruled out: its free tier dropped to
+  1,000 lifetime players in March 2026. Supabase free: 50,000 monthly players, no card; free projects pause after a
+  week with no activity (one click to resume).
+- Sign-in: guest first (anonymous account, made only when the player picks a nickname), "save my account" later.
+- Boards: today's Daily (first finished try), free game this week (ISO week, UTC, resets Monday), free game all time;
+  each player's best counts once.
+- Anti-cheat by design: the game is deterministic, so the server replays the swipes and computes the score itself.
+  Editing a score is impossible; what is left is playing well (or a bot playing for you), as in any score game.
+- Secrets: the Supabase access token lives only in GitHub's secret store; the URL and publishable key are public by
+  design and committed in online.config.json.
+- Privacy: only nickname and scores are public; a privacy policy page is needed before wider launch.
+
 ## 2026-12-17 (late): The dashboard follows the swipe game
 - Replaced the Journey/hearts/chests datasets and page with: free-game balance (casual and careful bots, 300 games
   each), the Daily's star lines and both bots' scores for the next 14 days, analytics events, roadmap, changes.
