@@ -2,6 +2,21 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-17: Find the fun first: a Swipe & Chain prototype
+- Loai, after testing: "I don't like the game... the idea is great, but the user experience is not good." His
+  answers: most moves feel pointless, too much thinking, nothing satisfying happens, confusing.
+- My read: for days we changed the levels, never the core move (tap a square, drop one tile, wait for three to
+  match). His favourite games make something big happen on every move.
+- Decided (Loai): test one new core move before rebuilding anything: Swipe & Chain, a separate page
+  (swipe.html, engine src/engine/swipe.ts, tests tests/swipe.test.ts, sim scripts/swipe-sim.ts).
+  - Swipe slides all tiles; two equal numbers merge into the next one (once per swipe). Our twist: a fresh merge
+    that touches equal numbers chains, wave after wave. Next tile shown; tiles from a shuffled bag (six 1s, four 2s,
+    two 3s); the new tile enters on the edge you swiped away from, nearest its middle (fixed rule, never aimed).
+  - 4×4 chosen by simulation: ~160 swipes a game (2-3 min), half the swipes merge, a chain every 4th swipe
+    (no chains: ~100 swipes, never a chain; 5×5: 600-1000+ swipes, far too long).
+- Next: Loai and testers play swipe.html against the current game; if it wins, rebuild the game around it and
+  keep the fair dealer, Daily, hearts, dashboard and level builder.
+
 ## 2026-12-16: Composed deals, tight budgets, tidy-board stars, a notch harder
 - Ask (Loai): levels should feel random in their options but exactly what you expect for the level's difficulty;
   and tiles can be dumped in a corner without cost, which is a poor experience. Then: "step it up a bit".

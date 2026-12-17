@@ -47,6 +47,9 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   (Restart, Home, How to play, Sound, Guide, fair-dealer schedule). Tutorial = before/after mini boards.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
   everywhere. Add new UI only when it earns its space.
+- Prototype under test (Dec 17): **Swipe & Chain** at `/chain-grid/swipe.html` (`src/engine/swipe.ts`,
+  `src/swipe-main.ts`): swipe-merge pairs + chain reactions on 4×4. Loai found the tap-to-place game not fun;
+  if testers prefer the swipe, the game gets rebuilt around it (see DECISIONS.md 2026-12-17).
 - Hook: **Daily puzzle** (same puzzle for everyone, seeded by local date) + Wordle-style share text with stars.
 - Money: **rewarded ads** (player's choice: Endless undo, puzzle hint), later capped interstitials and "remove ads".
 - Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad value),
