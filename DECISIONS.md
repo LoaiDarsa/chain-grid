@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-17 (evening): Swipe & Chain becomes the main game
+- Loai played both: "this new swipe mode is by far better than the last one. i want it the main mode".
+- Step 1 (done): the main link (index.html) opens Swipe & Chain. The tap-to-place game (Journey, Daily, Endless,
+  hearts, chests) moved untouched to classic.html, linked as "Classic modes", so nothing is lost while we rebuild.
+  swipe.html forwards to the main page so old tester links still work.
+- Next: agree with Loai what of the classic layer comes over to the swipe (daily, levels, home screen, hearts,
+  chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
+  look at the board in a way that aims for or against the player.
+
 ## 2026-12-17: Find the fun first: a Swipe & Chain prototype
 - Loai, after testing: "I don't like the game... the idea is great, but the user experience is not good." His
   answers: most moves feel pointless, too much thinking, nothing satisfying happens, confusing.

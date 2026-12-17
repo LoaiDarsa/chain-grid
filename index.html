@@ -1,11 +1,11 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2a1535">
   <title>Chain Grid</title>
-  <meta name="description" content="A quick, fair merge puzzle. Match three, chain merges, outlast the rock waves, and solve a new daily puzzle every day.">
-  <meta name="theme-color" content="#3b1c4f">
+  <meta name="description" content="A quick, fair merge puzzle. Swipe every tile, merge equal numbers, and set off chain reactions.">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -15,269 +15,31 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 </head>
-<body>
-  <!-- Home -->
-  <section class="home" id="home" aria-labelledby="homeTitle">
-    <div class="homein">
-      <div class="hometop">
-        <span class="hchip" id="homeHearts" hidden></span>
-        <button class="iconbtn" id="homeMenu" aria-label="Settings"></button>
-      </div>
-      <img class="homeicon" src="/icon.svg" alt="" width="104" height="104">
-      <h1 class="logo" id="homeTitle">Chain Grid</h1>
-      <p class="tag" id="homeTag">Merge three equal numbers. Make the target.</p>
-      <div class="hero" id="hero" aria-hidden="true"></div>
-      <button class="btn pri big" id="playJourney">Play</button>
-      <!-- Dec 17: the Swipe & Chain prototype being tested against this game -->
-      <a class="trynew" href="swipe.html">New: try the Swipe version →</a>
-      <div class="homerow">
-        <button class="modecard" id="playDaily" hidden><span id="dIcon"></span><b id="dTitle">Daily</b><small id="dSub"></small></button>
-        <button class="modecard dark" id="playEndless" hidden></button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Journey map -->
-  <section class="map" id="map" hidden aria-labelledby="mapTitle">
-    <header class="maptop">
-      <button class="iconbtn" id="mapBack" aria-label="Home"></button>
-      <h2 id="mapTitle">Journey</h2>
-      <span class="hchip" id="mapHearts"></span>
-      <span class="mapstars" id="mapStars"></span>
+<body class="sw">
+  <main class="swapp">
+    <header class="swtop">
+      <div class="swbox"><small>Score</small><b id="swScore">0</b></div>
+      <div class="swnext" aria-live="polite"><small>Next</small><span id="swNext" class="swtile small"></span></div>
+      <div class="swbox right"><small>Best</small><b id="swBest">0</b></div>
     </header>
-    <div class="mapchest" id="mapChest" aria-label="Star chest progress"></div>
-    <div class="mapworlds" id="mapWorlds"></div>
-  </section>
-
-  <!-- Game -->
-  <main class="stage">
-    <section class="console" id="console" aria-label="Game board" data-phase="calm">
-      <div class="hud">
-        <button class="iconbtn" id="pauseBtn" aria-label="Pause menu"></button>
-        <div class="scorebox"><small id="scoreLab">Score</small><b id="score">0</b><span class="combo" id="combo" hidden></span></div>
-        <div class="slot" id="nowSlot"><small>Now</small><div id="cur" class="tile tnow"></div></div>
-        <div class="slot" id="nextSlot"><small>Next</small><div id="nxt" class="tile tnext"></div></div>
-        <div class="r"><small id="bestLab">Best</small><b id="best">0</b></div>
+    <p class="swgoal" id="swGoal"></p>
+    <div class="swboard" id="swBoard" role="application" aria-label="Board. Swipe or use the arrow keys.">
+      <canvas class="swfx" id="swFx"></canvas>
+    </div>
+    <p class="swhelp" id="swHelp">Swipe to slide every tile. Two equal numbers merge into the next one. A fresh merge next to an equal number <b>chains</b>! The next tile peeks in at the edge where it will enter.</p>
+    <nav class="swfoot">
+      <button id="swRestart" type="button">New game</button>
+      <button id="swMute" type="button" aria-pressed="false">Sound on</button>
+      <a href="classic.html">Classic modes</a>
+    </nav>
+    <div class="swover" id="swOver" hidden>
+      <div class="swcard">
+        <h2 id="swOverTitle">No more moves</h2>
+        <p id="swOverText"></p>
+        <button id="swAgain" type="button" class="swplay">Play again</button>
       </div>
-
-      <!-- Endless: pacing strip -->
-      <div class="pace" id="pace">
-        <span class="phase" id="phase"></span>
-        <div class="bar" aria-hidden="true"><i id="phaseBar"></i></div>
-        <span class="chip rockchip" id="rock" hidden></span>
-      </div>
-
-      <!-- Daily puzzle: goal + queue -->
-      <div class="pgoal" id="pgoal" hidden></div>
-      <div class="queue" id="queue" hidden aria-label="Your tiles, in order"></div>
-
-      <p class="guidetip" id="guideTip" hidden aria-live="polite"></p>
-      <div class="boardwrap">
-        <div id="board" class="board"></div>
-        <canvas id="fx" aria-hidden="true"></canvas>
-      </div>
-
-      <!-- Endless: tools + Supernova -->
-      <div class="foot" id="foot">
-        <button class="tool" id="hammer" aria-pressed="false"></button>
-        <button class="tool" id="bomb" aria-pressed="false"></button>
-        <button class="tool" id="swap" aria-pressed="false"></button>
-        <button class="nova" id="nova" aria-label="Supernova"><span class="nfill" id="novaFill"></span><span class="nlab" id="novaLab"></span></button>
-      </div>
-      <!-- Daily puzzle: controls -->
-      <div class="foot pfoot" id="pfoot" hidden>
-        <button class="pbtn" id="pRestart"></button>
-        <button class="pbtn" id="pHint"></button>
-      </div>
-      <p class="lab" id="label" aria-live="polite"></p>
-
-      <div id="toast" class="toast" aria-live="polite"></div>
-      <div id="banner" class="banner" aria-live="polite"></div>
-      <div id="pbanner" class="banner slim" aria-live="polite"></div>
-    </section>
+    </div>
   </main>
-
-  <!-- Pause menu -->
-  <div class="overlay" id="pause" hidden>
-    <div class="modal pausemodal" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2 id="pauseTitle">Paused</h2>
-      <div class="perks" id="perkList"></div>
-      <button class="btn pri" id="resume">Resume</button>
-      <div class="row">
-        <button class="btn sec" id="restart">Restart</button>
-        <button class="btn sec" id="pauseHome">Home</button>
-      </div>
-      <div class="row">
-        <button class="btn sec" id="pauseHow">How to play</button>
-        <button class="btn sec" id="mute" aria-pressed="false">Sound on</button>
-      </div>
-      <div class="row">
-        <button class="btn sec" id="music" aria-pressed="false">Music on</button>
-        <button class="btn sec" id="pauseThemes">Tile theme</button>
-      </div>
-      <details class="fold"><summary>Guide: what everything means</summary><ul class="guide" id="guide"></ul></details>
-      <details class="fold"><summary>Fair dealer: how waves and rocks work</summary><div class="sched" id="sched"></div></details>
-    </div>
-  </div>
-
-  <!-- Endless game over -->
-  <div class="overlay" id="over" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="overTitle">
-      <h2 id="overTitle">Board full</h2>
-      <div class="final" id="oScore">0</div>
-      <p class="badge" id="oBadge" hidden></p>
-      <dl class="ostats" id="oStats"></dl>
-      <button class="btn pri" id="oRescue" hidden>Use a tool to keep going</button>
-      <button class="btn pri" id="oUndo">Undo last move (watch ad)</button>
-      <pre id="shareOut"></pre>
-      <button class="btn sec" id="share">Copy result to share</button>
-      <div class="row">
-        <button class="btn sec" id="again">Play again</button>
-        <button class="btn sec" id="overHome">Home</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Daily puzzle result -->
-  <div class="overlay" id="pdone" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pdTitle">
-      <h2 id="pdTitle">Solved!</h2>
-      <div class="bigstars" id="pdStars"></div>
-      <p class="sub" id="pdSub"></p>
-      <p class="badge" id="pdBadge"></p>
-      <div class="pdchest" id="pdChest"></div>
-      <pre id="pdShareOut"></pre>
-      <button class="btn pri" id="pdNext" hidden>Next level</button>
-      <button class="btn pri" id="pdShare">Copy result to share</button>
-      <div class="row">
-        <button class="btn sec" id="pdRetry">Try for fewer moves</button>
-        <button class="btn sec" id="pdEndless">Play Endless</button>
-        <button class="btn sec" id="pdHome">Home</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Level failed -->
-  <div class="overlay" id="pfail" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
-      <h2 id="pfTitle">Out of tiles!</h2>
-      <div class="hearts" id="pfHearts" aria-hidden="true"></div>
-      <p class="badge" id="pfWait"></p>
-      <ul class="goalcard" id="pfGoals"></ul>
-      <p class="sub" id="pfSub"></p>
-      <button class="btn pri" id="pfRetry">Try again</button>
-      <button class="btn pri" id="pfAd" hidden>Watch an ad for a heart</button>
-      <button class="btn sec" id="pfMap">Journey map</button>
-    </div>
-  </div>
-
-  <!-- Are you sure? -->
-  <div class="overlay" id="confirm" hidden>
-    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText">
-      <h2 id="cfTitle"></h2>
-      <p class="sub" id="cfText"></p>
-      <button class="btn sec" id="cfNo">Keep playing</button>
-      <button class="btn pri" id="cfYes"></button>
-    </div>
-  </div>
-
-  <!-- Out of hearts -->
-  <div class="overlay" id="nohearts" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nhTitle">
-      <div class="wiicon" id="nhIcon"></div>
-      <h2 id="nhTitle">Out of hearts</h2>
-      <p class="badge" id="nhClock"></p>
-      <p class="sub">Hearts refill by themselves, one every 20 minutes. Endless and the Daily puzzle are always free.</p>
-      <button class="btn pri" id="nhPlay" hidden>Play the level</button>
-      <button class="btn pri" id="nhAd">Watch an ad for a heart</button>
-      <div class="row">
-        <button class="btn sec" id="nhEndless">Endless</button>
-        <button class="btn sec" id="nhDaily">Daily puzzle</button>
-      </div>
-      <button class="btn sec" id="nhBack">Journey map</button>
-    </div>
-  </div>
-
-  <!-- Star chest -->
-  <div class="overlay" id="chest" hidden>
-    <div class="modal chestmodal" role="dialog" aria-modal="true" aria-labelledby="chTitle">
-      <h2 id="chTitle">Star chest</h2>
-      <div class="chicon" id="chIcon"></div>
-      <ul class="rewards" id="chRewards"></ul>
-      <button class="btn pri" id="chGo">Open it!</button>
-    </div>
-  </div>
-
-  <!-- Tile themes -->
-  <div class="overlay" id="themes" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="thTitle">
-      <h2 id="thTitle">Tile themes</h2>
-      <p class="sub">Unlock new colours from star chests.</p>
-      <div class="themelist" id="thList"></div>
-      <button class="btn sec" id="thClose">Done</button>
-    </div>
-  </div>
-
-  <!-- Home settings: everything that isn't "play" lives here -->
-  <div class="overlay" id="settings" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="stTitle">
-      <h2 id="stTitle">Settings</h2>
-      <div class="collection" id="collection" aria-label="Your tiles"></div>
-      <div class="stlist">
-        <button class="btn sec" id="homeHow">How to play</button>
-        <button class="btn sec" id="homeThemes">Tile themes</button>
-        <div class="row">
-          <button class="btn sec" id="homeSound" aria-pressed="false">Sound on</button>
-          <button class="btn sec" id="homeMusic" aria-pressed="false">Music on</button>
-        </div>
-      </div>
-      <p class="note">Early build. Ads are placeholders showing where an optional rewarded video will go.</p>
-      <button class="btn pri" id="stClose">Done</button>
-    </div>
-  </div>
-
-  <!-- New world -->
-  <div class="overlay" id="worldIntro" hidden>
-    <div class="modal worldmodal" role="dialog" aria-modal="true" aria-labelledby="wiTitle">
-      <div class="wiicon" id="wiIcon"></div>
-      <p class="step" id="wiStep">World 1</p>
-      <h2 id="wiTitle"></h2>
-      <p class="sub" id="wiText"></p>
-      <ul class="goalcard" id="wiGoals"></ul>
-      <p class="wipar" id="wiPar"></p>
-      <p class="witip" id="wiTip"></p>
-      <button class="btn pri" id="wiGo">Play</button>
-    </div>
-  </div>
-
-  <!-- Perk choice -->
-  <div class="overlay" id="perk" hidden>
-    <div class="modal perkmodal" role="dialog" aria-modal="true" aria-labelledby="perkTitle">
-      <p class="step" id="perkSize">The board grew</p>
-      <h2 id="perkTitle">Pick a perk</h2>
-      <div class="perkcards" id="perkCards"></div>
-    </div>
-  </div>
-
-  <!-- Ad placeholder -->
-  <div class="overlay" id="ad" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-label="Ad placeholder">
-      <div class="adbox">Ad placeholder<br>A rewarded video would play here<b id="adCount">3</b></div>
-      <p class="sub" id="adWhy">Your reward unlocks when the countdown ends.</p>
-    </div>
-  </div>
-
-  <!-- How to play -->
-  <div class="overlay" id="how" hidden>
-    <div class="modal how" role="dialog" aria-modal="true" aria-labelledby="howTitle">
-      <p class="step" id="howStep">1 of 5</p>
-      <h2 id="howTitle"></h2>
-      <div class="demo" id="howDemo"></div>
-      <p class="sub" id="howText"></p>
-      <button class="btn pri" id="howNext">Next</button>
-    </div>
-  </div>
-
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module" src="/src/swipe-main.ts"></script>
 </body>
 </html>

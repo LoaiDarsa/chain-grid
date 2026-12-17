@@ -47,9 +47,12 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   (Restart, Home, How to play, Sound, Guide, fair-dealer schedule). Tutorial = before/after mini boards.
 - Keep it simple: Loai found trophies/double streaks confusing. Every helper has one icon (`src/ui/icons.ts`) used
   everywhere. Add new UI only when it earns its space.
-- Prototype under test (Dec 17): **Swipe & Chain** at `/chain-grid/swipe.html` (`src/engine/swipe.ts`,
-  `src/swipe-main.ts`): swipe-merge pairs + chain reactions on 4×4. Loai found the tap-to-place game not fun;
-  if testers prefer the swipe, the game gets rebuilt around it (see DECISIONS.md 2026-12-17).
+- **MAIN GAME since Dec 17: Swipe & Chain** (`index.html`, `src/engine/swipe.ts`, `src/swipe-main.ts`): 4×4, every
+  swipe slides all tiles, equal pairs merge to v+1, a fresh merge next to an equal number chains; fair shuffled bag
+  (six 1s, four 2s, two 3s), next tile shown, it enters by a fixed rule (opposite edge, square nearest the middle)
+  and peeks in at each edge beside that square. Loai: "by far better" than tap-to-place.
+  The tap-to-place game above (Journey, Daily, Endless, hearts, chests) now lives at `classic.html` ("Classic modes")
+  until it is rebuilt around the swipe; `swipe.html` only forwards to `./`. See DECISIONS.md 2026-12-17.
 - Hook: **Daily puzzle** (same puzzle for everyone, seeded by local date) + Wordle-style share text with stars.
 - Money: **rewarded ads** (player's choice: Endless undo, puzzle hint), later capped interstitials and "remove ads".
 - Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad value),

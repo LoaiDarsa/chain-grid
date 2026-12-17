@@ -1,5 +1,5 @@
 /**
- * Swipe & Chain prototype page (swipe.html): the "find the fun" test of a new core move (Dec 17).
+ * Swipe & Chain, the main game (index.html) since Dec 17, when Loai picked it over tap-to-place.
  * Separate from the main game so both can be played side by side.
  */
 import "./swipe.css";
