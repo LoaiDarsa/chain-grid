@@ -243,7 +243,7 @@ function showGame() {
 
 function playFree(fresh = false) {
   mode = "free";
-  if (fresh || !freeRun.seed) freeRun = { seed: randomSeed() || 1, dirs: [] };
+  if (fresh || !freeRun.seed) freeRun = { seed: randomSeed() >>> 0 || 1, dirs: [] };
   state = newSwipeGame(freeRun.seed);
   for (const d of freeRun.dirs) {
     const r = swipe(state, d);
@@ -251,7 +251,7 @@ function playFree(fresh = false) {
     state = r.state;
   }
   if (state.over) {
-    freeRun = { seed: randomSeed() || 1, dirs: [] };
+    freeRun = { seed: randomSeed() >>> 0 || 1, dirs: [] };
     state = newSwipeGame(freeRun.seed);
   }
   save("cg-swipe-free", freeRun);

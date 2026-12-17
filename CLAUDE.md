@@ -45,8 +45,11 @@ the same day and lives only in git history before commit "Remove the classic tap
   (`src/engine/verify.ts`, copied into the function at deploy) and stores the real score. Daily: first finished try
   only, day must be open in some time zone. Public: nickname + scores only. Runs queue offline (localStorage).
   "Save my account" (Google / email) is the next step and needs Loai's setup in Supabase.
-  Loai's Supabase project is named in `online.config.json` (URL + publishable key, both public by design); while it
-  is empty the Leaderboards link stays hidden and the server deploy job skips.
+  Loai's Supabase project: ref zybndkyumrxhpyxwlrvo (org "Chain Grid", eu-west-1), named in `online.config.json`
+  (URL + publishable key, both public by design). Claude manages it through the Supabase connector (apply_migration,
+  deploy_edge_function "game" with verify_jwt false and files index.ts + engine/*.ts). The GitHub "server" job is a
+  second route that runs only if a SUPABASE_ACCESS_TOKEN secret exists. The workspace can't reach supabase.co:
+  test online features in a browser.
 - Next after online: extras like undo, studied first with bots. Loai dropped levels/Journey, hearts and chests for now.
 - Keep it simple: Loai found trophies/double streaks confusing. Add new UI only when it earns its space.
 - Not original as a mechanic (2048-style swipe-merge, Threes; merge games everywhere). Our edge is the chain twist,
@@ -73,7 +76,7 @@ src/main.ts   screens, animations, input (swipe / arrows / WASD), saved runs (lo
 src/online.ts guest sign-in, nickname, sending runs (queued), leaderboards; loads @supabase/supabase-js lazily
 supabase/     migrations/*.sql (tables, RLS, leaderboard()), functions/game (server function), config.toml
               Deployed by the "server" job in .github/workflows/deploy.yml with the SUPABASE_ACCESS_TOKEN secret
-              (Loai's; never in chat or the repo). scripts/sync-server-engine.mjs copies the engine into functions/_shared (committed; a test checks it matches).
+              (Loai's; never in chat or the repo). scripts/sync-server-engine.mjs copies the engine into functions/game/engine (committed; a test checks it matches).
 src/styles.css
 scripts/      swipe-sim.ts (bots play many games per rule set)
 tests/        Vitest unit tests for the engine

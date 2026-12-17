@@ -3,11 +3,11 @@
  *  - "me":        the signed-in player's nickname, if any
  *  - "nickname":  set or change the nickname (checked against the same rules as the game)
  *  - "submit":    a finished run; the server replays its swipes with the game's own engine and stores what it finds
- * The engine files are copied into ../_shared/engine by scripts/sync-server-engine.mjs before each deploy.
+ * The engine files are copied into ./engine by scripts/sync-server-engine.mjs before each deploy.
  * Deployed with --no-verify-jwt: this function checks the player's token itself (auth.getUser).
  */
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { checkDaily, checkFree, cleanNickname, isoWeek, openDailies } from "../_shared/engine/verify.ts";
+import { checkDaily, checkFree, cleanNickname, isoWeek, openDailies } from "./engine/verify.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",

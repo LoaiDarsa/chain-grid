@@ -70,7 +70,8 @@ export async function setNickname(name: string): Promise<string> {
 
 export type Run = { mode: "daily"; day: number; swipes: string } | { mode: "free"; seed: number; swipes: string };
 export const dailyRun = (day: number, dirs: readonly Dir[]): Run => ({ mode: "daily", day, swipes: encodeSwipes(dirs) });
-export const freeRun = (seed: number, dirs: readonly Dir[]): Run => ({ mode: "free", seed, swipes: encodeSwipes(dirs) });
+// Seeds are stored as unsigned 32-bit numbers (the engine reads them that way too), never 0 or negative.
+export const freeRun = (seed: number, dirs: readonly Dir[]): Run => ({ mode: "free", seed: seed >>> 0 || 1, swipes: encodeSwipes(dirs) });
 
 function queue(): Run[] {
   try {
