@@ -1,5 +1,5 @@
 /**
- * Online: guest accounts, nicknames, leaderboards (Supabase, Dec 17).
+ * Online: guest accounts, nicknames, Daily leaderboards (Supabase, Dec 17). The free game has no public board.
  *  - Nothing goes online until the player picks a nickname. Then the game signs them in as a guest (no email).
  *  - Finished runs are sent as their swipes; the server replays them to get the real score. Runs wait in a queue
  *    (localStorage) when offline and are sent later.
@@ -146,19 +146,19 @@ export function flush(): Promise<void> {
 }
 
 export type Board = "daily" | "week" | "all";
+/** Every board is about the Daily (Loai, Dec 17): today's score, this week's total, all-time total. */
 export interface Row {
   rank: number;
   nickname: string;
   score: number;
-  stars: number | null;
-  top: number;
-  best_chain: number;
+  stars: number;
+  played: number;
   is_me: boolean;
 }
-export async function leaderboard(board: Board, day?: number): Promise<Row[]> {
+export async function leaderboard(board: Board, day: number): Promise<Row[]> {
   const sb = await client();
   if (savedNickname()) await ensureSession().catch(() => undefined);
-  const { data, error } = await sb.rpc("leaderboard", { board, p_day: day ?? null, p_limit: 50 });
+  const { data, error } = await sb.rpc("leaderboard", { board, p_day: day, p_limit: 50 });
   if (error) throw new Error("Could not load the leaderboard. Check your internet and try again.");
   return (data ?? []) as Row[];
 }

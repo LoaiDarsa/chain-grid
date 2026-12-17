@@ -39,8 +39,9 @@ the same day and lives only in git history before commit "Remove the classic tap
 - Hook: the Daily + Wordle-style share text. Money: rewarded ads later (player's choice), then capped interstitials and
   "remove ads". Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad
   value), honesty is our selling point.
-- **Online (Dec 17, Loai chose Supabase, guest + optional saved account, boards: today's Daily / free game this week /
-  free game all time).** Nothing goes online until a player picks a nickname; then a guest (anonymous) account is
+- **Online (Dec 17, Loai chose Supabase, guest + optional saved account). Boards are all about the Daily (Loai, 23:13:
+  mixing Daily and free-game boards confused): Today = today's Daily score, This week = total of the week's Dailies
+  (Mon–Sun of the player's Daily day), All time = total of every Daily. Free game: personal best only, no board.** Nothing goes online until a player picks a nickname; then a guest (anonymous) account is
   made. Finished runs are sent as seed/day + swipes; the server function replays them with the game's own engine
   (`src/engine/verify.ts`, copied into the function at deploy) and stores the real score. Daily: first finished try
   only, day must be open in some time zone. Public: nickname + scores only. Runs queue offline (localStorage).

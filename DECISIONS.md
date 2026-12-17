@@ -11,6 +11,14 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-17 (23:15): Every leaderboard is about the Daily
+- Loai: "today's daily is diff from weekly leaderboard and all time. this will mess with the users" (the tabs ranked
+  the Daily on one tab and the free game on the others).
+- He chose: Today = today's Daily score; This week = total of the week's Dailies; All time = total of all Dailies.
+  Everyone plays the same games, so the comparison is fair, and totals reward coming back every day.
+- Free game: personal best only (no public board). It stops sending runs; free runs already stored stay hidden.
+- Also fixed: a Daily finished before picking a nickname is now sent once the player has one.
+
 ## 2026-12-17 (night): Sign-in and leaderboards on Supabase
 - Loai chose Supabase (over Firebase, whose server code needs the paid Blaze plan, and CrazyGames' own leaderboard,
   which is invite-only, one weekly board, CrazyGames site only). PlayFab was ruled out: its free tier dropped to

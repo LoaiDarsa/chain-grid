@@ -133,4 +133,5 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
 .swrank { width: 3ch; font-weight: 800; opacity: .7; }
 .swname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swranks .swstars { font-size: 13px; }
+.swplayed { font-size: 12px; font-weight: 700; opacity: .6; white-space: nowrap; }
 .swpts { font: 600 16px/1 Fredoka, sans-serif; }

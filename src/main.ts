@@ -26,7 +26,7 @@ import { tileColor } from "./ui/tiles";
 import { blip, boom, chime, fanfare, Particles, setMuted, sleep, thud, vibrate } from "./ui/effects";
 import { icon } from "./ui/icons";
 import { track } from "./ui/analytics";
-import { dailyRun, flush, freeRun as freeRunOf, leaderboard, onlineReady, savedNickname, setNickname, submit, type Board, type Run } from "./online";
+import { dailyRun, flush, leaderboard, onlineReady, savedNickname, setNickname, submit, type Board, type Run } from "./online";
 
 const $ = (id: string) => document.getElementById(id)!;
 const board = $("swBoard");
@@ -414,8 +414,6 @@ async function gameOver() {
   best = { score: Math.max(best.score, state.score), top: Math.max(best.top, state.top), games: best.games + 1 };
   save("cg-swipe-best", best);
   track({ name: "game_over", mode: "free", score: state.score, swipes: state.moves, top: state.top });
-  lastFinished = freeRunOf(freeRun.seed, freeRun.dirs);
-  void submit(lastFinished);
   freeRun = { seed: 0, dirs: [] };
   save("cg-swipe-free", freeRun);
   await sleep(500);
@@ -424,7 +422,6 @@ async function gameOver() {
   else thud();
   card(newBest ? "New best score!" : "No more moves", `<p>Score <b>${fmt(state.score)}</b> · biggest tile ${chip(state.top)} · ${state.moves} swipes</p>`, [
     { label: "Play again", primary: true, onClick: () => playFree(true) },
-    ...boardButton("week"),
     { label: "Home", onClick: () => goHome() },
   ]);
   busy = false;
@@ -602,7 +599,7 @@ function askNickname(then: () => void, back: () => void) {
   });
 }
 
-const BOARD_TABS: [Board, string][] = [["daily", "Today's Daily"], ["week", "This week"], ["all", "All time"]];
+const BOARD_TABS: [Board, string][] = [["daily", "Today"], ["week", "This week"], ["all", "All time"]];
 async function showBoards(tab: Board, back: (() => void) | null = boardsBack) {
   boardsBack = back;
   const leave = () => (boardsBack ? boardsBack() : closeCard());
@@ -612,7 +609,7 @@ async function showBoards(tab: Board, back: (() => void) | null = boardsBack) {
     `<div class="swtabs" role="tablist">${BOARD_TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join("")}</div>
      <p class="swfine" id="swBoardNote"></p>
      <ol class="swranks" id="swRanks"><li class="swloading">Loading…</li></ol>
-     <p class="swfine">${nick ? "You play as <b id=\"swMe\"></b>." : "Pick a nickname to put your scores here."} Scores are checked by replaying every swipe.</p>`,
+     <p class="swfine">${nick ? "You play as <b id=\"swMe\"></b>." : "Pick a nickname to put your Daily scores here."} Scores are checked by replaying every swipe.</p>`,
     [
       nick
         ? { label: "Change nickname", onClick: () => askNickname(() => showBoards(tab), () => showBoards(tab)) }
@@ -624,17 +621,21 @@ async function showBoards(tab: Board, back: (() => void) | null = boardsBack) {
   $("swOverBody").querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => b.addEventListener("click", () => showBoards(b.dataset.tab as Board)));
   const today = dailyNumber(new Date());
   $("swBoardNote").textContent =
-    tab === "daily" ? `Daily #${today}: everyone's first try.` : tab === "week" ? "Free game, best score per player. Resets every Monday." : "Free game, best score per player, ever.";
+    tab === "daily"
+      ? `Daily #${today}: everyone plays the same game, first try counts.`
+      : tab === "week"
+        ? "This week's Dailies (Monday to Sunday), added up. Play every day to climb."
+        : "Every Daily you've played, added up.";
   const list = $("swRanks");
   try {
     if (nick) await sendFinishedDailies().then(flush);
-    const rows = await leaderboard(tab, tab === "daily" ? today : undefined);
+    const rows = await leaderboard(tab, today);
     if ($("swRanks") !== list) return; // the player moved on
     list.replaceChildren();
     if (!rows.length) {
       const li = document.createElement("li");
       li.className = "swloading";
-      li.textContent = tab === "daily" ? "Nobody has finished today's Daily yet. Be the first!" : "No scores yet. Be the first!";
+      li.textContent = tab === "daily" ? "Nobody has finished today's Daily yet. Be the first!" : "No Dailies played yet. Be the first!";
       list.append(li);
     }
     for (const r of rows) {
@@ -650,13 +651,15 @@ async function showBoards(tab: Board, back: (() => void) | null = boardsBack) {
       score.className = "swpts";
       score.textContent = fmt(r.score);
       li.append(rank, name);
-      if (r.stars != null) {
-        const st = document.createElement("span");
-        st.className = "swstars";
-        st.textContent = "★".repeat(r.stars);
-        li.append(st);
+      const extra = document.createElement("span");
+      if (tab === "daily") {
+        extra.className = "swstars";
+        extra.textContent = "★".repeat(Number(r.stars));
+      } else {
+        extra.className = "swplayed";
+        extra.textContent = `${r.played} ${Number(r.played) === 1 ? "Daily" : "Dailies"}`;
       }
-      li.append(score);
+      li.append(extra, score);
       list.append(li);
     }
   } catch (e) {
