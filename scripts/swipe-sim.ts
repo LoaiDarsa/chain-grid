@@ -1,7 +1,7 @@
 /**
  * Swipe & Chain balance check: a casual bot plays many games per rule set.
  * Reports game length (swipes), how often a swipe merges or chains, and the biggest tile reached.
- * Run: npx tsx scripts/swipe-sim.ts
+ * Run: npm run sim
  */
 import { nextRandom } from "../src/engine/rng";
 import { DIRS, newSwipeGame, swipe, type SwipeRules, type SwipeState } from "../src/engine/swipe";

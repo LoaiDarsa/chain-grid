@@ -12,7 +12,7 @@ const picture = (s: SwipeState) => {
   return Array.from({ length: n }, (_, r) => s.cells.slice(r * n, r * n + n).map((c) => (c ? String(c.v) : ".")).join(""));
 };
 
-describe("swipe & chain (prototype)", () => {
+describe("swipe & chain", () => {
   it("tiles slide as far as they can; two equal tiles merge into the next number, once per swipe", () => {
     const r = swipe(stateOf(["11..", "2.2.", "1111", "...."], 1, false), "left")!;
     // row 0: 1+1 → 2; row 1: 2 . 2 → 3; row 2: 1111 → 2 2 (each tile merges once); the new tile enters on the right
@@ -71,5 +71,58 @@ describe("swipe & chain (prototype)", () => {
     const almost = stateOf(["1212", "2121", "1212", "212."], 1);
     const r = swipe(almost, "right")!;
     expect(r.state.over).toBe(DIRS.every((d) => !canSwipe(r.state, d)));
+  });
+});
+
+describe("fair dealer (no rigging)", () => {
+  /** The tiles dealt, in order, while playing with a given style. */
+  function dealt(seed: number, pick: (s: SwipeState, k: number) => (typeof DIRS)[number] | undefined, swipes = 120) {
+    let s = newSwipeGame(seed);
+    const out = [s.next];
+    for (let k = 0; k < swipes && !s.over; k++) {
+      const d = pick(s, k);
+      if (!d) break;
+      const r = swipe(s, d)!;
+      out.push(r.state.next);
+      s = r.state;
+    }
+    return { out, score: s.score, cells: s.cells.map((c) => c?.v ?? 0).join("") };
+  }
+  const first = (s: SwipeState) => DIRS.find((d) => canSwipe(s, d));
+  const rotate = (s: SwipeState, k: number) => DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d));
+  const greedy = (s: SwipeState) => {
+    let best = -1, pick: (typeof DIRS)[number] | undefined;
+    for (const d of DIRS) {
+      const r = swipe(s, d);
+      if (r && r.points > best) [best, pick] = [r.points, d];
+    }
+    return pick;
+  };
+
+  it("the tiles you get depend only on the seed, never on the board, the score or how you play", () => {
+    for (const seed of [1, 42, 20261217]) {
+      const a = dealt(seed, first), b = dealt(seed, rotate), c = dealt(seed, greedy);
+      // the games really did differ...
+      expect(new Set([a.cells, b.cells, c.cells]).size).toBeGreaterThan(1);
+      // ...yet every player was dealt the same tiles in the same order, for as long as each game lasted
+      const len = Math.min(a.out.length, b.out.length, c.out.length);
+      expect(b.out.slice(0, len)).toEqual(a.out.slice(0, len));
+      expect(c.out.slice(0, len)).toEqual(a.out.slice(0, len));
+    }
+  });
+
+  it("every bag holds exactly the published tiles (six 1s, four 2s, two 3s)", () => {
+    const { out } = dealt(7, rotate, 400);
+    const bags = Math.floor((out.length + 3) / 12) - 1; // the 3 start tiles come from the first bag
+    for (let b = 1; b <= bags; b++) {
+      const bag = out.slice(b * 12 - 3, b * 12 + 9);
+      if (bag.length < 12) break;
+      expect([1, 2, 3].map((v) => bag.filter((x) => x === v).length)).toEqual(SWIPE_RULES.bag);
+    }
+  });
+
+  it("the seeded random numbers repeat exactly for the same seed", () => {
+    expect(newSwipeGame(99)).toEqual(newSwipeGame(99));
+    expect(newSwipeGame(99)).not.toEqual(newSwipeGame(100));
   });
 });

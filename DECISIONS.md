@@ -11,6 +11,16 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-17 (late): The tap-to-place game is removed
+- Loai: "clean up". Deleted the classic page and everything only it used: its UI, engine (board, dealer/waves,
+  rocks, perks, tools, Journey and its 200 levels, hearts, chests, the puzzle Daily, share), the C level builder,
+  the old simulators and tests, and the old control panel. All of it stays in git history.
+- Kept: the seeded RNG, the swipe engine and Daily, effects, icons, analytics (events now match the swipe game),
+  the ad interface and the music module (for later), and the tile colours (moved to src/ui/tiles.ts).
+- The "no rigging" guarantee moved to the swipe dealer: three different play styles on the same seed must be dealt
+  the same tiles in the same order, and every bag must hold exactly six 1s, four 2s and two 3s.
+- The game's files got their plain names: src/main.ts and src/styles.css.
+
 ## 2026-12-17 (night): Home + Daily for the swipe; the classic game goes
 - Loai chose what comes over: Home screen and Daily only (not Journey levels, not hearts/chests); Daily first;
   the old tap-to-place game is removed soon.

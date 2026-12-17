@@ -1,7 +1,7 @@
 {
   "name": "Chain Grid",
   "short_name": "Chain Grid",
-  "description": "A quick, fair merge puzzle: match 3, chain merges, outlast the rocks, solve the daily puzzle.",
+  "description": "A quick, fair merge puzzle: swipe every tile, merge equal numbers, set off chain reactions, play the Daily.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,16 +1,15 @@
 {
   "name": "chain-grid",
   "version": "0.1.0",
-  "description": "A fair, quick merge puzzle game with a daily challenge",
+  "description": "Chain Grid: a fair, quick swipe-and-merge puzzle with chain reactions and a daily challenge",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run",
-    "sim": "vite-node scripts/simulate.ts",
-    "levels": "vite-node scripts/build-levels.ts",
-    "difficulty": "vite-node scripts/difficulty.ts"
+    "sim": "vite-node scripts/swipe-sim.ts",
+    "dashboard": "vite-node tools/dashboard/build-data.ts"
   },
   "repository": {
     "type": "git",
