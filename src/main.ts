@@ -544,6 +544,17 @@ function howTo() {
 let lastFinished: Run | null = null; // the run just finished, sent once the player picks a nickname
 let boardsBack: (() => void) | null = null; // where "Back" goes from the leaderboards
 
+/** Sends finished Dailies the server doesn't have yet (e.g. played before picking a nickname). Today's and yesterday's
+ * only: older ones are closed in every time zone. */
+async function sendFinishedDailies() {
+  if (!onlineReady || !savedNickname()) return;
+  const today = dailyNumber(new Date());
+  for (const day of [today - 1, today]) {
+    const rec = daily[String(day)];
+    if (rec?.done && rec.dirs.length) await submit(dailyRun(day, rec.dirs));
+  }
+}
+
 /** A result card's leaderboard button: "Leaderboard" once you have a nickname, "Join the leaderboard" before. */
 function boardButton(tab: Board): Btn[] {
   if (!onlineReady) return [];
@@ -570,6 +581,7 @@ function askNickname(then: () => void, back: () => void) {
           try {
             await setNickname(input.value);
             if (lastFinished) await submit(lastFinished);
+            await sendFinishedDailies();
             then();
           } catch (e) {
             $("swNickErr").textContent = (e as Error).message;
@@ -615,7 +627,7 @@ async function showBoards(tab: Board, back: (() => void) | null = boardsBack) {
     tab === "daily" ? `Daily #${today}: everyone's first try.` : tab === "week" ? "Free game, best score per player. Resets every Monday." : "Free game, best score per player, ever.";
   const list = $("swRanks");
   try {
-    if (nick) await flush();
+    if (nick) await sendFinishedDailies().then(flush);
     const rows = await leaderboard(tab, tab === "daily" ? today : undefined);
     if ($("swRanks") !== list) return; // the player moved on
     list.replaceChildren();
@@ -749,6 +761,6 @@ addEventListener("keydown", (e) => {
 
 setSound(muted);
 goHome();
-void flush(); // send any finished runs that waited for a connection
+void sendFinishedDailies().then(flush); // send finished runs that waited for a connection or a nickname
 // for tests: is any swipe possible?
 (window as unknown as { swCanMove: () => boolean }).swCanMove = () => DIRS.some((d) => canSwipe(state, d));

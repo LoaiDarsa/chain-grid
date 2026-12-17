@@ -23,6 +23,7 @@ function client(): Promise<SupabaseClient> {
 
 const NICK_KEY = "cg-nick";
 const QUEUE_KEY = "cg-pending";
+const SENT_KEY = "cg-sent"; // runs the server already has (so a finished Daily is sent once, not on every visit)
 export const savedNickname = (): string | null => {
   try {
     return localStorage.getItem(NICK_KEY);
@@ -89,9 +90,26 @@ function saveQueue(q: Run[]) {
 }
 const same = (a: Run, b: Run) => a.mode === b.mode && a.swipes === b.swipes && (a.mode === "daily" ? a.day === (b as typeof a).day : a.seed === (b as typeof a).seed);
 
+const runKey = (r: Run) => (r.mode === "daily" ? `d${r.day}` : `f${r.seed}`);
+function sentKeys(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(SENT_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+function markSent(r: Run) {
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify([...sentKeys().filter((k) => k !== runKey(r)), runKey(r)].slice(-200)));
+  } catch {
+    /* at worst it is sent again; the server keeps the first one */
+  }
+}
+export const alreadySent = (r: Run) => sentKeys().includes(runKey(r));
+
 /** Queue a finished run and try to send everything waiting. Only for players with a nickname. */
 export async function submit(run: Run): Promise<void> {
-  if (!onlineReady || !savedNickname()) return;
+  if (!onlineReady || !savedNickname() || alreadySent(run)) return;
   const q = queue();
   if (!q.some((r) => same(r, run))) saveQueue([...q, run]);
   await flush();
@@ -106,11 +124,15 @@ export function flush(): Promise<void> {
       for (const run of queue()) {
         try {
           await call({ action: "submit", ...run });
+          markSent(run);
           saveQueue(queue().filter((r) => !same(r, run)));
         } catch (e) {
           const msg = String((e as Error).message);
           // the server refused this run for good (closed Daily, broken run): drop it; else keep it for later
-          if (/refused|closed|unknown/.test(msg)) saveQueue(queue().filter((r) => !same(r, run)));
+          if (/refused|closed|unknown/.test(msg)) {
+            markSent(run);
+            saveQueue(queue().filter((r) => !same(r, run)));
+          }
           else break;
         }
       }
