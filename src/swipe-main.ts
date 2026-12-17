@@ -84,12 +84,52 @@ function drawWells() {
   }
 }
 
+// ---- where the next tile will enter: a small copy peeks in beside that square, one for each way you can swipe ----
+const OPPOSITE: Record<Dir, Dir> = { left: "right", right: "left", up: "down", down: "up" };
+const peeks = new Map<Dir, HTMLDivElement>();
+function updatePeeks() {
+  const n = N(), c = cellPct();
+  for (const d of DIRS) {
+    let el = peeks.get(d);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = `swpeek from-${OPPOSITE[d]}`;
+      el.setAttribute("aria-hidden", "true");
+      board.append(el);
+      peeks.set(d, el);
+    }
+    const r = state.over ? null : swipe(state, d);
+    if (!r || r.spawn.at < 0) {
+      el.hidden = true;
+      continue;
+    }
+    el.hidden = false;
+    paint(el, state.next);
+    const at = r.spawn.at, row = Math.floor(at / n), col = at % n;
+    const mid = (k: number) => GAP + k * (c + GAP) + c / 2;
+    // the edge the tile comes in from is the one you swipe away from
+    if (d === "left") Object.assign(el.style, { left: "100%", top: `${mid(row)}%` });
+    else if (d === "right") Object.assign(el.style, { left: "0%", top: `${mid(row)}%` });
+    else if (d === "up") Object.assign(el.style, { left: `${mid(col)}%`, top: "100%" });
+    else Object.assign(el.style, { left: `${mid(col)}%`, top: "0%" });
+  }
+  aim(null);
+}
+/** While dragging: light up the peek for that direction, fade the others. */
+function aim(d: Dir | null) {
+  peeks.forEach((el, k) => {
+    el.classList.toggle("aim", d === k);
+    el.classList.toggle("dim", d !== null && d !== k);
+  });
+}
+
 function hud() {
   $("swScore").textContent = String(state.score);
   $("swBest").textContent = String(Math.max(best.score, state.score));
   const nx = $("swNext");
   paint(nx, state.next);
   restart(nx, "pop");
+  updatePeeks();
   const goal = state.top + 1;
   $("swGoal").innerHTML = `Biggest tile <span class="swchip" style="background:${tileColor(state.top)}">${state.top}</span> · can you make a <span class="swchip goal" style="background:${tileColor(goal)}">${goal}</span>?`;
 }
@@ -109,6 +149,10 @@ function newGame() {
 
 async function play(r: SwipeResult, dir: Dir) {
   busy = true;
+  peeks.forEach((el, k) => {
+    el.classList.toggle("go", k === dir);
+    if (k !== dir) el.hidden = true;
+  });
   const before = state.top;
   state = r.state;
   // 1. everything slides
@@ -165,7 +209,7 @@ async function play(r: SwipeResult, dir: Dir) {
   // 4. the new tile enters from the edge you swiped away from
   if (r.spawn.at >= 0) {
     const el = makeTile(r.spawn.id, r.spawn.v, r.spawn.at);
-    el.classList.add(`enter-${dir}`);
+    el.classList.add(`enter-from-${OPPOSITE[dir]}`);
   } else thud();
   if (r.points) countUp(r.points);
   hud();
@@ -242,6 +286,12 @@ let start: { x: number; y: number } | null = null;
 addEventListener("pointerdown", (e) => {
   if ((e.target as HTMLElement).closest("button, a")) return;
   start = { x: e.clientX, y: e.clientY };
+});
+addEventListener("pointermove", (e) => {
+  if (!start || busy) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 14) return aim(null);
+  aim(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
 });
 addEventListener("pointerup", (e) => {
   if (!start) return;

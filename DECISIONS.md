@@ -14,6 +14,9 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
     two 3s); the new tile enters on the edge you swiped away from, nearest its middle (fixed rule, never aimed).
   - 4×4 chosen by simulation: ~160 swipes a game (2-3 min), half the swipes merge, a chain every 4th swipe
     (no chains: ~100 swipes, never a chain; 5×5: 600-1000+ swipes, far too long).
+- Loai: show on the board where the next tile will come in. Since it depends on the swipe, a small copy of the
+  next tile peeks in at each edge beside the exact square it enters on that swipe; while dragging, that one grows
+  and the others fade; the tile then slides in from there.
 - Next: Loai and testers play swipe.html against the current game; if it wins, rebuild the game around it and
   keep the fair dealer, Daily, hearts, dashboard and level builder.
 
