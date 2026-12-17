@@ -51,8 +51,12 @@ A quick (2–4 minute), fair, ad-supported merge puzzle for university students 
   swipe slides all tiles, equal pairs merge to v+1, a fresh merge next to an equal number chains; fair shuffled bag
   (six 1s, four 2s, two 3s), next tile shown, it enters by a fixed rule (opposite edge, square nearest the middle)
   and peeks in at each edge beside that square. Loai: "by far better" than tap-to-place.
-  The tap-to-place game above (Journey, Daily, Endless, hearts, chests) now lives at `classic.html` ("Classic modes")
-  until it is rebuilt around the swipe; `swipe.html` only forwards to `./`. See DECISIONS.md 2026-12-17.
+  Screens: Home (Play = free game, saved and resumable · Daily card · How to play · Sound) → game screen.
+  **Swipe Daily** (`src/engine/swipe-daily.ts`): date-seeded game, same for everyone, 40 swipes, "score as much as you
+  can"; 3 star lines from a fixed bot that sees only what a player sees (Mon–Tue 85% of its score, Wed–Fri 92%,
+  weekend 100%); one counted try, saved as its swipes and resumable; Wordle-style share text.
+  Loai chose (Dec 17): bring over only Home + Daily; Journey, hearts and chests are dropped; the tap-to-place game at
+  `classic.html` (no longer linked) gets removed soon. `swipe.html` only forwards to `./`. See DECISIONS.md 2026-12-17.
 - Hook: **Daily puzzle** (same puzzle for everyone, seeded by local date) + Wordle-style share text with stars.
 - Money: **rewarded ads** (player's choice: Endless undo, puzzle hint), later capped interstitials and "remove ads".
 - Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad value),

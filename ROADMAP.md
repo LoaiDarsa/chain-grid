@@ -32,7 +32,10 @@ Goal metric before spending effort on growth: **D1 retention ≥ 35%**.
 - [ ] Testers play the new start (levels 1-10): do they get it without help? Is it fun?
 - [x] Swipe & Chain prototype (swipe.html) to test a new core move
 - [x] Loai compared the two: Swipe is "by far better" → it is the main game (index.html); old modes at classic.html
-- [ ] Rebuild the rest around the swipe (scope to be agreed with Loai: Daily, levels/Journey, hearts, chests, home screen)
+- [x] Swipe Daily: 40 swipes, same tiles for everyone, 3 star lines from a fixed bot, share text, resumable
+- [x] Home screen for the swipe game (Play, Daily card, how to play, sound)
+- [ ] Remove the classic tap-to-place game (classic.html, main.ts, Journey/levels, hearts, chests, level builder) and
+      move the no-rigging test to the swipe engine; refresh the dashboard for the swipe game
 - [ ] Later: incoming row of rocks on a countdown (Brick Out), "hand of 3" choose-the-order tiles (Block Blast)
 - [ ] Loai playtests the designed levels; next candidates: new world mechanics (frozen tiles, wild tiles, swap levels) for levels 201+, real player attempt data to retune targets
 

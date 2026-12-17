@@ -1,41 +1,80 @@
 /**
- * Swipe & Chain, the main game (index.html) since Dec 17, when Loai picked it over tap-to-place.
- * Separate from the main game so both can be played side by side.
+ * Chain Grid: Swipe & Chain, the main game (index.html) since Dec 17, when Loai picked it over tap-to-place.
+ * Screens: Home (Play, Daily, how to play, sound) → game. Two modes share the board:
+ *  - free: endless play until no swipe moves anything; best score kept.
+ *  - daily: the day's game (same for everyone), DAILY_SWIPES swipes, three star lines, one counted try.
+ * Both runs are saved as their list of swipes and rebuilt by replaying (the engine is deterministic).
  */
 import "./swipe.css";
 import { randomSeed } from "./engine/rng";
 import { canSwipe, DIRS, newSwipeGame, swipe, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
+import {
+  DAILY_SWIPES,
+  TIER_NAMES,
+  chainLength,
+  dailyDone,
+  dailyLines,
+  dailyNumber,
+  dailyStars,
+  dayStreak,
+  replayDaily,
+  shareSwipeDaily,
+  swipesLeft,
+  tierFor,
+} from "./engine/swipe-daily";
 import { tileColor } from "./ui/boardview";
 import { blip, boom, chime, fanfare, Particles, setMuted, sleep, thud, vibrate } from "./ui/effects";
+import { icon } from "./ui/icons";
+import { track } from "./ui/analytics";
 
 const $ = (id: string) => document.getElementById(id)!;
 const board = $("swBoard");
 const fx = new Particles($("swFx") as HTMLCanvasElement);
-const BEST_KEY = "cg-swipe-best";
 const SLIDE_MS = 110;
+const fmt = (n: number) => n.toLocaleString("en-US");
 
+// ---- saved data ----
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private mode: kept for this visit only */
+  }
+}
 type Best = { score: number; top: number; games: number };
-const loadBest = (): Best => {
-  try {
-    return { score: 0, top: 0, games: 0, ...JSON.parse(localStorage.getItem(BEST_KEY) ?? "{}") };
-  } catch {
-    return { score: 0, top: 0, games: 0 };
-  }
-};
-const saveBest = (b: Best) => {
-  try {
-    localStorage.setItem(BEST_KEY, JSON.stringify(b));
-  } catch {
-    /* private mode: best is kept for this visit only */
-  }
-};
+type FreeRun = { seed: number; dirs: Dir[] };
+type DailyRecord = { dirs: Dir[]; done: boolean; score: number; stars: number; top: number; bestChain: number };
+let best = load<Best>("cg-swipe-best", { score: 0, top: 0, games: 0 });
+let freeRun = load<FreeRun>("cg-swipe-free", { seed: 0, dirs: [] });
+const daily = load<Record<string, DailyRecord>>("cg-swipe-daily", {});
+let muted = load<{ on: boolean }>("cg-swipe-muted", { on: false }).on;
 
-let best = loadBest();
+// ---- state ----
+type Mode = "free" | "daily";
+let mode: Mode = "free";
 let state: SwipeState;
 let busy = false;
 let pending: Dir | null = null;
 const tiles = new Map<number, HTMLDivElement>();
-let muted = false;
+// the Daily being played (fixed when it starts, so a run that crosses midnight stays on its day)
+let dDate = new Date();
+let dNum = 0;
+let dLines: [number, number, number] = [0, 0, 0];
+let dBestChain = 1;
+const linesCache = new Map<number, [number, number, number]>();
+const linesFor = (date: Date) => {
+  const k = dailyNumber(date);
+  if (!linesCache.has(k)) linesCache.set(k, dailyLines(date));
+  return linesCache.get(k)!;
+};
 
 // ---- layout: positions as % of the board, so it scales with the screen ----
 const N = () => state.rules.size;
@@ -73,8 +112,12 @@ const restart = (el: HTMLElement, cls: string) => {
   void el.offsetWidth;
   el.classList.add(cls);
 };
+const chip = (v: number, cls = "") => `<span class="swchip ${cls}" style="background:${tileColor(v)}">${v}</span>`;
+const starsText = (n: number) => `<span class="swstars">${"★".repeat(n)}<i>${"★".repeat(3 - n)}</i></span>`;
 
-function drawWells() {
+function drawBoard() {
+  tiles.forEach((el) => el.remove());
+  tiles.clear();
   board.querySelectorAll(".swwell").forEach((w) => w.remove());
   for (let i = 0; i < N() * N(); i++) {
     const w = document.createElement("div");
@@ -82,11 +125,13 @@ function drawWells() {
     place(w, i);
     board.prepend(w);
   }
+  state.cells.forEach((t, at) => t && makeTile(t.id, t.v, at));
 }
 
 // ---- where the next tile will enter: a small copy peeks in beside that square, one for each way you can swipe ----
 const OPPOSITE: Record<Dir, Dir> = { left: "right", right: "left", up: "down", down: "up" };
 const peeks = new Map<Dir, HTMLDivElement>();
+const finished = () => state.over || (mode === "daily" && dailyDone(state));
 function updatePeeks() {
   const n = N(), c = cellPct();
   for (const d of DIRS) {
@@ -98,7 +143,8 @@ function updatePeeks() {
       board.append(el);
       peeks.set(d, el);
     }
-    const r = state.over ? null : swipe(state, d);
+    el.classList.remove("go");
+    const r = finished() ? null : swipe(state, d);
     if (!r || r.spawn.at < 0) {
       el.hidden = true;
       continue;
@@ -123,30 +169,113 @@ function aim(d: Dir | null) {
   });
 }
 
+// ---- HUD ----
 function hud() {
-  $("swScore").textContent = String(state.score);
-  $("swBest").textContent = String(Math.max(best.score, state.score));
+  $("swScore").textContent = fmt(state.score);
   const nx = $("swNext");
   paint(nx, state.next);
   restart(nx, "pop");
   updatePeeks();
-  const goal = state.top + 1;
-  $("swGoal").innerHTML = `Biggest tile <span class="swchip" style="background:${tileColor(state.top)}">${state.top}</span> · can you make a <span class="swchip goal" style="background:${tileColor(goal)}">${goal}</span>?`;
+  if (mode === "free") {
+    $("swRightLabel").textContent = "Best";
+    $("swBest").textContent = fmt(Math.max(best.score, state.score));
+    $("swRightBox").classList.remove("low");
+    $("swBar").hidden = true;
+    const goal = state.top + 1;
+    $("swGoal").innerHTML = `Biggest tile ${chip(state.top)} · can you make a ${chip(goal, "goal")}?`;
+  } else {
+    const left = swipesLeft(state);
+    $("swRightLabel").textContent = "Swipes left";
+    $("swBest").textContent = String(left);
+    $("swRightBox").classList.toggle("low", left <= 5);
+    drawBar();
+    const stars = dailyStars(state.score, dLines);
+    $("swGoal").innerHTML =
+      stars === 3
+        ? `${starsText(3)} All three stars! Keep going for a bigger score.`
+        : `Daily #${dNum} · ${starsText(stars)} next star at <b>${fmt(dLines[stars])}</b>`;
+  }
 }
 
-function newGame() {
-  tiles.forEach((el) => el.remove());
-  tiles.clear();
-  state = newSwipeGame(randomSeed());
-  drawWells();
-  state.cells.forEach((t, at) => t && makeTile(t.id, t.v, at));
+let quietBar = false; // no star sound when a saved run is rebuilt
+/** The Daily score bar: fills toward the 3-star line, with a star at each line. */
+function drawBar() {
+  const bar = $("swBar");
+  bar.hidden = false;
+  if (!bar.querySelector(".swmark")) {
+    for (let i = 0; i < 3; i++) {
+      const m = document.createElement("span");
+      m.className = "swmark";
+      bar.append(m);
+    }
+  }
+  const top = dLines[2];
+  ($("swFill") as HTMLElement).style.width = `${Math.min(100, (100 * state.score) / top)}%`;
+  bar.querySelectorAll<HTMLElement>(".swmark").forEach((m, i) => {
+    m.style.left = `${(100 * dLines[i]) / top}%`;
+    m.innerHTML = `★<small>${fmt(dLines[i])}</small>`;
+    const lit = state.score >= dLines[i];
+    if (lit && !m.classList.contains("lit")) {
+      m.classList.add("lit");
+      if (!quietBar) {
+        restart(m, "pop");
+        chime();
+      }
+    } else if (!lit) m.classList.remove("lit");
+  });
+}
+
+// ---- starting a run ----
+function showGame() {
+  $("swHome").hidden = true;
+  $("swGame").hidden = false;
   $("swOver").hidden = true;
-  $("swHelp").hidden = best.games >= 2;
+  $("swRestart").hidden = mode === "daily"; // the Daily is one try
+  $("swHelp").hidden = best.games >= 2 && Object.keys(daily).length > 0;
   busy = false;
   pending = null;
+  drawBoard();
+  quietBar = true;
   hud();
+  quietBar = false;
 }
 
+function playFree(fresh = false) {
+  mode = "free";
+  if (fresh || !freeRun.seed) freeRun = { seed: randomSeed() || 1, dirs: [] };
+  state = newSwipeGame(freeRun.seed);
+  for (const d of freeRun.dirs) {
+    const r = swipe(state, d);
+    if (!r) break;
+    state = r.state;
+  }
+  if (state.over) {
+    freeRun = { seed: randomSeed() || 1, dirs: [] };
+    state = newSwipeGame(freeRun.seed);
+  }
+  save("cg-swipe-free", freeRun);
+  track({ name: "game_start", mode: "swipe" });
+  showGame();
+}
+
+const todayKey = () => String(dailyNumber(new Date()));
+
+function playDaily() {
+  mode = "daily";
+  dDate = new Date();
+  dNum = dailyNumber(dDate);
+  dLines = linesFor(dDate);
+  const rec = daily[String(dNum)] ?? { dirs: [], done: false, score: 0, stars: 0, top: 0, bestChain: 1 };
+  daily[String(dNum)] = rec;
+  const r = replayDaily(dDate, rec.dirs);
+  state = r.state;
+  dBestChain = r.bestChain;
+  track({ name: "puzzle_start", day: dNum, attempt: rec.dirs.length ? 2 : 1 });
+  showGame();
+  if (rec.done || dailyDone(state)) return dailyEnd(false);
+}
+
+// ---- playing a swipe ----
 async function play(r: SwipeResult, dir: Dir) {
   busy = true;
   peeks.forEach((el, k) => {
@@ -155,6 +284,16 @@ async function play(r: SwipeResult, dir: Dir) {
   });
   const before = state.top;
   state = r.state;
+  if (mode === "free") {
+    freeRun.dirs.push(dir);
+    save("cg-swipe-free", freeRun);
+  } else {
+    dBestChain = Math.max(dBestChain, chainLength(r));
+    const rec = daily[String(dNum)];
+    rec.dirs.push(dir);
+    Object.assign(rec, { score: state.score, top: state.top, bestChain: dBestChain, stars: dailyStars(state.score, dLines) });
+    save("cg-swipe-daily", daily);
+  }
   // 1. everything slides
   for (const s of r.slides) {
     const el = tiles.get(s.id);
@@ -178,13 +317,14 @@ async function play(r: SwipeResult, dir: Dir) {
   // 3. chain reactions, wave by wave, louder each link
   for (const wave of r.chains) {
     await sleep(70);
-    for (const c of wave) for (const g of c.gone) {
-      const el = tiles.get(g);
-      if (el) {
-        el.classList.add("pulled");
-        place(el, c.at);
+    for (const c of wave)
+      for (const g of c.gone) {
+        const el = tiles.get(g);
+        if (el) {
+          el.classList.add("pulled");
+          place(el, c.at);
+        }
       }
-    }
     await sleep(120);
     for (const c of wave) {
       for (const g of c.gone) {
@@ -219,6 +359,7 @@ async function play(r: SwipeResult, dir: Dir) {
     chime();
     fx.confetti(40 + state.top * 10);
   }
+  if (mode === "daily" && dailyDone(state)) return dailyEnd(true);
   if (state.over) return gameOver();
   busy = false;
   if (pending) {
@@ -247,21 +388,178 @@ function floatText(x: number, y: number, text: string, big: boolean) {
   setTimeout(() => el.remove(), 900);
 }
 
+// ---- cards (game over, Daily intro and result, how to play) ----
+type Btn = { label: string; primary?: boolean; id?: string; onClick: (b: HTMLButtonElement) => void };
+function card(title: string, body: string, buttons: Btn[]) {
+  $("swOverTitle").textContent = title;
+  $("swOverBody").innerHTML = body;
+  const box = $("swOverBtns");
+  box.replaceChildren();
+  for (const b of buttons) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = b.primary ? "swplay" : "swsec";
+    el.textContent = b.label;
+    if (b.id) el.id = b.id;
+    el.addEventListener("click", () => b.onClick(el));
+    box.append(el);
+  }
+  $("swOver").hidden = false;
+  (box.querySelector(".swplay") as HTMLElement | null)?.focus();
+}
+const closeCard = () => ($("swOver").hidden = true);
+
 async function gameOver() {
   best = { score: Math.max(best.score, state.score), top: Math.max(best.top, state.top), games: best.games + 1 };
-  saveBest(best);
+  save("cg-swipe-best", best);
+  track({ name: "game_over", mode: "swipe", score: state.score, moves: state.moves, topTile: state.top, wave: 0, rocksSmashed: 0 });
+  freeRun = { seed: 0, dirs: [] };
+  save("cg-swipe-free", freeRun);
   await sleep(500);
   const newBest = state.score >= best.score && state.score > 0;
   if (newBest) fanfare();
   else thud();
-  $("swOverTitle").textContent = newBest ? "New best score!" : "No more moves";
-  $("swOverText").innerHTML = `Score <b>${state.score}</b> · biggest tile <span class="swchip" style="background:${tileColor(state.top)}">${state.top}</span> · ${state.moves} swipes`;
-  $("swOver").hidden = false;
+  card(newBest ? "New best score!" : "No more moves", `<p>Score <b>${fmt(state.score)}</b> · biggest tile ${chip(state.top)} · ${state.moves} swipes</p>`, [
+    { label: "Play again", primary: true, onClick: () => playFree(true) },
+    { label: "Home", onClick: () => goHome() },
+  ]);
   busy = false;
 }
 
+function untilTomorrow(): string {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const mins = Math.max(1, Math.round((next.getTime() - now.getTime()) / 60000));
+  return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+}
+const streakNow = () =>
+  dayStreak(
+    Object.entries(daily)
+      .filter(([, r]) => r.done)
+      .map(([k]) => Number(k)),
+    Number(todayKey()),
+  );
+
+function dailyIntro() {
+  const date = new Date();
+  const num = dailyNumber(date);
+  const rec = daily[String(num)];
+  if (rec?.done) return playDaily(); // shows the result
+  const lines = linesFor(date);
+  const day = date.toLocaleDateString("en-US", { weekday: "long" });
+  const left = rec?.dirs.length ? DAILY_SWIPES - rec.dirs.length : 0;
+  card(
+    `Daily #${num}`,
+    `<p class="swsub">${day} · ${TIER_NAMES[tierFor(date)]}</p>
+     <p>You get <b>${DAILY_SWIPES} swipes</b>. Score as much as you can.<br>Chains multiply your points!</p>
+     <ul class="swlines">${lines.map((l, i) => `<li>${starsText(i + 1)}<b>${fmt(l)}</b></li>`).join("")}</ul>
+     <p class="swfine">Same tiles for everyone today. One try.</p>`,
+    [
+      { label: left > 0 ? `Continue (${left} swipes left)` : "Start", primary: true, onClick: () => playDaily() },
+      { label: "Back", onClick: () => closeCard() },
+    ],
+  );
+}
+
+async function dailyEnd(justFinished: boolean) {
+  const rec = daily[String(dNum)];
+  const stars = dailyStars(state.score, dLines);
+  if (!rec.done) {
+    Object.assign(rec, { done: true, score: state.score, stars, top: state.top, bestChain: dBestChain });
+    save("cg-swipe-daily", daily);
+    best = { ...best, top: Math.max(best.top, state.top) };
+    save("cg-swipe-best", best);
+    track({ name: "puzzle_solved", day: dNum, moves: state.moves, par: dLines[2], attempts: 1, hint: false });
+  }
+  if (justFinished) {
+    await sleep(500);
+    if (stars >= 2) fanfare();
+    else chime();
+    if (stars === 3) fx.confetti(160);
+  }
+  const streak = streakNow();
+  const text = shareSwipeDaily(
+    { number: dNum, score: rec.score, stars: rec.stars, top: rec.top, bestChain: rec.bestChain },
+    { dayStreak: streak, url: location.origin + location.pathname },
+  );
+  const titles = ["Daily done", "Daily done!", "Nice Daily!", "Perfect Daily!"];
+  card(
+    state.over && state.moves < DAILY_SWIPES ? "Out of moves" : titles[rec.stars],
+    `<p class="swbigstars">${starsText(rec.stars)}</p>
+     <p><b class="swbig">${fmt(rec.score)}</b> points</p>
+     <p>Biggest tile ${chip(rec.top)}${rec.bestChain > 1 ? ` · best chain ×${rec.bestChain}` : ""}${streak > 1 ? ` · 🔥 ${streak} days in a row` : ""}</p>
+     <textarea class="swsharetext" id="swShareText" readonly hidden>${text}</textarea>
+     <p class="swfine">Next Daily in ${untilTomorrow()}</p>`,
+    [
+      { label: "Share result", primary: true, onClick: (b) => void share(text, b) },
+      { label: "Play the free game", onClick: () => playFree() },
+      { label: "Home", onClick: () => goHome() },
+    ],
+  );
+  busy = false;
+}
+
+async function share(text: string, b: HTMLButtonElement) {
+  track({ name: "share_clicked", mode: "swipe-daily" });
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch {
+      /* cancelled: fall back to copying */
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    b.textContent = "Copied! Paste it in a group chat";
+  } catch {
+    $("swShareText").hidden = false;
+    b.textContent = "Copy the text above";
+  }
+}
+
+function howTo() {
+  card(
+    "How to play",
+    `<ul class="swhow">
+       <li><b>Swipe</b> to slide every tile as far as it goes.</li>
+       <li>Two equal numbers that meet <b>merge</b> into the next number: ${chip(2)} + ${chip(2)} → ${chip(3)}</li>
+       <li>A tile that just merged and touches an equal number merges again: a <b>chain</b>. Each link scores more.</li>
+       <li>After each swipe a new tile comes in on the side you swiped away from. It peeks in at the edge first, and you always see what's next.</li>
+       <li>No swipe moves anything? Game over.</li>
+     </ul>
+     <p class="swfine">Fair dealer: tiles come from a shuffled bag that always holds the same tiles. Nothing is aimed at you.</p>`,
+    [{ label: "Got it", primary: true, onClick: () => closeCard() }],
+  );
+}
+
+// ---- home ----
+function goHome() {
+  closeCard();
+  $("swGame").hidden = true;
+  $("swHome").hidden = false;
+  const freeOn = freeRun.seed && freeRun.dirs.length > 0;
+  $("swPlay").textContent = freeOn ? "Continue" : "Play";
+  $("swBestLine").textContent = best.score ? `Best ${fmt(best.score)} · biggest tile ${best.top}` : "";
+  const date = new Date();
+  const num = dailyNumber(date);
+  const rec = daily[String(num)];
+  $("swDIcon").innerHTML = icon("calendar", 34);
+  $("swDTitle").textContent = `Daily #${num}`;
+  $("swDSub").textContent = `${date.toLocaleDateString("en-US", { weekday: "long" })} · ${TIER_NAMES[tierFor(date)]} · ${DAILY_SWIPES} swipes`;
+  $("swDStat").innerHTML = rec?.done
+    ? `${starsText(rec.stars)}<small>${fmt(rec.score)} · next in ${untilTomorrow()}</small>`
+    : rec?.dirs.length
+      ? `<b>Continue</b><small>${DAILY_SWIPES - rec.dirs.length} swipes left</small>`
+      : `<b class="new">Play</b>`;
+  $("swDaily").classList.toggle("done", !!rec?.done);
+  const streak = streakNow();
+  $("swStreak").hidden = streak < 2;
+  $("swStreak").textContent = `🔥 ${streak} days`;
+}
+
 function go(dir: Dir) {
-  if (state.over) return;
+  if (finished()) return;
   if (busy) {
     pending = dir; // remember one swipe so fast players never lose input
     return;
@@ -274,17 +572,18 @@ function go(dir: Dir) {
   void play(r, dir);
 }
 
-// ---- input: arrow keys / WASD, and swipes anywhere on the page ----
+// ---- input: arrow keys / WASD, and swipes anywhere on the game screen ----
+const playing = () => !$("swGame").hidden && $("swOver").hidden;
 const KEYS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
 addEventListener("keydown", (e) => {
   const d = KEYS[e.key];
-  if (!d || !$("swOver").hidden) return;
+  if (!d || !playing()) return;
   e.preventDefault();
   go(d);
 });
 let start: { x: number; y: number } | null = null;
 addEventListener("pointerdown", (e) => {
-  if ((e.target as HTMLElement).closest("button, a")) return;
+  if (!playing() || (e.target as HTMLElement).closest("button, a")) return;
   start = { x: e.clientX, y: e.clientY };
 });
 addEventListener("pointermove", (e) => {
@@ -297,19 +596,32 @@ addEventListener("pointerup", (e) => {
   if (!start) return;
   const dx = e.clientX - start.x, dy = e.clientY - start.y;
   start = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22 || !$("swOver").hidden) return;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22 || !playing()) return aim(null);
   go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
 });
 
-$("swRestart").addEventListener("click", () => newGame());
-$("swAgain").addEventListener("click", () => newGame());
-$("swMute").addEventListener("click", () => {
-  muted = !muted;
-  setMuted(muted);
-  $("swMute").textContent = muted ? "Sound off" : "Sound on";
-  $("swMute").setAttribute("aria-pressed", String(muted));
+function setSound(off: boolean) {
+  muted = off;
+  setMuted(off);
+  save("cg-swipe-muted", { on: off });
+  for (const id of ["swMute", "swHomeSound"]) {
+    $(id).textContent = off ? "Sound off" : "Sound on";
+    $(id).setAttribute("aria-pressed", String(off));
+  }
+}
+
+$("swPlay").addEventListener("click", () => playFree());
+$("swDaily").addEventListener("click", () => dailyIntro());
+$("swHow").addEventListener("click", () => howTo());
+$("swHomeBtn").addEventListener("click", () => goHome());
+$("swRestart").addEventListener("click", () => playFree(true));
+$("swMute").addEventListener("click", () => setSound(!muted));
+$("swHomeSound").addEventListener("click", () => setSound(!muted));
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("swOver").hidden && !$("swHome").hidden) closeCard(); // intro / how to play on the home screen
 });
 
-newGame();
+setSound(muted);
+goHome();
 // for tests: is any swipe possible?
 (window as unknown as { swCanMove: () => boolean }).swCanMove = () => DIRS.some((d) => canSwipe(state, d));

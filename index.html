@@ -16,30 +16,50 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="sw">
-  <main class="swapp">
+  <section class="swhome" id="swHome" aria-labelledby="swTitle">
+    <div class="swhtop">
+      <span class="swstreak" id="swStreak" hidden></span>
+      <button class="swicon" id="swHomeSound" type="button" aria-pressed="false"></button>
+    </div>
+    <img class="swlogo" src="/icon.svg" alt="" width="96" height="96">
+    <h1 class="swtitle" id="swTitle">Chain Grid</h1>
+    <p class="swtag">Swipe. Merge. Set off chains.</p>
+    <button class="swplay big" id="swPlay" type="button">Play</button>
+    <p class="swbestline" id="swBestLine"></p>
+    <button class="swdaily" id="swDaily" type="button">
+      <span class="swdicon" id="swDIcon"></span>
+      <span class="swdtext"><b id="swDTitle">Daily</b><small id="swDSub"></small></span>
+      <span class="swdstat" id="swDStat"></span>
+    </button>
+    <button class="swlink" id="swHow" type="button">How to play</button>
+  </section>
+
+  <main class="swapp" id="swGame" hidden>
     <header class="swtop">
       <div class="swbox"><small>Score</small><b id="swScore">0</b></div>
       <div class="swnext" aria-live="polite"><small>Next</small><span id="swNext" class="swtile small"></span></div>
-      <div class="swbox right"><small>Best</small><b id="swBest">0</b></div>
+      <div class="swbox right" id="swRightBox"><small id="swRightLabel">Best</small><b id="swBest">0</b></div>
     </header>
+    <div class="swbar" id="swBar" hidden aria-hidden="true"><div class="swfill" id="swFill"></div></div>
     <p class="swgoal" id="swGoal"></p>
     <div class="swboard" id="swBoard" role="application" aria-label="Board. Swipe or use the arrow keys.">
       <canvas class="swfx" id="swFx"></canvas>
     </div>
     <p class="swhelp" id="swHelp">Swipe to slide every tile. Two equal numbers merge into the next one. A fresh merge next to an equal number <b>chains</b>! The next tile peeks in at the edge where it will enter.</p>
     <nav class="swfoot">
+      <button id="swHomeBtn" type="button">Home</button>
       <button id="swRestart" type="button">New game</button>
       <button id="swMute" type="button" aria-pressed="false">Sound on</button>
-      <a href="classic.html">Classic modes</a>
     </nav>
-    <div class="swover" id="swOver" hidden>
-      <div class="swcard">
-        <h2 id="swOverTitle">No more moves</h2>
-        <p id="swOverText"></p>
-        <button id="swAgain" type="button" class="swplay">Play again</button>
-      </div>
-    </div>
   </main>
+
+  <div class="swover" id="swOver" hidden>
+    <div class="swcard" role="dialog" aria-modal="true" aria-labelledby="swOverTitle">
+      <h2 id="swOverTitle"></h2>
+      <div id="swOverBody"></div>
+      <div class="swbtns" id="swOverBtns"></div>
+    </div>
+  </div>
   <script type="module" src="/src/swipe-main.ts"></script>
 </body>
 </html>

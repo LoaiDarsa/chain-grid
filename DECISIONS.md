@@ -11,6 +11,19 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-17 (night): Home + Daily for the swipe; the classic game goes
+- Loai chose what comes over: Home screen and Daily only (not Journey levels, not hearts/chests); Daily first;
+  the old tap-to-place game is removed soon.
+- Daily goal, chosen from a bot sim, not the first idea: "make a 7 in the fewest swipes" barely separates a casual
+  player from a careful one (36–44 vs 41–60 swipes; it mostly counts how many tiles have arrived, and chains don't
+  help). "Score as much as you can in 40 swipes" does (casual ≈ 80% of careful) and rewards chains, our twist.
+- Star lines come from a fixed bot playing the same day's game and seeing only the board and the next tile (it
+  assumes a 1 for the tile after). 3 stars = 85% / 92% / 100% of its score (Mon–Tue / Wed–Fri / weekend);
+  2 stars = 75% and 1 star = 50% of the 3-star line, rounded to 50. Shown before you start.
+- One counted try a day (the deck is the same for everyone, so retries would just be memorising it). The run is
+  saved as its list of swipes, so leaving or reloading resumes it.
+- The classic link was taken off the main page; classic.html stays reachable by address until the cleanup.
+
 ## 2026-12-17: Find the fun first: a Swipe & Chain prototype
 - Loai, after testing: "I don't like the game... the idea is great, but the user experience is not good." His
   answers: most moves feel pointless, too much thinking, nothing satisfying happens, confusing.

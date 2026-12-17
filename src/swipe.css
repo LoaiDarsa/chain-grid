@@ -1,4 +1,4 @@
-/* Swipe & Chain prototype page. Same palette and fonts as the main game. */
+/* Chain Grid main page (Swipe & Chain): home, game, cards. */
 :root { color-scheme: light dark; --bg: light-dark(#f3eafa, #1a0d22); --ink: light-dark(#2a1536, #f6eefc); --panel: #2a1536; --well: #53316a; --accent: #ff4f8b; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -7,6 +7,8 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
 .swtop { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; background: var(--panel); color: #fff; border-radius: 20px; padding: 10px 16px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
 .swbox { position: relative; display: flex; flex-direction: column; }
 .swbox.right { align-items: flex-end; }
+.swbox.low b { color: #ff7aa6; animation: lowPulse .8s ease-in-out infinite alternate; }
+@keyframes lowPulse { to { transform: scale(1.12); } }
 .swbox small, .swnext small { font: 600 12px/1 Fredoka, sans-serif; opacity: .75; letter-spacing: .03em; }
 .swbox b { font: 600 30px/1.1 Fredoka, sans-serif; }
 .swplus { position: absolute; right: 0; top: 22px; font: 600 16px/1 Fredoka, sans-serif; color: #ffd84d; animation: plusUp .8s ease-out forwards; pointer-events: none; }
@@ -59,6 +61,16 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
 @keyframes floatUp { to { transform: translate(-50%, -150%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .swtile, .swtile.pulled { transition: none; } .swtile.merge, .swtile.chain, .swboard.shake, .swfloat { animation: none; } }
 
+/* Daily score bar: fills toward the 3-star line, a star at each line */
+.swbar { position: relative; height: 12px; margin: 4px 14px 18px; border-radius: 99px; background: rgba(127,90,150,.25); }
+.swbar[hidden] { display: none; }
+.swfill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #ffd84d, #ff4f8b); transition: width .3s ease-out; }
+.swmark { position: absolute; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; font: 600 22px/1 Fredoka, sans-serif; color: #c9b6d8; text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.swmark small { position: absolute; top: 24px; font: 700 11px/1 Nunito, sans-serif; color: var(--ink); opacity: .7; text-shadow: none; white-space: nowrap; }
+.swmark.lit { color: #ffc400; }
+.swmark.pop { animation: merge .4s ease-out; }
+.swstars { color: #ffc400; letter-spacing: 1px; }
+.swstars i { font-style: normal; color: #c9b6d8; }
 .swhelp { margin: 0; text-align: center; font-size: 15px; opacity: .85; }
 .swfoot { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; }
 .swfoot button, .swfoot a { font: 600 15px/1 Fredoka, sans-serif; padding: 10px 14px; border-radius: 12px; border: 0; background: rgba(127,90,150,.18); color: inherit; text-decoration: none; cursor: pointer; }
@@ -66,4 +78,39 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
 .swover[hidden] { display: none; }
 .swcard { background: #fff; color: #2a1536; border-radius: 22px; padding: 22px 24px; text-align: center; max-width: 340px; width: 100%; box-shadow: 0 10px 0 rgba(0,0,0,.25); animation: merge .3s ease-out; }
 .swcard h2 { margin: 0 0 6px; font: 600 26px/1.2 Fredoka, sans-serif; }
-.swplay { margin-top: 12px; width: 100%; font: 600 20px/1 Fredoka, sans-serif; padding: 14px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; box-shadow: 0 5px 0 #b8245a; cursor: pointer; }
+.swcard p { margin: 8px 0; }
+.swsub { opacity: .7; font-weight: 700; }
+.swfine { font-size: 13px; opacity: .7; }
+.swlines { list-style: none; padding: 0; margin: 12px auto; display: grid; gap: 6px; width: fit-content; }
+.swlines li { display: flex; justify-content: space-between; gap: 22px; font-size: 18px; }
+.swbigstars { font-size: 44px; line-height: 1; margin: 4px 0 !important; }
+.swbig { font: 600 34px/1 Fredoka, sans-serif; }
+.swhow { text-align: left; padding-left: 18px; margin: 8px 0; display: grid; gap: 8px; }
+.swsharetext { width: 100%; height: 96px; font: 13px/1.4 Nunito, sans-serif; border-radius: 10px; padding: 8px; }
+.swsharetext[hidden] { display: none; }
+.swbtns { display: grid; gap: 8px; margin-top: 12px; }
+.swsec { font: 600 16px/1 Fredoka, sans-serif; padding: 12px; border: 0; border-radius: 12px; background: #eee2f6; color: #2a1536; cursor: pointer; }
+.swplay { width: 100%; font: 600 20px/1 Fredoka, sans-serif; padding: 14px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; box-shadow: 0 5px 0 #b8245a; cursor: pointer; }
+
+/* Home */
+.swhome { max-width: 420px; margin: 0 auto; min-height: 100%; padding: max(14px, env(safe-area-inset-top)) 22px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.swhome[hidden], .swapp[hidden] { display: none; }
+.swhtop { align-self: stretch; display: flex; justify-content: space-between; align-items: center; min-height: 36px; }
+.swhtop .swicon { margin-left: auto; font: 600 14px/1 Fredoka, sans-serif; padding: 9px 12px; border-radius: 12px; border: 0; background: rgba(127,90,150,.18); color: inherit; cursor: pointer; }
+.swstreak { font: 600 15px/1 Fredoka, sans-serif; padding: 8px 12px; border-radius: 99px; background: #ffe7a3; color: #2a1536; }
+.swstreak[hidden] { display: none; }
+.swlogo { margin-top: 4vh; filter: drop-shadow(0 6px 0 rgba(0,0,0,.2)); }
+.swtitle { margin: 0; font: 600 44px/1.05 Fredoka, sans-serif; }
+.swtag { margin: 0 0 8px; font-weight: 700; opacity: .75; }
+.swplay.big { max-width: 300px; font-size: 26px; padding: 18px; }
+.swbestline { margin: 0; min-height: 1.4em; font-size: 14px; font-weight: 700; opacity: .7; }
+.swdaily { width: 100%; max-width: 340px; margin-top: 10px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; text-align: left;
+  padding: 14px 16px; border: 0; border-radius: 18px; background: var(--panel); color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.25); cursor: pointer; font: inherit; }
+.swdtext { display: grid; }
+.swdtext b { font: 600 20px/1.2 Fredoka, sans-serif; }
+.swdtext small { font-size: 13px; opacity: .75; }
+.swdstat { display: grid; justify-items: end; gap: 2px; font: 600 16px/1.1 Fredoka, sans-serif; }
+.swdstat small { font: 700 11px/1.2 Nunito, sans-serif; opacity: .75; }
+.swdstat .new { background: #ffd84d; color: #2a1536; padding: 8px 14px; border-radius: 99px; }
+.swdstat .swstars { font-size: 20px; }
+.swlink { margin-top: 6px; background: none; border: 0; color: inherit; font: 700 15px/1 Nunito, sans-serif; text-decoration: underline; opacity: .8; cursor: pointer; padding: 10px; }
