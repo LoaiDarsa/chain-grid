@@ -11,8 +11,11 @@ Read this first in every session. It is the shared brain of the project.
 ## Links (Loai's)
 - Game (public): https://loaidarsa.github.io/chain-grid/
 - Game dashboard (private, Loai's claude.ai artifact): https://claude.ai/artifact/KGao3LN7wShPNwcW79zHBB
-  KPIs, level difficulty, rewards, Endless length, roadmap, changes. Refresh: `tools/dashboard/build-data.ts`
-  (see DECISIONS.md, 2026-12-14). Give Loai this link whenever he asks for "the dashboard".
+  Free-game balance (bots), the Daily's star lines and bot scores for the next 14 days, analytics events, roadmap,
+  changes. A Data-type artifact, slug 93f17a85-5a74-4458-86c0-658cc0d47676: its page is the document files/index.html
+  (source: tools/dashboard/index.html) and its datasets are files balance, daily, changes, roadmap, events.
+  Refresh: `npm run dashboard` → upload tools/dashboard/out/*.json, then point each datasets/<id> at the new url.
+  Give Loai this link whenever he asks for "the dashboard".
 - Repo: https://github.com/LoaiDarsa/chain-grid
 
 ## What we are building

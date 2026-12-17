@@ -11,6 +11,13 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-17 (late): The dashboard follows the swipe game
+- Replaced the Journey/hearts/chests datasets and page with: free-game balance (casual and careful bots, 300 games
+  each), the Daily's star lines and both bots' scores for the next 14 days, analytics events, roadmap, changes.
+- Finding for the "extras" study: a casual bot's free game lasts ~161 swipes (~4 min), but a careful bot's lasts
+  ~774 swipes (~19 min, top tile 11). The free game only fits the 2–4 minute goal for new players; good players
+  need something that ends or escalates a game. Over the next 14 Dailies a casual bot averages ~1.9 stars.
+
 ## 2026-12-17 (late): The tap-to-place game is removed
 - Loai: "clean up". Deleted the classic page and everything only it used: its UI, engine (board, dealer/waves,
   rocks, perks, tools, Journey and its 200 levels, hearts, chests, the puzzle Daily, share), the C level builder,

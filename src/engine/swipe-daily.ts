@@ -72,7 +72,7 @@ export const chainLength = (r: SwipeResult) => (r.chains.length ? r.chains.lengt
 const empties = (s: SwipeState) => s.cells.reduce((k, c) => k + (c ? 0 : 1), 0);
 
 /** One bot move. It sees the board and the next tile only; for the tile after that it assumes a 1. */
-function botMove(s: SwipeState, style: "chain" | "tidy"): SwipeResult | null {
+export function botMove(s: SwipeState, style: "chain" | "tidy"): SwipeResult | null {
   const n = s.rules.size;
   const value = (t: SwipeState, pts: number) => {
     if (style === "chain") return pts + 8 * empties(t) + (t.over ? -1e5 : 0);

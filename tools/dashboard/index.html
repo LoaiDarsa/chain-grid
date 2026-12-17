@@ -4,209 +4,125 @@
 .cg{display:grid;gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans);color:var(--color-fg)}
 .cg h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0}
 .cg h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-sm)}
-.cg-lead{margin:var(--cds-gap-sm) 0 0;max-width:72ch;color:var(--color-fg)}
-.cg-muted{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.cg-lead{margin:var(--cds-gap-sm) 0 0;max-width:72ch}
+.cg-muted{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:0 0 var(--cds-gap-md)}
 .cg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--cds-gap-md)}
 .cg-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);min-width:0}
-.cg-kpi b{display:block;font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);line-height:1.1;font-variant-numeric:tabular-nums}
+.cg-kpi b{display:block;font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);line-height:1.1;font-variant-numeric:tabular-nums;min-height:1.1em}
 .cg-kpi span{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
-.cg-kpi .bad{color:var(--color-bad)}.cg-kpi .warn{color:var(--color-warn)}.cg-kpi .ok{color:var(--color-ok)}
+.cg-kpi .warn{color:var(--color-warn)}
 .cg-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--cds-gap-lg)}
-.cg-chart{position:relative;min-height:260px}
+.cg-chart{position:relative;min-height:280px}
 .cg-chart svg{display:block;width:100%}
 .cg-chart text{fill:var(--cds-text-secondary);font-size:var(--cds-font-size-caption)}
-.cg-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:6px 10px;font-size:var(--cds-font-size-caption);white-space:nowrap;z-index:2}
-.cg-legend{display:flex;flex-wrap:wrap;gap:var(--cds-gap-md);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-top:var(--cds-gap-sm)}
-.cg-legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
-.cg-legend i.dot{width:9px;height:9px;border-radius:50%}
+.cg-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:var(--cds-pad-sm) var(--cds-pad-md);font-size:var(--cds-font-size-caption);white-space:nowrap;z-index:2}
+.cg-tip b{display:block}
+.cg-legend{display:flex;flex-wrap:wrap;gap:var(--cds-gap-md);margin-top:var(--cds-gap-sm);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.cg-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.cg-legend i.line{width:16px;height:0;border-radius:0;border-top:2px dashed var(--cds-chart-reference);vertical-align:3px}
 .cg-scroll{overflow-x:auto}
 .cg table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
-.cg th{text-align:left;color:var(--color-fg-muted);font-weight:var(--cds-font-weight-medium);padding:6px 8px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
-.cg td{padding:6px 8px;border-bottom:1px solid var(--color-border-line);vertical-align:top}
-.cg td.n,.cg th.n{text-align:right}
-.cg-pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:var(--cds-font-size-caption);border:1px solid var(--color-border-line)}
-.cg-pill.bad{color:var(--color-bad);border-color:var(--color-bad)}.cg-pill.ok{color:var(--color-ok);border-color:var(--color-ok)}.cg-pill.warn{color:var(--color-warn);border-color:var(--color-warn)}
-.cg-sw{display:inline-flex;gap:2px;vertical-align:middle}
-.cg-sw i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.cg-bar{height:8px;border-radius:999px;background:var(--cds-chart-grid);overflow:hidden;margin:6px 0}
-.cg-bar i{display:block;height:100%;border-radius:999px}
+.cg th,.cg td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--color-border-line);vertical-align:top}
+.cg th{font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);white-space:nowrap}
+.cg td.num,.cg th.num{text-align:right;white-space:nowrap}
+.cg td:first-child{white-space:nowrap}
+.cg-open{color:var(--color-warn)}
+.cg-done{color:var(--color-ok)}
+.cg-err{color:var(--color-bad);font-size:var(--cds-font-size-caption)}
+.cg-bar{height:8px;border-radius:99px;background:var(--color-border-line);overflow:hidden;margin:var(--cds-gap-xs) 0 var(--cds-gap-md)}
+.cg-bar div{height:100%;background:var(--color-ok)}
 </style>
 
 <div class="cg">
   <header id="top">
     <h1>Chain Grid dashboard</h1>
-    <p class="cg-lead" id="takeaway"><span data-draw="tLevels" data-source="overview" data-field="levels" data-row="0">—</span> Journey levels are live and <span data-draw="tOff" data-source="overview" data-field="off_target" data-row="0">—</span> miss their planned difficulty by more than 12 points. An Endless game lasts about <span data-draw="tMin" data-source="endless" data-field="minutes_median" data-where="player=Casual bot">—</span> minutes for a casual player, <span data-draw="tVsGoal">—</span> the 2–4 minute goal. No real player data is collected yet.</p>
-    <p class="cg-muted">All player numbers come from simulated players (bots), not real people, until analytics is connected.</p>
+    <p class="cg-lead">A free game lasts about <b data-draw="tCasual" data-source="balance" data-field="minutes_median" data-where="player=Casual bot">—</b> minutes for a casual player and <b data-draw="tCareful" data-source="balance" data-field="minutes_median" data-where="player=Careful bot">—</b> for a careful one (goal: 2–4 minutes). Over the next 14 Dailies a casual player would earn <b data-draw="tStars" data-source="dailySummary" data-field="casual_avg_stars" data-row="0">—</b> stars on average. No real player data is collected yet.</p>
+    <p class="cg-muted">The game is Swipe &amp; Chain since 17 December. All player numbers come from simulated players (bots), not real people, until analytics is connected.</p>
   </header>
 
   <section class="cg-kpis" id="kpis">
-    <div class="cg-card cg-kpi" id="kpiLevels" data-embeddable><b data-draw="kLevels" data-source="overview" data-field="levels" data-row="0">—</b><span>Journey levels live, in <span data-draw="kWorlds" data-source="overview" data-field="worlds" data-row="0">—</span> worlds</span></div>
-    <div class="cg-card cg-kpi" id="kpiHard" data-embeddable><b data-draw="kHard" data-source="overview" data-field="hard_super" data-row="0">—</b><span>Hard and Super Hard levels</span></div>
-    <div class="cg-card cg-kpi" id="kpiWin" data-embeddable><b data-draw="kWin" data-source="overview" data-field="avg_win" data-row="0">—</b><span>Average level win rate (bot)</span></div>
-    <div class="cg-card cg-kpi" id="kpiOff" data-embeddable><b data-draw="kOff" data-source="overview" data-field="off_target" data-row="0">—</b><span>Levels off their planned difficulty</span></div>
-    <div class="cg-card cg-kpi" id="kpiChest" data-embeddable><b data-draw="kChest" data-source="chestPlan" data-field="opens_at_level" data-row="0">—</b><span>Level where the first star chest opens</span></div>
-    <div class="cg-card cg-kpi" id="kpiEndless" data-embeddable><b data-draw="kEndless" data-source="endless" data-field="minutes_median" data-where="player=Casual bot">—</b><span>Minutes per Endless game (casual bot; goal 2–4)</span></div>
+    <div class="cg-card cg-kpi" id="kpiCasual" data-embeddable><b class="dash-skeleton" data-draw="kCasual" data-source="balance" data-field="minutes_median" data-where="player=Casual bot">—</b><span>Minutes per free game, casual bot (goal 2–4)</span></div>
+    <div class="cg-card cg-kpi" id="kpiCareful" data-embeddable><b class="dash-skeleton" data-draw="kCareful" data-source="balance" data-field="minutes_median" data-where="player=Careful bot">—</b><span>Minutes per free game, careful bot</span></div>
+    <div class="cg-card cg-kpi" id="kpiMerge" data-embeddable><b class="dash-skeleton" data-draw="kMerge" data-source="balance" data-field="merge_pct" data-where="player=Casual bot">—</b><span>% of swipes that merge (casual bot)</span></div>
+    <div class="cg-card cg-kpi" id="kpiChain" data-embeddable><b class="dash-skeleton" data-draw="kChain" data-source="balance" data-field="chain_pct" data-where="player=Casual bot">—</b><span>% of swipes that set off a chain (casual bot)</span></div>
+    <div class="cg-card cg-kpi" id="kpiTop" data-embeddable><b class="dash-skeleton" data-draw="kTop" data-source="balance" data-field="top_tile_median" data-where="player=Casual bot">—</b><span>Typical biggest tile, casual bot</span></div>
+    <div class="cg-card cg-kpi" id="kpiStars" data-embeddable><b class="dash-skeleton" data-draw="kStars" data-source="dailySummary" data-field="casual_avg_stars" data-row="0">—</b><span>Average Daily stars, casual bot, next 14 days</span></div>
     <div class="cg-card cg-kpi" id="kpiPlayers"><b class="warn">Not yet</b><span>Real player data collected</span></div>
   </section>
 
-  <section class="cg-card" id="difficulty" data-embeddable data-source="levels">
-    <h2>Journey difficulty, level by level</h2>
-    <p class="cg-muted">How often the simulated player wins each level (600 tries), against the level's planned target. Dips are Hard and Super Hard levels; each world repeats the same rhythm.</p>
-    <div class="cg-chart" data-draw="diffChart"></div>
-    <div class="cg-legend"><span><i id="lgWin"></i>Win rate</span><span><i id="lgTarget"></i>Planned target</span><span><i class="dot" id="lgHard"></i>Hard</span><span><i class="dot" id="lgSuper"></i>Super Hard</span></div>
+  <section class="cg-card" id="dailyChart" data-embeddable data-source="daily">
+    <h2>The Daily, next 14 days: star lines and bot scores</h2>
+    <p class="cg-muted">Each day everyone gets the same 40-swipe game. The dashed lines are the 1, 2 and 3 star scores shown to players; the dots are what each bot scored playing that day once. Monday and Tuesday are gentle, the weekend tough.</p>
+    <div class="cg-chart dash-skeleton" data-draw="dailyPlot"></div>
+    <div class="cg-legend"><span><i class="line"></i>Star lines (1, 2, 3 stars)</span><span><i data-draw="lgCasual"></i>Casual bot</span><span><i data-draw="lgCareful"></i>Careful bot</span></div>
+  </section>
+
+  <section class="cg-card" id="dailyTable" data-embeddable>
+    <h2>The Daily, day by day</h2>
+    <div class="cg-scroll">
+      <table data-source="daily" data-row-key="date">
+        <thead><tr><th data-field="date">Date</th><th data-field="weekday">Day</th><th data-field="daily" class="num">Daily #</th><th data-field="difficulty">Difficulty</th><th data-field="star1" class="num">★</th><th data-field="star2" class="num">★★</th><th data-field="star3" class="num">★★★</th><th data-field="casual_score" class="num">Casual score</th><th data-field="casual_stars" class="num">Casual stars</th><th data-field="careful_score" class="num">Careful score</th><th data-field="careful_stars" class="num">Careful stars</th></tr></thead>
+        <tbody data-draw="dailyRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cg-card" id="balanceTable" data-embeddable>
+    <h2>Free game balance by player type</h2>
+    <p class="cg-muted">300 free games per bot. A game ends when no swipe moves anything. Minutes assume about 1.5 seconds per swipe.</p>
+    <div class="cg-scroll">
+      <table data-source="balance" data-row-key="player">
+        <thead><tr><th data-field="player">Player</th><th data-field="swipes_p10" class="num">Swipes, short game</th><th data-field="swipes_median" class="num">Swipes, typical</th><th data-field="swipes_p90" class="num">Swipes, long game</th><th data-field="minutes_median" class="num">Minutes</th><th data-field="merge_pct" class="num">% merge</th><th data-field="chain_pct" class="num">% chain</th><th data-field="longest_chain" class="num">Longest chain</th><th data-field="top_tile_median" class="num">Biggest tile</th><th data-field="score_median" class="num">Score</th></tr></thead>
+        <tbody data-draw="balanceRows"></tbody>
+      </table>
+    </div>
+    <p class="cg-muted">Short and long game are the 10th and 90th percentile; typical is the median.</p>
   </section>
 
   <div class="cg-two">
-    <section class="cg-card" id="worlds">
-      <h2>Worlds</h2>
-      <div class="cg-scroll"><table data-source="worlds" data-row-key="world">
-        <thead><tr><th data-field="world">#</th><th data-field="name">World</th><th data-field="avg_win" class="n">Avg win</th><th data-field="avg_three" class="n">Avg 3 stars</th><th data-field="hard_super" class="n">Hard + Super</th><th data-field="attempts" class="n">Attempts to clear</th></tr></thead>
-        <tbody data-draw="worldsBody"></tbody>
-      </table></div>
-    </section>
-    <section class="cg-card" id="attention">
-      <h2>Levels that need a look</h2>
-      <p class="cg-muted">Win rate more than 12 points away from the plan.</p>
-      <div class="cg-scroll"><table data-source="attention" data-row-key="level">
-        <thead><tr><th data-field="level">Level</th><th data-field="label">Type</th><th data-field="win_pct" class="n">Win</th><th data-field="target_win_pct" class="n">Planned</th><th data-field="gap" class="n">Gap</th></tr></thead>
-        <tbody data-draw="attentionBody"></tbody>
-      </table></div>
-    </section>
-  </div>
-
-  <div class="cg-two">
-    <section class="cg-card" id="chests">
-      <h2>Star chests: when players get prizes</h2>
-      <p class="cg-muted">Expected for a player who earns the simulated player's stars on every level. Hard levels count ×<span data-draw="eHard" data-source="economy" data-field="value" data-where="setting=Hard level star weight">—</span>, Super Hard ×<span data-draw="eSuper" data-source="economy" data-field="value" data-where="setting=Super Hard level star weight">—</span>, a chest every <span data-draw="eStars" data-source="economy" data-field="value" data-where="setting=Stars per chest">—</span> stars.</p>
-      <div class="cg-scroll"><table data-source="chestPlan" data-row-key="chest">
-        <thead><tr><th data-field="chest">Chest</th><th data-field="opens_at_level" class="n">Opens at level</th><th data-field="reward">Prize</th></tr></thead>
-        <tbody data-draw="chestBody"></tbody>
-      </table></div>
-    </section>
-    <section class="cg-card" id="themes">
-      <h2>Tile themes</h2>
-      <p class="cg-muted">Neighbouring numbers need clearly different colours. A difference under 14 is hard to tell apart at a glance.</p>
-      <div class="cg-scroll"><table data-source="themes" data-row-key="theme">
-        <thead><tr><th data-field="theme">Theme</th><th data-field="colors">Colours</th><th data-field="unlocks">Unlocks</th><th data-field="closest_pair_difference" class="n">Closest pair</th><th data-field="too_alike">Status</th></tr></thead>
-        <tbody data-draw="themesBody"></tbody>
-      </table></div>
-      <h2 style="margin-top:var(--cds-gap-lg)">Hearts and prize rules</h2>
-      <div class="cg-scroll"><table data-source="economy" data-row-key="setting">
-        <thead><tr><th data-field="setting">Setting</th><th data-field="value" class="n">Value</th><th data-field="unit">Unit</th></tr></thead>
-        <tbody data-draw="economyBody"></tbody>
-      </table></div>
-    </section>
-  </div>
-
-  <section class="cg-card" id="endless" data-embeddable data-source="endless">
-    <h2>Endless: how long a game lasts</h2>
-    <p class="cg-muted">Bots playing 300 games each. The bar is the middle game; the line runs from the shortest 10% to the longest 10%. The shaded band is the 2–4 minute goal, at 2.5 seconds a move.</p>
-    <div class="cg-chart" data-draw="endlessChart" style="min-height:150px"></div>
-    <div class="cg-scroll"><table data-source="endless" data-row-key="player">
-      <thead><tr><th data-field="player">Player</th><th data-field="moves_median" class="n">Moves (middle game)</th><th data-field="minutes_median" class="n">Minutes</th><th data-field="avg_score" class="n">Avg score</th><th data-field="fevers" class="n">Fevers</th><th data-field="supernovas" class="n">Supernovas</th><th data-field="rush_end_pct" class="n">Ends in a Rush</th></tr></thead>
-      <tbody data-draw="endlessBody"></tbody>
-    </table></div>
-  </section>
-
-  <div class="cg-two">
-    <section class="cg-card" id="roadmap">
+    <section class="cg-card" id="roadmap" data-embeddable>
       <h2>Roadmap</h2>
-      <p class="cg-muted"><span data-draw="rDone" data-source="roadmapProgress" data-field="done" data-row="0">—</span> of <span data-draw="rTotal" data-source="roadmapProgress" data-field="total" data-row="0">—</span> items done.</p>
-      <div class="cg-bar"><i data-draw="rBar"></i></div>
-      <h2 style="font-size:var(--cds-font-size-body)">Still open</h2>
-      <div class="cg-scroll"><table data-source="roadmap" data-row-key="item">
-        <thead><tr><th data-field="milestone">Milestone</th><th data-field="item">Item</th></tr></thead>
-        <tbody data-draw="roadmapBody"></tbody>
-      </table></div>
+      <p class="cg-muted"><b data-draw="rmDone" data-source="roadmapProgress" data-field="done" data-row="0">—</b> of <b data-draw="rmTotal" data-source="roadmapProgress" data-field="total" data-row="0">—</b> items done. Open items first.</p>
+      <div class="cg-bar"><div data-draw="rmBar"></div></div>
+      <div class="cg-scroll">
+        <table data-source="roadmap" data-row-key="item">
+          <thead><tr><th data-field="done">Status</th><th data-field="milestone">Milestone</th><th data-field="item">Item</th></tr></thead>
+          <tbody data-draw="roadmapRows"></tbody>
+        </table>
+      </div>
     </section>
-    <section class="cg-card" id="changes">
-      <h2>Recent changes</h2>
-      <div class="cg-scroll"><table data-source="changes" data-row-key="change">
-        <thead><tr><th data-field="date">Date</th><th data-field="change">Change</th></tr></thead>
-        <tbody data-draw="changesBody"></tbody>
-      </table></div>
+    <section class="cg-card" id="events" data-embeddable>
+      <h2>What the game will measure</h2>
+      <p class="cg-muted">The moments the game reports to its analytics hook. Nothing is sent anywhere yet.</p>
+      <table data-source="events" data-row-key="event">
+        <thead><tr><th data-field="event">Event</th><th data-field="what_it_tells">What it tells us</th><th data-field="collected">Collected</th></tr></thead>
+        <tbody data-draw="eventRows"></tbody>
+      </table>
     </section>
   </div>
 
-  <section class="cg-card" id="events">
-    <h2>What the game will measure once analytics is connected</h2>
-    <p class="cg-muted">The game already reports these moments, but they go nowhere yet. Connecting an analytics service turns them into real player numbers on this dashboard.</p>
-    <div class="cg-scroll"><table data-source="events" data-row-key="event">
-      <thead><tr><th data-field="event">Event</th><th data-field="what_it_tells">What it tells you</th><th data-field="collected">Collected</th></tr></thead>
-      <tbody data-draw="eventsBody"></tbody>
-    </table></div>
+  <section class="cg-card" id="changes" data-embeddable>
+    <h2>Recent changes</h2>
+    <p class="cg-muted">What shipped since 1 December, newest first, from the code history.</p>
+    <div class="cg-scroll">
+      <table data-source="changes" data-row-key="change">
+        <thead><tr><th data-field="date">Date</th><th data-field="change">Change</th></tr></thead>
+        <tbody data-draw="changeRows"></tbody>
+      </table>
+    </div>
   </section>
 </div>
 
 <script>
-// Fixed references chosen for the game.
-const GOAL_MIN = 2, GOAL_MAX = 4, SECONDS_PER_MOVE = 2.5, OFF_TARGET_POINTS = 12;
-window.CG = { GOAL_MIN, GOAL_MAX, SECONDS_PER_MOVE, OFF_TARGET_POINTS };
-
-dash.calc("overview", {
-  title: "Journey overview",
-  description: "Counts and averages over all Journey levels.",
-  inputs: ["levels"],
-  fn: (levels) => {
-    const n = levels.length;
-    const avg = n ? levels.reduce((a, l) => a + Number(l.win_pct), 0) / n : 0;
-    return [{
-      levels: n,
-      worlds: new Set(levels.map((l) => l.world)).size,
-      hard_super: levels.filter((l) => l.label !== "Normal").length,
-      avg_win: Math.round(avg),
-      off_target: levels.filter((l) => Math.abs(Number(l.win_pct) - Number(l.target_win_pct)) > 12).length,
-    }];
-  },
-});
-
-dash.calc("worlds", {
-  title: "Worlds summary",
-  description: "Per world: average win and 3-star rate, Hard and Super Hard count, and expected attempts to clear every level once (1 ÷ win rate, summed).",
-  inputs: ["levels"],
-  fn: (levels) => d3.groups(levels, (l) => Number(l.world)).map(([world, ls]) => ({
-    world,
-    name: ls[0].world_name,
-    avg_win: Math.round(d3.mean(ls, (l) => Number(l.win_pct))),
-    avg_three: Math.round(d3.mean(ls, (l) => Number(l.three_star_pct))),
-    hard_super: ls.filter((l) => l.label !== "Normal").length,
-    attempts: Math.round(d3.sum(ls, (l) => 100 / Math.max(Number(l.win_pct), 2))),
-  })),
-});
-
-dash.calc("attention", {
-  title: "Levels off their planned difficulty",
-  description: "Levels whose simulated win rate is more than 12 points from the planned target.",
-  inputs: ["levels"],
-  fn: (levels) => levels
-    .map((l) => ({ level: Number(l.level), label: l.label, win_pct: Number(l.win_pct), target_win_pct: Number(l.target_win_pct), gap: Math.round(Number(l.win_pct) - Number(l.target_win_pct)) }))
-    .filter((l) => Math.abs(l.gap) > 12)
-    .sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)),
-});
-
-dash.calc("chestPlan", {
-  title: "When each star chest opens",
-  description: "Expected stars per level = 3 × (share of wins that get 3 stars) + 2 × 60% of the rest + 1 × 40% of the rest, weighted ×Hard / ×Super Hard, added up level by level until each chest's stars are reached.",
-  inputs: ["levels", "chests", "economy"],
-  fn: (levels, chests, economy) => {
-    const val = (s) => Number((economy.find((e) => e.setting === s) || {}).value);
-    const per = val("Stars per chest"), wHard = val("Hard level star weight"), wSuper = val("Super Hard level star weight");
-    const out = [];
-    let acc = 0;
-    for (const l of levels) {
-      const win = Number(l.win_pct), three = Number(l.three_star_pct);
-      const r3 = win > 0 ? Math.min(three / win, 1) : 0;
-      const stars = 3 * r3 + 2 * (1 - r3) * 0.6 + (1 - r3) * 0.4;
-      acc += stars * (l.label === "Hard" ? wHard : l.label === "Super Hard" ? wSuper : 1);
-      while (out.length < chests.length && acc >= (out.length + 1) * per) {
-        const c = chests[out.length];
-        const parts = [`${c.hints} hint${Number(c.hints) === 1 ? "" : "s"}`, `${c.hearts} heart${Number(c.hearts) === 1 ? "" : "s"}`];
-        if (c.theme) parts.push(`${c.theme} theme`);
-        out.push({ chest: Number(c.chest), opens_at_level: Number(l.level), reward: parts.join(", ") });
-      }
-    }
-    return out;
-  },
+dash.calc("dailySummary", {
+  title: "Daily stars, next 14 days",
+  description: "Average stars each bot would earn over the next 14 Dailies, and on how many of those days it gets all three.",
+  inputs: ["daily"],
+  fn: (daily) => [{
+    casual_avg_stars: daily.length ? Math.round((daily.reduce((a, d) => a + Number(d.casual_stars), 0) / daily.length) * 10) / 10 : null,
+    careful_avg_stars: daily.length ? Math.round((daily.reduce((a, d) => a + Number(d.careful_stars), 0) / daily.length) * 10) / 10 : null,
+    casual_three_star_days: daily.filter((d) => Number(d.casual_stars) === 3).length,
+  }],
 });
 
 dash.calc("roadmapProgress", {
@@ -220,138 +136,143 @@ dash.calc("roadmapProgress", {
 <script>
 const fmt = d3.format(",");
 const ok = (id) => dash.data(id).status === "ok";
+const row = (id, where) => (ok(id) ? dash.data(id).data.find(where) || null : null);
 const first = (id) => (ok(id) && dash.data(id).data.length ? dash.data(id).data[0] : null);
-const casual = () => (ok("endless") ? dash.data("endless").data.find((r) => r.player === "Casual bot") : null);
-const econ = (s) => (ok("economy") ? (dash.data("economy").data.find((e) => e.setting === s) || {}).value : null);
+const unskel = (el, id) => { if (dash.data(id).status !== "loading") el.classList.remove("dash-skeleton"); };
+const bal = (who) => row("balance", (r) => r.player === who);
 
-const text = (name, get, cls) => dash.draw(name, (el) => {
+const num = (name, id, get, show = (v) => v) => dash.draw(name, (el) => {
+  unskel(el, id);
   const v = get();
-  el.textContent = v == null ? "—" : v;
-  if (cls) el.className = v == null ? "" : cls(v);
+  el.textContent = v == null ? "—" : show(v);
 });
-text("tLevels", () => first("overview")?.levels);
-text("tOff", () => first("overview")?.off_target);
-text("tMin", () => casual()?.minutes_median);
-text("tVsGoal", () => { const c = casual(); if (!c) return null; const m = Number(c.minutes_median); return m > CG.GOAL_MAX ? "longer than" : m < CG.GOAL_MIN ? "shorter than" : "within"; });
-text("kLevels", () => first("overview")?.levels);
-text("kWorlds", () => first("overview")?.worlds);
-text("kHard", () => first("overview")?.hard_super);
-text("kWin", () => (first("overview") ? `${first("overview").avg_win}%` : null));
-text("kOff", () => first("overview")?.off_target, (v) => (v > 10 ? "bad" : v > 0 ? "warn" : "ok"));
-text("kChest", () => first("chestPlan")?.opens_at_level, (v) => (v > 10 ? "warn" : "ok"));
-text("kEndless", () => casual()?.minutes_median, (v) => (Number(v) > CG.GOAL_MAX ? "bad" : "ok"));
-text("eHard", () => econ("Hard level star weight"));
-text("eSuper", () => econ("Super Hard level star weight"));
-text("eStars", () => econ("Stars per chest"));
-text("rDone", () => first("roadmapProgress")?.done);
-text("rTotal", () => first("roadmapProgress")?.total);
-dash.draw("rBar", (el) => {
+num("tCasual", "balance", () => bal("Casual bot")?.minutes_median);
+num("tCareful", "balance", () => bal("Careful bot")?.minutes_median);
+num("tStars", "dailySummary", () => first("dailySummary")?.casual_avg_stars);
+num("kCasual", "balance", () => bal("Casual bot")?.minutes_median);
+num("kCareful", "balance", () => bal("Careful bot")?.minutes_median);
+num("kMerge", "balance", () => bal("Casual bot")?.merge_pct, (v) => `${v}%`);
+num("kChain", "balance", () => bal("Casual bot")?.chain_pct, (v) => `${v}%`);
+num("kTop", "balance", () => bal("Casual bot")?.top_tile_median);
+num("kStars", "dailySummary", () => first("dailySummary")?.casual_avg_stars);
+num("rmDone", "roadmapProgress", () => first("roadmapProgress")?.done);
+num("rmTotal", "roadmapProgress", () => first("roadmapProgress")?.total);
+dash.draw("rmBar", (el) => {
   const p = first("roadmapProgress");
-  el.style.width = p ? `${(100 * p.done) / p.total}%` : "0%";
-  el.style.background = dash.colors[0];
+  el.style.width = p && p.total ? `${(100 * p.done) / p.total}%` : "0";
 });
+dash.draw("lgCasual", (el) => { el.style.background = dash.colors[0]; });
+dash.draw("lgCareful", (el) => { el.style.background = dash.colors[1]; });
 
-function table(name, source, keyOf, cols, filter) {
+// Tables: rows as the data has them, each cell as text.
+function rows(name, id, cols, opts = {}) {
   dash.draw(name, (tb) => {
-    const d = dash.data(source);
-    if (d.status !== "ok") {
-      tb.replaceChildren();
-      if (d.status === "error") {
-        const tr = tb.insertRow(), td = tr.insertCell();
-        td.colSpan = cols.length;
-        td.textContent = "Couldn't load this table.";
-      }
+    const d = dash.data(id);
+    tb.replaceChildren();
+    if (d.status === "error") {
+      const tr = tb.insertRow(), td = tr.insertCell();
+      td.colSpan = cols.length;
+      td.className = "cg-err";
+      td.textContent = "This table could not load.";
       return;
     }
-    const rows = filter ? filter(d.data) : d.data;
-    tb.replaceChildren(...rows.map((r) => {
-      const tr = document.createElement("tr");
-      tr.dataset.key = String(keyOf(r));
+    if (d.status !== "ok") return;
+    const list = opts.sort ? [...d.data].sort(opts.sort) : d.data;
+    for (const r of list) {
+      const tr = tb.insertRow();
       for (const c of cols) {
         const td = tr.insertCell();
-        if (c.n) td.className = "n";
-        c.render(td, r);
+        const v = r[c.key];
+        td.textContent = v == null ? "" : c.fmt ? c.fmt(v) : String(v);
+        if (c.num) td.className = "num";
+        if (c.cls) td.className = c.cls(v);
       }
-      return tr;
-    }));
+    }
   });
 }
-const plain = (f, suffix = "") => ({ render: (td, r) => (td.textContent = r[f] == null || r[f] === "" ? "" : `${r[f]}${suffix}`) });
-const num = (f, suffix = "") => ({ n: true, render: (td, r) => (td.textContent = r[f] == null ? "" : `${fmt(r[f])}${suffix}`) });
-const pill = (f, cls) => ({ render: (td, r) => { const s = document.createElement("span"); s.className = `cg-pill ${cls(r)}`; s.textContent = r[f]; td.append(s); } });
+const n = (v) => fmt(Number(v));
+const stars = (v) => "★".repeat(Number(v)) || "0";
+rows("dailyRows", "daily", [
+  { key: "date" }, { key: "weekday" }, { key: "daily", num: true }, { key: "difficulty" },
+  { key: "star1", num: true, fmt: n }, { key: "star2", num: true, fmt: n }, { key: "star3", num: true, fmt: n },
+  { key: "casual_score", num: true, fmt: n }, { key: "casual_stars", num: true, fmt: stars },
+  { key: "careful_score", num: true, fmt: n }, { key: "careful_stars", num: true, fmt: stars },
+]);
+rows("balanceRows", "balance", [
+  { key: "player" }, { key: "swipes_p10", num: true, fmt: n }, { key: "swipes_median", num: true, fmt: n }, { key: "swipes_p90", num: true, fmt: n },
+  { key: "minutes_median", num: true }, { key: "merge_pct", num: true, fmt: (v) => `${v}%` }, { key: "chain_pct", num: true, fmt: (v) => `${v}%` },
+  { key: "longest_chain", num: true, fmt: (v) => `×${v}` }, { key: "top_tile_median", num: true }, { key: "score_median", num: true, fmt: n },
+]);
+rows("roadmapRows", "roadmap", [
+  { key: "done", cls: (v) => (v === "Done" ? "cg-done" : "cg-open") }, { key: "milestone" }, { key: "item" },
+], { sort: (a, b) => (a.done === b.done ? 0 : a.done === "Open" ? -1 : 1) });
+rows("eventRows", "events", [{ key: "event" }, { key: "what_it_tells" }, { key: "collected", cls: () => "cg-open" }]);
+rows("changeRows", "changes", [{ key: "date" }, { key: "change" }]);
 
-table("worldsBody", "worlds", (r) => r.world, [plain("world"), plain("name"), num("avg_win", "%"), num("avg_three", "%"), num("hard_super"), num("attempts")]);
-table("attentionBody", "attention", (r) => r.level, [plain("level"), pill("label", (r) => (r.label === "Normal" ? "" : "warn")), num("win_pct", "%"), num("target_win_pct", "%"),
-  { n: true, render: (td, r) => { td.textContent = `${r.gap > 0 ? "+" : ""}${r.gap}`; td.style.color = r.gap > 0 ? "var(--color-warn)" : "var(--color-bad)"; } }]);
-table("chestBody", "chestPlan", (r) => r.chest, [plain("chest"), num("opens_at_level"), plain("reward")]);
-table("themesBody", "themes", (r) => r.theme, [plain("theme"),
-  { render: (td, r) => { const w = document.createElement("span"); w.className = "cg-sw"; for (const c of String(r.colors).split(" ")) { if (!/^#[0-9a-f]{6}$/i.test(c)) continue; const i = document.createElement("i"); i.style.background = c; w.append(i); } td.append(w); } },
-  plain("unlocks"), num("closest_pair_difference"),
-  { render: (td, r) => { const s = document.createElement("span"); s.className = `cg-pill ${r.too_alike ? "bad" : "ok"}`; s.textContent = r.too_alike ? `Too alike: ${r.too_alike}` : "Clear"; td.append(s); } }]);
-table("economyBody", "economy", (r) => r.setting, [plain("setting"), num("value"), plain("unit")]);
-table("endlessBody", "endless", (r) => r.player, [plain("player"), num("moves_median"), num("minutes_median"), num("avg_score"), num("fevers"), num("supernovas"), num("rush_end_pct", "%")]);
-table("roadmapBody", "roadmap", (r) => r.item, [plain("milestone"), plain("item")], (rows) => rows.filter((r) => r.done === "Open"));
-table("changesBody", "changes", (r) => r.change, [plain("date"), plain("change")], (rows) => rows.slice(0, 12));
-table("eventsBody", "events", (r) => r.event, [plain("event"), plain("what_it_tells"), pill("collected", () => "warn")]);
-
-for (const [id, c] of [["lgWin", 0], ["lgTarget", "ref"], ["lgHard", 1], ["lgSuper", 2]]) {
-  for (const el of document.querySelectorAll(`#${id}`)) el.style.background = c === "ref" ? "var(--cds-chart-reference)" : dash.colors[c];
-}
-</script>
-
-<script>
-dash.draw("diffChart", (el) => {
-  const d = dash.data("levels");
-  if (d.status !== "ok") { el.replaceChildren(); el.textContent = d.status === "error" ? "Couldn't load levels." : ""; return; }
-  const rows = d.data.map((r) => ({ ...r, level: Number(r.level), win: Number(r.win_pct), target: Number(r.target_win_pct) }));
-  const W = el.clientWidth || 600, H = 260, m = { t: 10, r: 10, b: 28, l: 38 };
-  const x = d3.scaleLinear().domain([1, rows.length]).range([m.l, W - m.r]);
-  const y = d3.scaleLinear().domain([0, 100]).range([H - m.b, m.t]);
+// The Daily chart: star lines as dashed steps, bot scores as dots, a tooltip per day.
+dash.draw("dailyPlot", (el) => {
+  const d = dash.data("daily");
+  unskel(el, "daily");
   el.replaceChildren();
+  if (d.status === "error") {
+    const p = document.createElement("p");
+    p.className = "cg-err";
+    p.textContent = "The Daily chart could not load.";
+    el.append(p);
+    return;
+  }
+  if (d.status !== "ok" || !d.data.length) { el.textContent = "—"; return; }
+  const data = d.data.map((r) => ({ ...r, s1: +r.star1, s2: +r.star2, s3: +r.star3, cs: +r.casual_score, fs: +r.careful_score }));
+  const W = el.clientWidth || 600, H = 280, m = { t: 12, r: 34, b: 36, l: 48 };
+  const x = d3.scalePoint(data.map((r) => r.date), [m.l, W - m.r]).padding(0.5);
+  const top = d3.max(data, (r) => Math.max(r.s3, r.cs, r.fs)) * 1.08;
+  const y = d3.scaleLinear([0, top], [H - m.b, m.t]).nice();
   const svg = d3.select(el).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("height", H)
-    .attr("role", "img").attr("aria-label", "Simulated win rate for each Journey level against its planned target");
-  svg.append("g").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 80))).tickFormat((v) => `Lv ${v}`))
-    .call((g) => g.selectAll("line,path").style("stroke", "var(--cds-chart-axis)"));
-  svg.append("g").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => `${v}%`))
-    .call((g) => g.select("path").remove()).call((g) => g.selectAll("line").attr("x2", W - m.l - m.r).style("stroke", "var(--cds-chart-grid)"));
-  const line = (f) => d3.line().x((r) => x(r.level)).y((r) => y(f(r)));
-  svg.append("path").datum(rows).attr("d", line((r) => r.target)).attr("fill", "none").style("stroke", "var(--cds-chart-reference)").attr("stroke-width", 1.5).attr("stroke-dasharray", "4 3");
-  svg.append("path").datum(rows).attr("d", line((r) => r.win)).attr("fill", "none").style("stroke", dash.colors[0]).attr("stroke-width", 1.5);
-  svg.selectAll("circle").data(rows.filter((r) => r.label !== "Normal")).join("circle")
-    .attr("cx", (r) => x(r.level)).attr("cy", (r) => y(r.win)).attr("r", 3.5)
-    .style("fill", (r) => (r.label === "Hard" ? dash.colors[1] : dash.colors[2]));
-  const tip = d3.select(el).append("div").attr("class", "cg-tip").style("display", "none");
-  const guide = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).style("stroke", "var(--cds-chart-axis)").style("display", "none");
-  svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b).attr("fill", "transparent")
-    .on("pointermove", (ev) => {
-      const [px] = d3.pointer(ev);
-      const r = rows[Math.max(0, Math.min(rows.length - 1, Math.round(x.invert(px)) - 1))];
-      guide.attr("x1", x(r.level)).attr("x2", x(r.level)).style("display", null);
-      tip.style("display", null).text(`Level ${r.level} · ${r.world_name} · ${r.label} — wins ${r.win}% (plan ${r.target}%), 3 stars ${r.three_star_pct}%`);
-      const tw = tip.node().offsetWidth;
-      tip.style("left", `${Math.max(0, Math.min(W - tw, x(r.level) - tw / 2))}px`).style("top", "0px");
-    })
-    .on("pointerleave", () => { tip.style("display", "none"); guide.style("display", "none"); });
-});
-
-dash.draw("endlessChart", (el) => {
-  const d = dash.data("endless");
-  if (d.status !== "ok") { el.replaceChildren(); el.textContent = d.status === "error" ? "Couldn't load Endless results." : ""; return; }
-  const mins = (moves) => (Number(moves) * CG.SECONDS_PER_MOVE) / 60;
-  const rows = d.data.map((r) => ({ name: r.player, lo: mins(r.moves_p10), mid: mins(r.moves_median), hi: mins(r.moves_p90) }));
-  const W = el.clientWidth || 600, rowH = 44, m = { t: 8, r: 16, b: 26, l: 86 }, H = m.t + m.b + rows.length * rowH;
-  const x = d3.scaleLinear().domain([0, Math.max(CG.GOAL_MAX, d3.max(rows, (r) => r.hi)) * 1.05]).range([m.l, W - m.r]);
-  el.replaceChildren();
-  const svg = d3.select(el).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("height", H)
-    .attr("role", "img").attr("aria-label", "Endless game length in minutes for casual and good bots, against the 2 to 4 minute goal");
-  svg.append("rect").attr("x", x(CG.GOAL_MIN)).attr("width", x(CG.GOAL_MAX) - x(CG.GOAL_MIN)).attr("y", m.t).attr("height", H - m.t - m.b).style("fill", "var(--cds-chart-grid)");
-  svg.append("g").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 90))).tickFormat((v) => `${v} min`))
-    .call((g) => g.selectAll("line,path").style("stroke", "var(--cds-chart-axis)"));
-  const g = svg.selectAll("g.row").data(rows).join("g").attr("class", "row").attr("transform", (r, i) => `translate(0,${m.t + i * rowH})`);
-  g.append("text").attr("x", 0).attr("y", rowH / 2 + 4).text((r) => r.name);
-  g.append("line").attr("x1", (r) => x(r.lo)).attr("x2", (r) => x(r.hi)).attr("y1", rowH / 2).attr("y2", rowH / 2).style("stroke", "var(--cds-chart-axis)").attr("stroke-width", 2);
-  g.append("rect").attr("x", x(0)).attr("width", (r) => x(r.mid) - x(0)).attr("y", rowH / 2 - 9).attr("height", 18).attr("rx", 3)
-    .style("fill", (r) => (r.mid > CG.GOAL_MAX ? "var(--cds-chart-status-critical)" : dash.colors[0])).style("opacity", 0.85);
-  g.append("text").attr("x", (r) => Math.min(x(r.hi) + 6, W - 60)).attr("y", rowH / 2 + 4).text((r) => `${r.mid.toFixed(1)} min`);
+    .attr("role", "img").attr("aria-label", "Daily star lines and bot scores for the next 14 days");
+  svg.append("g").attr("transform", `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(",")).tickSize(-(W - m.l - m.r)))
+    .call((g) => g.select(".domain").remove())
+    .call((g) => g.selectAll("line").style("stroke", "var(--cds-chart-grid)"));
+  const step = Math.max(1, Math.ceil(data.length / Math.max(1, Math.floor((W - m.l - m.r) / 52))));
+  svg.append("g").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickValues(data.filter((_, i) => i % step === 0).map((r) => r.date))
+      .tickFormat((v) => { const r = data.find((q) => q.date === v); return `${r.weekday} ${Number(v.slice(8))}`; }))
+    .call((g) => g.select(".domain").style("stroke", "var(--cds-chart-axis)"))
+    .call((g) => g.selectAll("line").style("stroke", "var(--cds-chart-axis)"));
+  for (const [k, label] of [["s1", "★"], ["s2", "★★"], ["s3", "★★★"]]) {
+    svg.append("path").datum(data).attr("fill", "none")
+      .style("stroke", "var(--cds-chart-reference)").attr("stroke-width", k === "s3" ? 2 : 1.4).attr("stroke-dasharray", "4 3")
+      .attr("d", d3.line().x((r) => x(r.date)).y((r) => y(r[k])));
+    const last = data[data.length - 1];
+    svg.append("text").attr("x", x(last.date) + 6).attr("y", y(last[k]) + 4).text(label);
+  }
+  for (const [k, color] of [["cs", dash.colors[0]], ["fs", dash.colors[1]]]) {
+    svg.append("g").selectAll("circle").data(data).join("circle")
+      .attr("cx", (r) => x(r.date) + (k === "cs" ? -4 : 4)).attr("cy", (r) => y(r[k])).attr("r", 4.5).style("fill", color);
+  }
+  const tip = document.createElement("div");
+  tip.className = "cg-tip";
+  tip.hidden = true;
+  el.append(tip);
+  const guide = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).style("stroke", "var(--cds-chart-axis)").attr("opacity", 0);
+  svg.on("pointermove", (ev) => {
+    const [px] = d3.pointer(ev);
+    const r = data.reduce((a, b) => (Math.abs(x(b.date) - px) < Math.abs(x(a.date) - px) ? b : a));
+    guide.attr("x1", x(r.date)).attr("x2", x(r.date)).attr("opacity", 1);
+    tip.replaceChildren();
+    const h = document.createElement("b");
+    h.textContent = `Daily #${r.daily} · ${r.weekday} ${r.date} · ${r.difficulty}`;
+    tip.append(h);
+    for (const line of [`Star lines: ${fmt(r.s1)} / ${fmt(r.s2)} / ${fmt(r.s3)}`, `Casual bot: ${fmt(r.cs)} (${stars(r.casual_stars)})`, `Careful bot: ${fmt(r.fs)} (${stars(r.careful_stars)})`]) {
+      const s = document.createElement("div");
+      s.textContent = line;
+      tip.append(s);
+    }
+    tip.hidden = false;
+    const px2 = (x(r.date) / W) * el.clientWidth;
+    tip.style.left = `${Math.min(Math.max(0, px2 + 10), el.clientWidth - tip.offsetWidth)}px`;
+    tip.style.top = "8px";
+  });
+  svg.on("pointerleave", () => { tip.hidden = true; guide.attr("opacity", 0); });
 });
 </script>

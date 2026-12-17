@@ -11,7 +11,7 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 - [x] Swipe Daily: 40 swipes, same tiles for everyone, 3 star lines from a fixed bot, share text, resumable
 - [x] Home screen (Play, Daily card, how to play, sound)
 - [x] Removed the tap-to-place game; the no-rigging test now checks the swipe dealer
-- [ ] Dashboard shows the swipe game (balance numbers, Daily star lines, roadmap, changes)
+- [x] Dashboard shows the swipe game (balance numbers, Daily star lines, roadmap, changes)
 - [ ] Sign-in + leaderboards (Daily and best score); scores checked by replaying the swipes (service: Loai decides)
 - [ ] Extras like undo, studied first (bot sims + fairness): which extras, how earned, effect on the Daily
 

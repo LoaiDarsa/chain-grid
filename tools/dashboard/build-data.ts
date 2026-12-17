@@ -1,22 +1,19 @@
 /**
  * Builds the data files for the Chain Grid dashboard (a private claude.ai Data artifact).
- * Run: npx vite-node tools/dashboard/build-data.ts   → tools/dashboard/out/*.json, then upload them to the dashboard.
+ * Run: npm run dashboard   → tools/dashboard/out/*.json, then upload them to the dashboard and point its datasets at them.
  *
  * Every file is {rows, meta}; meta carries this script so readers can see how each number was made.
- * Level difficulty comes from the same simulated player as scripts/difficulty.ts (600 tries per level).
- * Endless numbers come from `npm run sim 300` saved to /tmp/sim_now.txt.
- * There is no real player data yet: the game's analytics hook sends nothing anywhere.
+ * There is no real player data yet: the game's analytics hook sends nothing anywhere. All player numbers come from bots:
+ *  - casual: picks the swipe that scores most right now, with a lot of noise (roughly a new player);
+ *  - careful: looks two swipes ahead, keeps the biggest tile in a corner and the board open (the Daily's "tidy" bot).
  */
 import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { playout } from "../../scripts/difficulty";
-import LEVELS from "../../src/engine/levels.json";
-import { goalText, type Puzzle } from "../../src/engine/puzzle";
-import { labelOf, levelPlan, LEVELS_PER_WORLD, slotOf, worldOf } from "../../src/engine/journey";
-import { CHEST_STARS, chestReward, LABEL_WEIGHT, THEMES } from "../../src/engine/chests";
-import { MAX_LIVES, REFILL_MS } from "../../src/engine/lives";
-import { THEME_PALETTES } from "../../src/ui/boardview";
+import { nextRandom } from "../../src/engine/rng";
+import { DIRS, newSwipeGame, swipe, type SwipeResult, type SwipeState } from "../../src/engine/swipe";
+import { botMove, chainLength, DAILY_SWIPES, dailyLines, dailyNumber, dailyPar, dailySeed, dailyStars, TIER_NAMES, tierFor } from "../../src/engine/swipe-daily";
 
+const SECONDS_PER_SWIPE = 1.5; // assumed: about 0.4 s of animation plus a second to decide
 const here = new URL("./", import.meta.url);
 const self = readFileSync(new URL("./build-data.ts", here), "utf8");
 mkdirSync(new URL("./out/", here), { recursive: true });
@@ -26,107 +23,83 @@ const write = (name: string, rows: object[], input: string) =>
     JSON.stringify({ rows, meta: [{ label: "build-data.ts", value: self, type: "code", lang: "typescript" }, { label: "Input", value: input }] }),
   );
 
-// Levels: design data + simulated win and 3-star rates.
-const N = 600;
-const levels = (LEVELS as Puzzle[]).map((p, i) => {
-  const L = i + 1;
-  let rng = 1234 + L * 7919, win = 0, three = 0;
-  for (let k = 0; k < N; k++) {
-    const r = playout(p, rng);
-    rng = r.rng;
-    if (r.won) {
-      win++;
-      if (p.tidy ? r.left <= p.tidy[0] : r.moves <= p.par) three++;
-    }
+type Bot = (s: SwipeState, rng: number) => [SwipeResult | null, number];
+const empties = (s: SwipeState) => s.cells.filter((c) => !c).length;
+const casual: Bot = (s, rng) => {
+  let best = -Infinity, pick: SwipeResult | null = null;
+  for (const d of DIRS) {
+    const r = swipe(s, d);
+    if (!r) continue;
+    let u: number;
+    [u, rng] = nextRandom(rng);
+    const v = r.points + 6 * empties(r.state) + 60 * u;
+    if (v > best) [best, pick] = [v, r];
   }
-  const plan = levelPlan(L);
-  const label = labelOf(L);
-  return {
-    level: L,
-    world: Math.floor((L - 1) / LEVELS_PER_WORLD) + 1,
-    world_name: worldOf(L).name,
-    role: slotOf(L),
-    label: label === "hard" ? "Hard" : label === "superhard" ? "Super Hard" : "Normal",
-    goal: p.goals.map(goalText).join(" + "),
-    board: `${Math.round(Math.sqrt(p.board.length))}×${Math.round(Math.sqrt(p.board.length))}`,
-    par: p.par,
-    tiles: p.queue.length,
-    win_pct: Math.round((win / N) * 1000) / 10,
-    three_star_pct: Math.round((three / N) * 1000) / 10,
-    target_win_pct: Math.round(plan.target * 100),
-  };
-});
-write("levels", levels, "src/engine/levels.json, src/engine/journey.ts; 600 simulated tries per level");
+  return [pick, rng];
+};
+const careful: Bot = (s, rng) => [botMove(s, "tidy"), rng];
 
-// Rewards: chest cycle and economy settings.
-write(
-  "chests",
-  Array.from({ length: 12 }, (_, k) => {
-    const r = chestReward(k + 1);
-    return { chest: k + 1, hints: r.hints, hearts: r.hearts, theme: r.theme ? THEME_PALETTES[r.theme].name : "" };
-  }),
-  "src/engine/chests.ts",
-);
-write(
-  "economy",
-  [
-    { setting: "Stars per chest", value: CHEST_STARS, unit: "stars" },
-    { setting: "Hard level star weight", value: LABEL_WEIGHT.hard, unit: "×" },
-    { setting: "Super Hard level star weight", value: LABEL_WEIGHT.superhard, unit: "×" },
-    { setting: "Max hearts", value: MAX_LIVES, unit: "hearts" },
-    { setting: "Heart refill", value: REFILL_MS / 60000, unit: "minutes" },
-    { setting: "Hearts per rewarded ad", value: 1, unit: "hearts" },
-  ],
-  "src/engine/chests.ts, src/engine/lives.ts",
-);
-
-// Themes: how far apart neighbouring tile colours are (CIE76 ΔE; under 14 is hard to tell apart at a glance).
-function lab(h: string) {
-  const n = parseInt(h.slice(1), 16);
-  const f = (c: number) => ((c /= 255) > 0.04045 ? ((c + 0.055) / 1.055) ** 2.4 : c / 12.92);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(f);
-  const t = (v: number) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
-  const X = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, Y = r * 0.2126 + g * 0.7152 + b * 0.0722, Z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
-  return [116 * t(Y) - 16, 500 * (t(X) - t(Y)), 200 * (t(Y) - t(Z))];
+function play(bot: Bot, seed: number, limit = 3000) {
+  let s = newSwipeGame(seed), rng = seed ^ 0x5bd1e995;
+  let merges = 0, chains = 0, longest = 1;
+  while (!s.over && s.moves < limit) {
+    let r: SwipeResult | null;
+    [r, rng] = bot(s, rng);
+    if (!r) break;
+    if (r.merges.length) merges++;
+    if (r.chains.length) chains++;
+    longest = Math.max(longest, chainLength(r));
+    s = r.state;
+  }
+  return { swipes: s.moves, score: s.score, top: s.top, merges, chains, longest };
 }
-const dE = (a: string, b: string) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
-write(
-  "themes",
-  THEMES.map((id, i) => {
-    const c = THEME_PALETTES[id].colors;
-    const diffs = c.slice(0, 9).map((x, k) => dE(x, c[k + 1]));
-    const close = diffs.flatMap((d, k) => (d < 14 ? [`${k + 1}–${k + 2}`] : []));
-    return {
-      theme: THEME_PALETTES[id].name,
-      unlocks: i === 0 ? "Start" : `Chest ${i * 2}`,
-      closest_pair_difference: Math.round(Math.min(...diffs)),
-      too_alike: close.join(", "),
-      colors: c.join(" "),
-    };
-  }),
-  "src/ui/boardview.ts THEME_PALETTES; colour difference CIE76 ΔE",
-);
+const q = (a: number[], p: number) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 
-// Endless balance from the simulator.
-const sim = readFileSync("/tmp/sim_now.txt", "utf8");
-const endless = ["casual", "good"].map((who) => {
-  const block = sim.slice(sim.indexOf(`${who}:`)).split(/\n(?=\w+:)/)[0];
-  const num = (re: RegExp) => Number(block.match(re)?.[1] ?? NaN);
-  const [p10, p50, p90] = (block.match(/p10\/p50\/p90 (\d+)\/(\d+)\/(\d+)/) ?? []).slice(1).map(Number);
+// Free game balance: 300 games per bot.
+const GAMES = 300;
+const balance = (["casual", "careful"] as const).map((who) => {
+  const g = Array.from({ length: GAMES }, (_, i) => play(who === "casual" ? casual : careful, 1000 + i));
+  const sw = g.map((x) => x.swipes), total = sw.reduce((a, b) => a + b, 0);
   return {
-    player: who === "casual" ? "Casual bot" : "Good bot",
-    moves_p10: p10,
-    moves_median: p50,
-    moves_p90: p90,
-    minutes_median: Math.round((p50 * 2.5) / 6) / 10,
-    avg_score: num(/avg score (\d+)/),
-    rush_end_pct: num(/Rush (\d+)%/),
-    rocks_dropped: num(/rocks dropped ([\d.]+)/),
-    fevers: num(/Fever: ([\d.]+) per game/),
-    supernovas: num(/Supernovas ([\d.]+)/),
+    player: who === "casual" ? "Casual bot" : "Careful bot",
+    games: GAMES,
+    swipes_p10: q(sw, 0.1),
+    swipes_median: q(sw, 0.5),
+    swipes_p90: q(sw, 0.9),
+    minutes_median: Math.round((q(sw, 0.5) * SECONDS_PER_SWIPE) / 6) / 10,
+    merge_pct: Math.round((100 * g.reduce((a, x) => a + x.merges, 0)) / total),
+    chain_pct: Math.round((100 * g.reduce((a, x) => a + x.chains, 0)) / total),
+    longest_chain: Math.max(...g.map((x) => x.longest)),
+    top_tile_median: q(g.map((x) => x.top), 0.5),
+    score_median: q(g.map((x) => x.score), 0.5),
   };
 });
-write("endless", endless, "npm run sim 300 (scripts/simulate.ts); minutes assume 2.5 s per move");
+write("balance", balance, `src/engine/swipe.ts rules; ${GAMES} free games per bot; minutes assume ${SECONDS_PER_SWIPE} s per swipe`);
+
+// The Daily for the next 14 days: star lines and how each bot would do.
+const today = new Date();
+const daily = Array.from({ length: 14 }, (_, k) => {
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + k);
+  const lines = dailyLines(date);
+  const c = play(casual, dailySeed(date), DAILY_SWIPES);
+  const f = play(careful, dailySeed(date), DAILY_SWIPES);
+  const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return {
+    date: iso,
+    daily: dailyNumber(date),
+    weekday: date.toLocaleDateString("en-US", { weekday: "short" }),
+    difficulty: TIER_NAMES[tierFor(date)],
+    bot_par: dailyPar(date),
+    star1: lines[0],
+    star2: lines[1],
+    star3: lines[2],
+    casual_score: c.score,
+    casual_stars: dailyStars(c.score, lines),
+    careful_score: f.score,
+    careful_stars: dailyStars(f.score, lines),
+  };
+});
+write("daily", daily, `src/engine/swipe-daily.ts; the Daily from ${daily[0].date} for 14 days; each bot plays its ${DAILY_SWIPES} swipes once`);
 
 // Activity: recent changes and the roadmap.
 const log = execSync("git log --since=2026-12-01 --pretty=%ad%x09%s --date=short", { encoding: "utf8" })
@@ -150,30 +123,11 @@ write("roadmap", roadmap, "ROADMAP.md");
 
 // What the game would report once analytics is connected.
 const WHAT: Record<string, string> = {
-  game_start: "An Endless game starts",
-  move: "A tile is placed in Endless",
-  phase: "Endless enters a new wave phase",
-  tile_unlocked: "A player makes a new biggest tile",
-  game_over: "An Endless game ends (score, moves, wave)",
-  undo_ad_completed: "A rewarded ad for undo was watched",
-  hint_ad_completed: "A rewarded ad for a hint was watched",
-  share_clicked: "A result was copied to share",
-  tutorial_done: "The tutorial was finished",
-  board_grew: "The Endless board grew",
-  perk_chosen: "A perk was picked",
-  tool_ready: "A tool charged up",
-  tool_used: "A tool was used",
-  supernova: "A Supernova was fired",
-  puzzle_start: "A Daily puzzle attempt starts",
-  puzzle_solved: "The Daily puzzle was solved",
-  puzzle_failed: "A Daily puzzle attempt failed",
-  fever: "Fever started",
-  level_start: "A Journey level attempt starts",
-  level_failed: "A Journey level attempt failed",
-  level_complete: "A Journey level was completed (stars, moves)",
-  world_complete: "A Journey world was completed",
-  chest_opened: "A star chest was opened",
-  heart_ad_completed: "A rewarded ad for a heart was watched",
+  game_start: "A free game or the Daily starts",
+  game_over: "A free game ends (score, swipes, biggest tile)",
+  daily_start: "The Daily is opened (new or resumed)",
+  daily_done: "The Daily is finished (score, stars, biggest tile, best chain)",
+  share_clicked: "A result was shared or copied",
 };
 const events = [...readFileSync("src/ui/analytics.ts", "utf8").matchAll(/name: "([a-z_]+)"/g)].map((m) => ({
   event: m[1],
@@ -181,4 +135,6 @@ const events = [...readFileSync("src/ui/analytics.ts", "utf8").matchAll(/name: "
   collected: "Not yet",
 }));
 write("events", events, "src/ui/analytics.ts (track() currently sends nothing)");
-console.log(`dashboard data: ${levels.length} levels, ${log.length} changes, ${roadmap.length} roadmap items, ${events.length} events`);
+console.log(`dashboard data: ${balance.length} bots, ${daily.length} days, ${log.length} changes, ${roadmap.length} roadmap items, ${events.length} events`);
+console.log(JSON.stringify(balance, null, 1));
+console.log(daily.map((d) => `${d.date} ${d.weekday} ${d.difficulty} lines ${d.star1}/${d.star2}/${d.star3} casual ${d.casual_score} (${d.casual_stars}★) careful ${d.careful_score} (${d.careful_stars}★)`).join("\n"));
