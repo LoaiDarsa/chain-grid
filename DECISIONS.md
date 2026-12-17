@@ -24,6 +24,9 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
 - Secrets: the Supabase access token lives only in GitHub's secret store; the URL and publishable key are public by
   design and committed in online.config.json.
 - Privacy: only nickname and scores are public; a privacy policy page is needed before wider launch.
+- Live (Dec 17, 22:45): project in its own "Chain Grid" organization (Loai's old organization was blocked by the free
+  project limit, which counts every Owner/Admin's projects). Tested end to end from the live site: the server's
+  replayed scores matched the game's (Daily 3,235 / 2 stars; free game 7,225).
 
 ## 2026-12-17 (late): The dashboard follows the swipe game
 - Replaced the Journey/hearts/chests datasets and page with: free-game balance (casual and careful bots, 300 games
