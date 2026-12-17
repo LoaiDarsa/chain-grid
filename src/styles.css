@@ -521,3 +521,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .tilesnow { display: flex; align-items: center; justify-content: flex-end; gap: 1px; margin-top: 3px; font: 600 11px/1 Fredoka, sans-serif; opacity: .85; white-space: nowrap; color: #ffd84d; }
 .tidynow { transition: color .2s; }
 .tidynow.s3 { color: #ffd84d; } .tidynow.s2 { color: #fff; } .tidynow.s1 { color: #fff; opacity: .85; }
+/* Link to the Swipe & Chain prototype on the home screen (Dec 17 test) */
+.trynew { display: block; width: fit-content; margin: 12px auto 4px; padding: 12px 18px; border-radius: 999px; background: #ffd84d; color: #2a1536; font: 600 17px/1 Fredoka, sans-serif; text-decoration: none; box-shadow: 0 4px 0 #c79a12; animation: tryPulse 1.6s ease-in-out infinite alternate; }
+@keyframes tryPulse { to { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .trynew { animation: none; } }
