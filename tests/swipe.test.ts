@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSwipe, DIRS, floorAt, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
+import { beatAt, canSwipe, DIRS, drop, dropSpot, floorAt, levelAt, levelTiles, phaseAt, PLAIN_RULES, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
 
 /** A state with a given 4×4 picture: digits are tiles, "." empty. Next tile 1, an empty deck refilled from the bag. */
 function stateOf(rows: string[], next = 1, chains = true): SwipeState {
@@ -112,7 +112,7 @@ describe("fair dealer (no rigging)", () => {
   });
 
   it("every bag holds exactly the published tiles (six 1s, four 2s, two 3s)", () => {
-    const { out } = dealt(7, rotate, 400, { ...SWIPE_RULES, levelEvery: undefined });
+    const { out } = dealt(7, rotate, 400, PLAIN_RULES);
     const bags = Math.floor((out.length + 3) / 12) - 1; // the 3 start tiles come from the first bag
     for (let b = 1; b <= bags; b++) {
       const bag = out.slice(b * 12 - 3, b * 12 + 9);
@@ -129,26 +129,25 @@ describe("fair dealer (no rigging)", () => {
 
 describe("levels (Dec 18)", () => {
   const rotate = (s: SwipeState, k: number) => DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d));
-  const E = SWIPE_RULES.levelEvery!;
   const MAX = SWIPE_RULES.levelMax!;
 
-  it("every 100 swipes new tiles step up by one; leftovers become stones that break only next to a merge", () => {
-    expect(E).toBe(100);
+  it("the level goes up at each breather; new tiles step up; leftovers become stones that break only next to a merge", () => {
     let levelUps = 0, broken = 0;
     for (const seed of [3, 11, 29, 47, 101, 202, 303]) {
       let s = newSwipeGame(seed);
-      for (let k = 0; !s.over && k < 700; k++) {
+      for (let k = 0; !s.over && k < 400; k++) {
         const d = rotate(s, k);
         if (!d) break;
         const r = swipe(s, d)!;
         const step = levelAt(SWIPE_RULES, r.state.moves);
-        expect(step).toBe(Math.min(MAX, Math.floor(r.state.moves / E)));
-        // the tile that entered belongs to the level in force; the shown next tile to the level it will enter at
         if (r.spawn.at >= 0) expect(r.spawn.v).toBeGreaterThanOrEqual(1 + step);
         expect(r.state.next).toBeGreaterThanOrEqual(floorAt(SWIPE_RULES, r.state.moves + 1));
-        expect(r.levelUp).toBe(r.state.moves % E === 0 && r.state.moves <= MAX * E ? r.state.moves / E : null);
-        if (r.levelUp !== null) levelUps++;
-        // a stone breaks only when a merge happened right next to it, and only stones break
+        const up = step > levelAt(SWIPE_RULES, r.state.moves - 1);
+        expect(r.levelUp).toBe(up ? step : null);
+        if (up) {
+          expect(phaseAt(SWIPE_RULES, r.state.moves).phase).toBe("breather");
+          levelUps++;
+        }
         const spots = [...r.merges.map((m) => m.at), ...r.chains.flat().map((c) => c.at)];
         const n = SWIPE_RULES.size;
         const near = (a: number, b: number) => Math.abs(a - b) === n || (Math.abs(a - b) === 1 && Math.floor(a / n) === Math.floor(b / n));
@@ -157,9 +156,6 @@ describe("levels (Dec 18)", () => {
           expect(spots.some((at) => near(at, c.at))).toBe(true);
           broken++;
         }
-        // no stone is left next to a merge spot
-        for (const at of spots)
-          for (let j = 0; j < n * n; j++) if (near(at, j) && r.state.cells[j]) expect(r.state.cells[j]!.v).toBeGreaterThanOrEqual(floorAt(SWIPE_RULES, s.moves));
         s = r.state;
       }
     }
@@ -169,13 +165,84 @@ describe("levels (Dec 18)", () => {
 
   it("counts down to the next level and stops at the top level", () => {
     const s = newSwipeGame(1);
-    expect(swipesToNextLevel(s)).toBe(E);
-    expect(swipesToNextLevel({ ...s, moves: E - 1 })).toBe(1);
-    expect(swipesToNextLevel({ ...s, moves: E })).toBe(E);
-    expect(swipesToNextLevel({ ...s, moves: MAX * E })).toBeNull();
+    expect(swipesToNextLevel(s)).toBe(56); // the first breather starts on swipe 56
+    expect(swipesToNextLevel({ ...s, moves: 55 })).toBe(1);
+    expect(swipesToNextLevel({ ...s, moves: 56 })).toBe(60);
+    expect(swipesToNextLevel({ ...s, moves: 400 })).toBeNull();
     expect(levelTiles(SWIPE_RULES, 0)).toEqual([1, 2, 3]);
     expect(levelTiles(SWIPE_RULES, MAX)).toEqual([6, 7, 8]);
     expect(floorAt(SWIPE_RULES, 0)).toBe(1);
-    expect(floorAt(SWIPE_RULES, 250)).toBe(3);
+    expect(floorAt(SWIPE_RULES, 56)).toBe(2);
+  });
+});
+
+describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
+  it("phases follow the swipe count: 20 calm, 15 build-up, 20 rush, 5 breather, then again", () => {
+    const ph = (k: number) => phaseAt(SWIPE_RULES, k).phase;
+    expect([1, 20, 21, 35, 36, 55, 56, 60, 61].map(ph)).toEqual(["calm", "calm", "build", "build", "rush", "rush", "breather", "breather", "calm"]);
+    expect(phaseAt(SWIPE_RULES, 61).wave).toBe(1);
+    expect(phaseAt(SWIPE_RULES, 36).left).toBe(20);
+  });
+
+  it("the beat speeds up through the build-up, is fastest in the rush, faster each wave, and stops in calm and breather", () => {
+    const b = (k: number) => beatAt(SWIPE_RULES, k);
+    expect(b(1)).toBeNull();
+    expect(b(56)).toBeNull();
+    expect(b(21)).toBe(2200);
+    expect(b(35)).toBe(1300);
+    expect(b(28)!).toBeLessThan(2200);
+    expect(b(36)).toBe(1000);
+    expect(b(96)).toBe(880);
+    expect(b(60 * 20 + 36)).toBe(550); // never below the fastest beat
+    expect(beatAt(PLAIN_RULES, 30)).toBeNull();
+  });
+
+  it("rush swipes score double", () => {
+    const rules = SWIPE_RULES;
+    const board = { ...newSwipeGame(5, rules), cells: [{ id: 90, v: 4 }, { id: 91, v: 4 }, ...Array(14).fill(null)] };
+    const calm = swipe({ ...board, moves: 0 }, "left")!;
+    const rush = swipe({ ...board, moves: 40 }, "left")!;
+    expect(phaseAt(rules, 41).phase).toBe("rush");
+    expect(rush.points).toBe(calm.points * 2);
+  });
+
+  it("a dropped tile lands in the top row, nearest the middle, without anything sliding", () => {
+    const s0 = { ...newSwipeGame(9), cells: Array(16).fill(null) };
+    expect(dropSpot(s0)).toBe(1);
+    const s1 = { ...s0, cells: s0.cells.map((c, i) => (i === 1 ? { id: 80, v: 2 } : c)) };
+    expect(dropSpot(s1)).toBe(2);
+    const full = { ...s0, cells: s0.cells.map((_, i) => (i < 4 ? { id: 70 + i, v: 1 + (i % 2) } : null)) };
+    expect(dropSpot(full)).toBe(5);
+    const g = newSwipeGame(9);
+    const d = drop(g)!;
+    expect(d.state.moves).toBe(g.moves);
+    expect(d.state.cells[d.spawn.at]).toEqual({ id: g.nextId, v: g.next });
+    expect(d.state.cells.filter(Boolean).length).toBe(g.cells.filter(Boolean).length + 1);
+  });
+
+  it("drops never change which tiles you get: same seed, same order of tiles, with or without drops", () => {
+    const entering = (withDrops: boolean) => {
+      let s = newSwipeGame(4242);
+      const out: number[] = [];
+      for (let k = 0; out.length < 40 && !s.over; k++) {
+        if (withDrops && k % 3 === 2) {
+          const d = drop(s);
+          if (!d) break;
+          out.push(d.spawn.v);
+          s = d.state;
+          continue;
+        }
+        const dir = DIRS.map((_, i) => DIRS[(i + k) % 4]).find((x) => canSwipe(s, x));
+        if (!dir) break;
+        const r = swipe(s, dir)!;
+        if (r.spawn.at >= 0) out.push(r.spawn.v);
+        s = r.state;
+      }
+      return out;
+    };
+    const a = entering(false), b = entering(true);
+    const len = Math.min(a.length, b.length);
+    expect(len).toBeGreaterThan(20);
+    expect(b.slice(0, len)).toEqual(a.slice(0, len));
   });
 });

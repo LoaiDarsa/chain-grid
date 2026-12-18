@@ -11,6 +11,19 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-18 (15:15): Waves with a beat: calm → build-up → RUSH → breather
+- Loai: "100 is too much. still too easy… we need this rush… it builds up, goes fast, a lot of rush, then calms down",
+  like Piano Tiles. Research: Piano Tiles builds intensity with tempo and speeds up at checkpoints; intensity ramps
+  need rest ("if it's always eleven, eleven becomes five").
+- Turn-based swipes have no tempo, so the build-up and rush get a beat: wait too long and the next tile drops in by
+  itself at a fixed spot (top row, nearest the middle; marked on the board). Same tiles as always (drops use the
+  same bag); only the timing is the player's. Waves of 60 swipes: calm 20, build-up 15 (2.2 → 1.3 s), rush 20 (1.0 s,
+  ×0.88 per wave, min 0.55 s, points ×2), breather 5 (clock stops, level up, stones as before).
+- Bots with modelled missed beats (casual misses 15% build / 40% rush; tidy 5% / 20%): casual 145 swipes / 30k / 9
+  (yesterday 162 / 16k / 8: dies sooner, usually in a rush); tidy 344 / 139k / 12; tidy is ×4.6 a casual player.
+  Without misses waves are easy (336 swipes): the clock is the difficulty, by design.
+- The Daily keeps the plain rules (no levels, no waves, no clock); its regression test still pins 3,235 / 2 stars.
+
 ## 2026-12-18 (13:30): Levels rebalanced: slower, and leftovers become stones
 - Loai after playing: "the idea is perfect but you made it a lot easier… keep giving small numbers… stay harder but
   avoid the ceiling".

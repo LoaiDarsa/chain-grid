@@ -154,3 +154,30 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
 @keyframes lvlIn { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
   25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .swlevelup { animation-duration: 2s; } }
+
+/* Waves (Dec 18): phase line, beat bar, drop marker, rush look */
+.swph { font-weight: 800; }
+.swph.calm { color: #2fb38a; }
+.swph.build { color: #e0a400; }
+.swph.rush { color: #ff4f8b; letter-spacing: .5px; }
+.swph.breather { color: #6c9cff; }
+.swbeat { height: 8px; margin: -4px 14px 10px; border-radius: 99px; background: rgba(127,90,150,.25); overflow: hidden; }
+.swbeat[hidden] { display: none; }
+.swbeat i { display: block; height: 100%; width: 100%; border-radius: inherit; background: #ffd84d; }
+.swbeat.rush i { background: linear-gradient(90deg, #ff4f8b, #ffab52); }
+.swdropmark { position: absolute; z-index: 1; border-radius: 16%; border: 3px dashed rgba(255, 216, 77, .9); pointer-events: none;
+  animation: dropmark linear forwards; }
+@keyframes dropmark { from { opacity: .35; transform: scale(.85); } to { opacity: 1; transform: scale(1); border-color: #ff4f8b; } }
+.swboard.build { box-shadow: 0 0 0 3px rgba(255, 216, 77, .55), 0 8px 0 rgba(0,0,0,.25); }
+.swboard.rush { animation: rushglow .5s ease-in-out infinite alternate; }
+@keyframes rushglow { from { box-shadow: 0 0 0 3px rgba(255, 79, 139, .6), 0 8px 0 rgba(0,0,0,.25); } to { box-shadow: 0 0 22px 6px rgba(255, 79, 139, .75), 0 8px 0 rgba(0,0,0,.25); } }
+.swtile.dropped { outline: 3px solid rgba(255, 79, 139, .8); outline-offset: -3px; }
+.swphasebanner { position: absolute; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px;
+  padding: 12px 20px; border-radius: 16px; background: rgba(42, 21, 54, .9); color: #fff; pointer-events: none; white-space: nowrap;
+  animation: lvlIn 1.3s ease-out forwards; }
+.swphasebanner b { font: 600 30px/1 Fredoka, sans-serif; }
+.swphasebanner span { font: 700 12px/1.2 Nunito, sans-serif; opacity: .85; }
+.swphasebanner.build b { color: #ffd84d; }
+.swphasebanner.rush b { color: #ff7aa6; font-size: 38px; }
+.swphasebanner.calm b { color: #7be0b5; }
+@media (prefers-reduced-motion: reduce) { .swboard.rush { animation: none; box-shadow: 0 0 0 4px rgba(255, 79, 139, .8); } }

@@ -18,6 +18,7 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 - [x] Boards all about the Daily (Today / This week total / All time total); free game personal best only
 - [x] Levels in the free game, corner tip, personal record tiles
 - [x] Levels rebalanced (Loai: too easy): every 100 swipes, 6 levels, leftovers become stones
+- [x] Waves with a beat (calm → build-up → RUSH ×2 → breather), timed drops, levels at each breather
 - [ ] "Save my account" (Google or email) so a guest account moves to another device
 - [ ] Extras like undo, studied first (bot sims + fairness): which extras, how earned, effect on the Daily
 

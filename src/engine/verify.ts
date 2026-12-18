@@ -4,7 +4,7 @@
  * never get onto a leaderboard; every swipe must be one the game allows, in order, until the run is over.
  * Shared by the game (to send runs) and the server's score function (to check them). Pure: no DOM, no clock.
  */
-import { DIRS, newSwipeGame, swipe, type Dir, type SwipeState } from "./swipe";
+import { DIRS, newSwipeGame, PLAIN_RULES, swipe, type Dir, type SwipeState } from "./swipe";
 import { chainLength, DAILY_SWIPES, dailyLines, dailySeed, dailyStars } from "./swipe-daily";
 
 /** Swipes travel as one letter each: u d l r. */
@@ -56,7 +56,7 @@ export function checkDaily(day: number, swipesText: string): Check {
   const dirs = decodeSwipes(swipesText);
   if (!dirs) return { ok: false, reason: "bad swipes" };
   const date = dateOfDaily(day);
-  const r = strictReplay(newSwipeGame(dailySeed(date)), dirs, DAILY_SWIPES);
+  const r = strictReplay(newSwipeGame(dailySeed(date), PLAIN_RULES), dirs, DAILY_SWIPES);
   if (typeof r === "string") return { ok: false, reason: r };
   if (!r.state.over && r.state.moves < DAILY_SWIPES) return { ok: false, reason: "the Daily is not finished" };
   const s = r.state;

@@ -42,21 +42,82 @@ export interface SwipeRules {
   /** Tiles left below the lowest value in force: "smash" (default) = stones that break when a merge happens next to
    *  them; "now" = clear at once when the level goes up (Dec 18 first try: too easy); "never" = they just stay. */
   levelClear?: "smash" | "now" | "never";
+  /** Waves (Dec 18, Loai: "a rush that builds up, goes fast for a while, then calms down", like Piano Tiles).
+   *  Each wave is `length` swipes: calm until position `build`, build-up until `rush`, RUSH until `breather`, then a
+   *  breather to the end. Positions are 0-based within the wave and depend only on the swipe count. With waves, the
+   *  level goes up at the start of each breather (so levelEvery should equal `length`). In the build-up and the rush a
+   *  beat runs (in the game screen): miss it and a tile drops in by itself (see `drop`). Rush points are multiplied. */
+  waves?: {
+    length: number;
+    build: number;
+    rush: number;
+    breather: number;
+    /** Points multiplier during the rush. */
+    rushPoints: number;
+    /** Beat in ms: the build-up speeds up from buildFrom to buildTo; the rush beat starts at rushBeat and gets
+     *  `faster` times quicker each wave, never below `fastest`. */
+    buildFrom: number;
+    buildTo: number;
+    rushBeat: number;
+    faster: number;
+    fastest: number;
+  };
 }
 
-// Levels: every 100 swipes, 6 levels (tiles 1-2-3 up to 6-7-8), leftovers become stones. Chosen with bots and Loai on
-// Dec 18 (DECISIONS.md): casual ~28k points, a tidy player ~77k, no hard ceiling.
-export const SWIPE_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true, levelEvery: 100, levelMax: 5, levelClear: "smash" };
+// The free game (Dec 18, see DECISIONS.md): waves of 60 swipes (calm 20, build-up 15, rush 20 with points x2, breather
+// 5); the level goes up at each breather (tiles step up, 6 levels), leftovers become stones.
+export const SWIPE_RULES: SwipeRules = {
+  size: 4,
+  bag: [6, 4, 2],
+  start: 3,
+  chains: true,
+  levelEvery: 60,
+  levelMax: 5,
+  levelClear: "smash",
+  waves: { length: 60, build: 20, rush: 35, breather: 55, rushPoints: 2, buildFrom: 2200, buildTo: 1300, rushBeat: 1000, faster: 0.88, fastest: 550 },
+};
+/** The plain rules (no levels, no waves): the Daily uses these, so its 40 calm swipes never change. */
+export const PLAIN_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true };
+
+export type Phase = "calm" | "build" | "rush" | "breather";
+/** The phase of swipe number `swipeNo` (1 = first swipe), its wave (0-based) and how many swipes of it are left. */
+export function phaseAt(rules: SwipeRules, swipeNo: number): { phase: Phase; wave: number; left: number } {
+  const w = rules.waves;
+  if (!w) return { phase: "calm", wave: 0, left: Infinity };
+  const pos = (swipeNo - 1) % w.length;
+  const wave = Math.floor((swipeNo - 1) / w.length);
+  if (pos < w.build) return { phase: "calm", wave, left: w.build - pos };
+  if (pos < w.rush) return { phase: "build", wave, left: w.rush - pos };
+  if (pos < w.breather) return { phase: "rush", wave, left: w.breather - pos };
+  return { phase: "breather", wave, left: w.length - pos };
+}
+/** The beat (ms) for swipe number `swipeNo`, or null when there is no clock (calm, breather, no waves). */
+export function beatAt(rules: SwipeRules, swipeNo: number): number | null {
+  const w = rules.waves;
+  if (!w) return null;
+  const { phase, wave } = phaseAt(rules, swipeNo);
+  if (phase === "build") {
+    const t = ((swipeNo - 1) % w.length - w.build) / Math.max(1, w.rush - w.build - 1);
+    return Math.round(w.buildFrom + (w.buildTo - w.buildFrom) * t);
+  }
+  if (phase === "rush") return Math.max(w.fastest, Math.round(w.rushBeat * Math.pow(w.faster, wave)));
+  return null;
+}
 
 /** The level step in force for the tile that enters on swipe number `swipeNo` (1 = first swipe). */
 export function levelAt(rules: SwipeRules, swipeNo: number): number {
-  return rules.levelEvery ? Math.min(rules.levelMax ?? 0, Math.floor(swipeNo / rules.levelEvery)) : 0;
+  if (!rules.levelEvery) return 0;
+  // with waves the level goes up at the first swipe of each breather
+  const offset = rules.waves ? rules.waves.length - rules.waves.breather - 1 : 0;
+  return Math.min(rules.levelMax ?? 0, Math.max(0, Math.floor((swipeNo + offset) / rules.levelEvery)));
 }
 /** Swipes until the next level, or null at the top level (or with no levels). */
 export function swipesToNextLevel(state: SwipeState): number | null {
   const r = state.rules;
-  if (!r.levelEvery || levelAt(r, state.moves) >= (r.levelMax ?? 0)) return null;
-  return r.levelEvery - (state.moves % r.levelEvery);
+  const now = levelAt(r, state.moves);
+  if (!r.levelEvery || now >= (r.levelMax ?? 0)) return null;
+  for (let k = 1; k <= r.levelEvery; k++) if (levelAt(r, state.moves + k) > now) return k;
+  return null;
 }
 /** Every tile in one bag at a level step, in a fixed order (the bag is shuffled when dealt): each step adds 1. */
 export function bagAt(rules: SwipeRules, step: number): number[] {
@@ -294,6 +355,8 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
   if (nextStep !== step) deck = [];
   let next: number;
   [next, rng, deck] = deal({ rng, deck }, state.rules, nextStep);
+  // Rush: every point of this swipe counts more.
+  if (state.rules.waves && phaseAt(state.rules, swipeNo).phase === "rush") points *= state.rules.waves.rushPoints;
   const top = Math.max(state.top, ...cells.map((c) => c?.v ?? 0));
   const after: SwipeState = {
     ...state,
@@ -309,4 +372,38 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
   };
   after.over = !DIRS.some((d) => canSwipe(after, d));
   return { state: after, slides, merges, chains, spawn, cleared, levelUp, points };
+}
+
+// ---------- Timed drops (waves) ----------
+
+/** Where a dropped tile lands: the top row first, the empty square nearest the middle (ties: the left one), then the
+ *  next row down. A fixed rule, never aimed. -1 if the board is full. */
+export function dropSpot(state: SwipeState): number {
+  const n = state.rules.size;
+  const mid = (n - 1) / 2;
+  for (let r = 0; r < n; r++) {
+    const open = [...Array(n).keys()].filter((c) => !state.cells[r * n + c]).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    if (open.length) return r * n + open[0];
+  }
+  return -1;
+}
+
+export interface DropResult {
+  state: SwipeState;
+  spawn: { id: number; at: number; v: number };
+}
+/** The beat ran out before a swipe: the next tile drops in at `dropSpot` without anything sliding. The swipe count
+ *  does not change; the next tile is dealt from the same bag as always. */
+export function drop(state: SwipeState): DropResult | null {
+  if (state.over) return null;
+  const at = dropSpot(state);
+  if (at < 0) return null;
+  const cells = state.cells.slice();
+  const spawn = { id: state.nextId, at, v: state.next };
+  cells[at] = { id: spawn.id, v: spawn.v };
+  const step = levelAt(state.rules, state.moves + 1);
+  const [next, rng, deck] = deal({ rng: state.rng, deck: state.deck }, state.rules, step);
+  const after: SwipeState = { ...state, cells, rng, deck, next, nextId: state.nextId + 1, top: Math.max(state.top, spawn.v) };
+  after.over = !DIRS.some((d) => canSwipe(after, d));
+  return { state: after, spawn };
 }

@@ -7,7 +7,7 @@
  */
 import "./styles.css";
 import { randomSeed } from "./engine/rng";
-import { canSwipe, DIRS, floorAt, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
+import { beatAt, canSwipe, DIRS, drop, dropSpot, floorAt, levelAt, levelTiles, phaseAt, type Phase, newSwipeGame, swipe, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
 import {
   DAILY_SWIPES,
   TIER_NAMES,
@@ -23,7 +23,8 @@ import {
   tierFor,
 } from "./engine/swipe-daily";
 import { tileColor, tileSolid } from "./ui/tiles";
-import { blip, boom, chime, fanfare, Particles, setMuted, sleep, thud, vibrate } from "./ui/effects";
+import { blip, boom, chime, fanfare, Particles, setMuted, sleep, thud, tick, vibrate } from "./ui/effects";
+import { setMood, setMusicEnabled, type Mood } from "./ui/music";
 import { icon } from "./ui/icons";
 import { track } from "./ui/analytics";
 import { dailyRun, flush, leaderboard, onlineReady, savedNickname, setNickname, submit, type Board, type Run } from "./online";
@@ -51,7 +52,8 @@ function save(key: string, value: unknown) {
   }
 }
 type Best = { score: number; top: number; games: number };
-type FreeRun = { seed: number; dirs: Dir[] };
+/** A free game is its seed plus what happened, in order: swipes, and "x" for a tile that dropped on the beat. */
+type FreeRun = { seed: number; dirs: (Dir | "x")[] };
 type DailyRecord = { dirs: Dir[]; done: boolean; score: number; stars: number; top: number; bestChain: number };
 let best = load<Best>("cg-swipe-best", { score: 0, top: 0, games: 0 });
 let freeRun = load<FreeRun>("cg-swipe-free", { seed: 0, dirs: [] });
@@ -184,13 +186,23 @@ function hud() {
     $("swRightBox").classList.remove("low");
     $("swBar").hidden = true;
     const step = levelAt(state.rules, state.moves);
-    const left = swipesToNextLevel(state);
     const record = Math.max(best.top, state.top);
-    $("swGoal").innerHTML =
-      `<b class="swlvl">Level ${step + 1}</b> ` +
-      (left === null ? "top level" : `next in <b>${left}</b>`) +
-      ` · record ${chip(record)}`;
+    const ph = phaseAt(state.rules, state.moves + 1);
+    const phase =
+      ph.phase === "calm"
+        ? `<b class="swph calm">Calm</b> · build-up in <b>${ph.left}</b>`
+        : ph.phase === "build"
+          ? `<b class="swph build">Build-up</b> · rush in <b>${ph.left}</b>`
+          : ph.phase === "rush"
+            ? `<b class="swph rush">RUSH ×${state.rules.waves!.rushPoints}</b> · <b>${ph.left}</b> left`
+            : `<b class="swph breather">Breather</b> · <b>${ph.left}</b>`;
+    $("swGoal").innerHTML = `${phase} · <span class="swlvl">Lv ${step + 1}</span> · record ${chip(record)}`;
+    board.classList.toggle("rush", ph.phase === "rush");
+    board.classList.toggle("build", ph.phase === "build");
+    musicFor(ph.phase);
   } else {
+    board.classList.remove("rush", "build");
+    musicFor("calm");
     const left = swipesLeft(state);
     $("swRightLabel").textContent = "Swipes left";
     $("swBest").textContent = String(left);
@@ -234,6 +246,108 @@ function drawBar() {
 
 const HELP_RULES = $("swHelp").innerHTML;
 
+// ---- the beat (waves): in the build-up and the rush, wait too long and the next tile drops in at the top ----
+let beatTimer = 0;
+let tickTimer = 0;
+let musicMood: Mood = "calm";
+function musicFor(phase: Phase) {
+  musicMood = phase === "rush" ? "fever" : phase;
+  setMood(muted ? "off" : musicMood);
+}
+function stopBeat() {
+  clearTimeout(beatTimer);
+  clearTimeout(tickTimer);
+  beatTimer = tickTimer = 0;
+  const fill = $("swBeatFill");
+  fill.style.transition = "none";
+  fill.style.width = "100%";
+  $("swBeat").hidden = true;
+  board.querySelector(".swdropmark")?.remove();
+}
+/** Starts the beat for the coming swipe, if this part of the wave has one. `grace` adds time (after a pause). */
+function armBeat(grace = 0) {
+  stopBeat();
+  if (mode !== "free" || finished() || !playing()) return;
+  const ms = beatAt(state.rules, state.moves + 1);
+  if (ms === null) return;
+  const total = ms + grace;
+  // the bar drains over the beat
+  const bar = $("swBeat"), fill = $("swBeatFill");
+  bar.hidden = false;
+  bar.classList.toggle("rush", phaseAt(state.rules, state.moves + 1).phase === "rush");
+  fill.style.transition = "none";
+  fill.style.width = "100%";
+  void fill.offsetWidth;
+  fill.style.transition = `width ${total}ms linear`;
+  fill.style.width = "0%";
+  // where the tile would drop
+  const at = dropSpot(state);
+  if (at >= 0) {
+    const mark = document.createElement("div");
+    mark.className = "swdropmark";
+    mark.setAttribute("aria-hidden", "true");
+    place(mark, at);
+    mark.style.animationDuration = `${total}ms`;
+    board.append(mark);
+  }
+  if (total > 500) tickTimer = window.setTimeout(() => tick(true), total - 350);
+  beatTimer = window.setTimeout(onBeat, total);
+}
+async function onBeat() {
+  beatTimer = 0;
+  if (!playing() || mode !== "free" || finished()) return;
+  if (busy) {
+    beatTimer = window.setTimeout(onBeat, 60);
+    return;
+  }
+  const d = drop(state);
+  if (!d) {
+    state = { ...state, over: true };
+    return gameOver();
+  }
+  busy = true;
+  stopBeat();
+  state = d.state;
+  freeRun.dirs.push("x");
+  save("cg-swipe-free", freeRun);
+  const el = makeTile(d.spawn.id, d.spawn.v, d.spawn.at);
+  el.classList.add("enter-from-up", "dropped");
+  setTimeout(() => el.classList.remove("dropped"), 700);
+  thud();
+  vibrate(8);
+  hud();
+  await sleep(140);
+  if (state.over) return gameOver();
+  busy = false;
+  if (pending) {
+    const p = pending;
+    pending = null;
+    return go(p);
+  }
+  armBeat();
+}
+// Leaving the tab pauses the beat; coming back gives a moment before it runs again.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopBeat();
+  else if (playing() && !busy) armBeat(1200);
+});
+
+/** A big word across the board when the wave changes (Build-up, RUSH, Breather). */
+function phaseBanner(phase: Phase) {
+  const words: Record<Phase, [string, string]> = {
+    calm: ["Calm", "Take your time"],
+    build: ["Build-up!", "The beat starts: swipe before the bar runs out"],
+    rush: [`RUSH ×${state.rules.waves?.rushPoints ?? 2}!`, "Fast beat, double points"],
+    breather: ["Breather", "The clock stops"],
+  };
+  const [title, sub] = words[phase];
+  const el = document.createElement("div");
+  el.className = `swphasebanner ${phase}`;
+  el.innerHTML = `<b>${title}</b><span>${sub}</span>`;
+  board.append(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
 // ---- starting a run ----
 function showGame() {
   $("swHome").hidden = true;
@@ -255,6 +369,7 @@ function showGame() {
   quietBar = true;
   hud();
   quietBar = false;
+  armBeat(800);
 }
 
 function playFree(fresh = false) {
@@ -262,7 +377,7 @@ function playFree(fresh = false) {
   if (fresh || !freeRun.seed) freeRun = { seed: randomSeed() >>> 0 || 1, dirs: [] };
   state = newSwipeGame(freeRun.seed);
   for (const d of freeRun.dirs) {
-    const r = swipe(state, d);
+    const r = d === "x" ? drop(state) : swipe(state, d);
     if (!r) break;
     state = r.state;
   }
@@ -412,12 +527,17 @@ async function play(r: SwipeResult, dir: Dir) {
   }
   if (mode === "daily" && dailyDone(state)) return dailyEnd(true);
   if (state.over) return gameOver();
+  if (mode === "free" && state.rules.waves) {
+    const was = phaseAt(state.rules, state.moves).phase, coming = phaseAt(state.rules, state.moves + 1).phase;
+    if (was !== coming && coming !== "breather") phaseBanner(coming); // the breather has the level banner
+    if (coming === "rush" && was !== "rush") boom();
+  }
   busy = false;
   if (pending) {
     const d = pending;
     pending = null;
     go(d);
-  }
+  } else armBeat();
 }
 
 /** "Level 2!" across the board, with the tiles that come from now on, and a word about stones if there are any. */
@@ -461,6 +581,7 @@ function floatText(x: number, y: number, text: string, big: boolean) {
 // ---- cards (game over, Daily intro and result, how to play) ----
 type Btn = { label: string; primary?: boolean; id?: string; onClick: (b: HTMLButtonElement) => void };
 function card(title: string, body: string, buttons: Btn[]) {
+  stopBeat();
   $("swOverTitle").textContent = title;
   $("swOverBody").innerHTML = body;
   const box = $("swOverBtns");
@@ -477,9 +598,13 @@ function card(title: string, body: string, buttons: Btn[]) {
   $("swOver").hidden = false;
   (box.querySelector(".swplay") as HTMLElement | null)?.focus();
 }
-const closeCard = () => ($("swOver").hidden = true);
+const closeCard = () => {
+  $("swOver").hidden = true;
+  if (playing() && !busy) armBeat(800);
+};
 
 async function gameOver() {
+  stopBeat();
   best = { score: Math.max(best.score, state.score), top: Math.max(best.top, state.top), games: best.games + 1 };
   save("cg-swipe-best", best);
   track({ name: "game_over", mode: "free", score: state.score, swipes: state.moves, top: state.top, level: levelAt(state.rules, state.moves) + 1 });
@@ -605,7 +730,8 @@ function howTo() {
        <li>Two equal numbers that meet <b>merge</b> into the next number: ${chip(2)} + ${chip(2)} → ${chip(3)}</li>
        <li>A tile that just merged and touches an equal number merges again: a <b>chain</b>. Each link scores more.</li>
        <li>After each swipe a new tile comes in on the side you swiped away from. It peeks in at the edge first, and you always see what's next.</li>
-       <li><b>Levels</b> (free game): every 100 swipes the new tiles step up by one (1 2 3, then 2 3 4 …). Smaller tiles left on the board turn into <b>stones</b>: merge right next to a stone to break it.</li>
+       <li><b>Waves</b> (free game): <b>Calm</b> (take your time) → <b>Build-up</b> (a beat starts) → <b>RUSH</b> (fast beat, double points) → <b>Breather</b>. While the beat runs, wait too long and the next tile drops in at the top, where the marker shows. Each wave's rush is a bit faster.</li>
+       <li><b>Levels</b>: at every breather the new tiles step up by one (1 2 3, then 2 3 4 …). Smaller tiles left on the board turn into <b>stones</b>: merge right next to a stone to break it.</li>
        <li>No swipe moves anything? Game over.</li>
        <li><b>Tip:</b> keep your biggest tile in one corner, with the next biggest beside it in a line.</li>
      </ul>
@@ -751,6 +877,8 @@ async function showBoards(tab: Board, back: (() => void) | null = boardsBack) {
 
 // ---- home ----
 function goHome() {
+  stopBeat();
+  musicFor("calm");
   closeCard();
   $("swGame").hidden = true;
   $("swHome").hidden = false;
@@ -786,6 +914,7 @@ function go(dir: Dir) {
     restart(board, "nudge-" + dir);
     return;
   }
+  stopBeat();
   void play(r, dir);
 }
 
@@ -820,6 +949,7 @@ addEventListener("pointerup", (e) => {
 function setSound(off: boolean) {
   muted = off;
   setMuted(off);
+  setMusicEnabled(!off, musicMood);
   save("cg-swipe-muted", { on: off });
   for (const id of ["swMute", "swHomeSound"]) {
     $(id).textContent = off ? "Sound off" : "Sound on";

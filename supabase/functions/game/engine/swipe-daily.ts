@@ -12,7 +12,7 @@
  * Pure: no DOM, no Math.random.
  */
 import type { RngState } from "./rng.ts";
-import { DIRS, newSwipeGame, swipe, type Dir, type SwipeResult, type SwipeState } from "./swipe.ts";
+import { DIRS, newSwipeGame, PLAIN_RULES, swipe, type Dir, type SwipeResult, type SwipeState } from "./swipe.ts";
 
 export const DAILY_SWIPES = 40;
 
@@ -47,7 +47,8 @@ export function dayStreak(playedDays: number[], today: number): number {
   return streak;
 }
 
-export const startDaily = (date: Date) => newSwipeGame(dailySeed(date));
+/** The Daily always uses the plain rules (no levels, no waves): 40 calm swipes, the same for everyone. */
+export const startDaily = (date: Date) => newSwipeGame(dailySeed(date), PLAIN_RULES);
 export const dailyDone = (s: SwipeState) => s.over || s.moves >= DAILY_SWIPES;
 export const swipesLeft = (s: SwipeState) => Math.max(0, DAILY_SWIPES - s.moves);
 
@@ -102,7 +103,7 @@ export function botMove(s: SwipeState, style: "chain" | "tidy"): SwipeResult | n
 }
 
 export function botScore(seed: RngState, style: "chain" | "tidy"): number {
-  let s = newSwipeGame(seed);
+  let s = newSwipeGame(seed, PLAIN_RULES);
   while (!dailyDone(s)) {
     const r = botMove(s, style);
     if (!r) break;
