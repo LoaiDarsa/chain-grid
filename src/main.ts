@@ -7,7 +7,7 @@
  */
 import "./styles.css";
 import { randomSeed } from "./engine/rng";
-import { canSwipe, DIRS, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
+import { canSwipe, DIRS, floorAt, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
 import {
   DAILY_SWIPES,
   TIER_NAMES,
@@ -177,6 +177,7 @@ function hud() {
   paint(nx, state.next);
   restart(nx, "pop");
   updatePeeks();
+  markStones();
   if (mode === "free") {
     $("swRightLabel").textContent = "Best";
     $("swBest").textContent = fmt(Math.max(best.score, state.score));
@@ -362,22 +363,29 @@ async function play(r: SwipeResult, dir: Dir) {
     }
     if (link >= 4) boom();
   }
-  // 3b. level up: leftover small tiles pop away, the level banner shows the new tiles
-  if (r.levelUp !== null) {
-    await sleep(60);
+  // 3b. stones next to a merge break; on a level-up the banner shows the new tiles
+  if (r.cleared.length) {
+    await sleep(40);
     for (const c of r.cleared) {
       const el = tiles.get(c.id);
       if (!el) continue;
       el.classList.add("popaway");
       const p = center(c.at);
-      fx.burst(p.x, p.y, tileSolid(c.v), 10, 0.9);
+      fx.burst(p.x, p.y, "#9a8aa6", 12, 0.9);
       setTimeout(() => el.remove(), 320);
       tiles.delete(c.id);
     }
-    levelBanner(r.levelUp);
+    thud();
+    vibrate(12);
+    await sleep(200);
+  }
+  if (r.levelUp !== null) {
+    markStones();
+    const stones = r.state.cells.filter((t) => t && t.v < floorAt(state.rules, state.moves)).length;
+    levelBanner(r.levelUp, stones);
     fanfare();
     vibrate([15, 40, 15]);
-    await sleep(r.cleared.length ? 380 : 200);
+    await sleep(stones ? 500 : 250);
   }
   // 4. the new tile enters from the edge you swiped away from
   if (r.spawn.at >= 0) {
@@ -412,13 +420,23 @@ async function play(r: SwipeResult, dir: Dir) {
   }
 }
 
-/** "Level 2!" across the board, with the tiles that come from now on. */
-function levelBanner(step: number) {
+/** "Level 2!" across the board, with the tiles that come from now on, and a word about stones if there are any. */
+function levelBanner(step: number, stones: number) {
   const el = document.createElement("div");
   el.className = "swlevelup";
-  el.innerHTML = `<b>Level ${step + 1}!</b><span>New tiles ${levelTiles(state.rules, step).map((v) => chip(v)).join(" ")}</span>`;
+  el.innerHTML =
+    `<b>Level ${step + 1}!</b><span>New tiles ${levelTiles(state.rules, step).map((v) => chip(v)).join(" ")}</span>` +
+    (stones ? `<small>Smaller tiles left are now stones.<br>Merge right next to a stone to break it.</small>` : "");
   board.append(el);
-  setTimeout(() => el.remove(), 1500);
+  setTimeout(() => el.remove(), stones ? 2600 : 1500);
+}
+
+/** Tiles below the lowest value in force are stones: they look grey and cracked (two equal stones can still merge). */
+function markStones() {
+  const floor = floorAt(state.rules, state.moves);
+  state.cells.forEach((t) => {
+    if (t) tiles.get(t.id)?.classList.toggle("stone", t.v < floor);
+  });
 }
 
 function countUp(points: number) {
@@ -587,7 +605,7 @@ function howTo() {
        <li>Two equal numbers that meet <b>merge</b> into the next number: ${chip(2)} + ${chip(2)} → ${chip(3)}</li>
        <li>A tile that just merged and touches an equal number merges again: a <b>chain</b>. Each link scores more.</li>
        <li>After each swipe a new tile comes in on the side you swiped away from. It peeks in at the edge first, and you always see what's next.</li>
-       <li><b>Levels</b> (free game): every 50 swipes the new tiles step up by one (1 2 3, then 2 3 4 …). Small tiles that can no longer merge pop away for points.</li>
+       <li><b>Levels</b> (free game): every 100 swipes the new tiles step up by one (1 2 3, then 2 3 4 …). Smaller tiles left on the board turn into <b>stones</b>: merge right next to a stone to break it.</li>
        <li>No swipe moves anything? Game over.</li>
        <li><b>Tip:</b> keep your biggest tile in one corner, with the next biggest beside it in a line.</li>
      </ul>

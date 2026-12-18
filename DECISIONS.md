@@ -11,6 +11,17 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-18 (13:30): Levels rebalanced: slower, and leftovers become stones
+- Loai after playing: "the idea is perfect but you made it a lot easier… keep giving small numbers… stay harder but
+  avoid the ceiling".
+- Bots (casual / tidy player): yesterday 16k / 24k, both stuck at 8; first levels version 60k / 90k (too easy).
+  Keeping small tiles while adding bigger ones made it HARDER than yesterday but kept the ceiling (12–13k, tile 8):
+  while 1s keep coming the board must keep room for every small value below your big tile — that is the ceiling.
+  So the floor still rises, but slowly, and leftovers are no longer free: they become stones that break only when
+  you merge right next to them. Every 100 swipes + stones: 28k / 77k, tiles 9 / 11 (up to 14 with 6 levels);
+  a tidy player now gets 2.7× a casual one (yesterday 1.5×). Loai picked "Balanced: stones" over "Hard: they stay"
+  (16k / 28k). Shipped: every 100 swipes, 6 levels, stones.
+
 ## 2026-12-18: Levels in the free game (Loai: yes)
 - Built: every 50 swipes new tiles step up by one, 4 levels (up to 4-5-6); a new level starts a fresh bag; tiles below
   the new lowest value pop away for points. Plus the corner tip (2048's trick) and personal record tiles.

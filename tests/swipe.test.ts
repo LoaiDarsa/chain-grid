@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSwipe, DIRS, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
+import { canSwipe, DIRS, floorAt, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
 
 /** A state with a given 4×4 picture: digits are tiles, "." empty. Next tile 1, an empty deck refilled from the bag. */
 function stateOf(rows: string[], next = 1, chains = true): SwipeState {
@@ -129,40 +129,42 @@ describe("fair dealer (no rigging)", () => {
 
 describe("levels (Dec 18)", () => {
   const rotate = (s: SwipeState, k: number) => DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d));
-
   const E = SWIPE_RULES.levelEvery!;
-  it("every 50 swipes new tiles step up by one, up to 4-5-6, and leftovers below the new lowest value clear", () => {
-    expect(E).toBe(50);
-    let seen = 0;
-    for (const seed of [3, 11, 29, 47, 101]) {
+  const MAX = SWIPE_RULES.levelMax!;
+
+  it("every 100 swipes new tiles step up by one; leftovers become stones that break only next to a merge", () => {
+    expect(E).toBe(100);
+    let levelUps = 0, broken = 0;
+    for (const seed of [3, 11, 29, 47, 101, 202, 303]) {
       let s = newSwipeGame(seed);
-      for (let k = 0; !s.over && k < 400; k++) {
+      for (let k = 0; !s.over && k < 700; k++) {
         const d = rotate(s, k);
         if (!d) break;
         const r = swipe(s, d)!;
         const step = levelAt(SWIPE_RULES, r.state.moves);
-        expect(step).toBe(Math.min(3, Math.floor(r.state.moves / E)));
-        // the tile that entered belongs to the level in force
-        if (r.spawn.at >= 0) {
-          expect(r.spawn.v).toBeGreaterThanOrEqual(1 + step);
-          expect(r.spawn.v).toBeLessThanOrEqual(3 + step);
+        expect(step).toBe(Math.min(MAX, Math.floor(r.state.moves / E)));
+        // the tile that entered belongs to the level in force; the shown next tile to the level it will enter at
+        if (r.spawn.at >= 0) expect(r.spawn.v).toBeGreaterThanOrEqual(1 + step);
+        expect(r.state.next).toBeGreaterThanOrEqual(floorAt(SWIPE_RULES, r.state.moves + 1));
+        expect(r.levelUp).toBe(r.state.moves % E === 0 && r.state.moves <= MAX * E ? r.state.moves / E : null);
+        if (r.levelUp !== null) levelUps++;
+        // a stone breaks only when a merge happened right next to it, and only stones break
+        const spots = [...r.merges.map((m) => m.at), ...r.chains.flat().map((c) => c.at)];
+        const n = SWIPE_RULES.size;
+        const near = (a: number, b: number) => Math.abs(a - b) === n || (Math.abs(a - b) === 1 && Math.floor(a / n) === Math.floor(b / n));
+        for (const c of r.cleared) {
+          expect(c.v).toBeLessThan(floorAt(SWIPE_RULES, s.moves));
+          expect(spots.some((at) => near(at, c.at))).toBe(true);
+          broken++;
         }
-        if (r.state.moves % E === 0 && r.state.moves <= 3 * E) {
-          expect(r.levelUp).toBe(r.state.moves / E);
-          seen++;
-          // nothing is left below the new lowest value, and every cleared tile was below it
-          for (const c of r.state.cells) if (c) expect(c.v).toBeGreaterThanOrEqual(1 + step);
-          for (const c of r.cleared) expect(c.v).toBeLessThan(1 + step);
-        } else {
-          expect(r.levelUp).toBeNull();
-          expect(r.cleared).toEqual([]);
-        }
-        // the shown next tile is from the bag of the level it will enter at
-        expect(r.state.next).toBeGreaterThanOrEqual(1 + levelAt(SWIPE_RULES, r.state.moves + 1));
+        // no stone is left next to a merge spot
+        for (const at of spots)
+          for (let j = 0; j < n * n; j++) if (near(at, j) && r.state.cells[j]) expect(r.state.cells[j]!.v).toBeGreaterThanOrEqual(floorAt(SWIPE_RULES, s.moves));
         s = r.state;
       }
     }
-    expect(seen).toBeGreaterThan(0);
+    expect(levelUps).toBeGreaterThan(0);
+    expect(broken).toBeGreaterThan(0);
   });
 
   it("counts down to the next level and stops at the top level", () => {
@@ -170,8 +172,10 @@ describe("levels (Dec 18)", () => {
     expect(swipesToNextLevel(s)).toBe(E);
     expect(swipesToNextLevel({ ...s, moves: E - 1 })).toBe(1);
     expect(swipesToNextLevel({ ...s, moves: E })).toBe(E);
-    expect(swipesToNextLevel({ ...s, moves: 3 * E })).toBeNull();
+    expect(swipesToNextLevel({ ...s, moves: MAX * E })).toBeNull();
     expect(levelTiles(SWIPE_RULES, 0)).toEqual([1, 2, 3]);
-    expect(levelTiles(SWIPE_RULES, 3)).toEqual([4, 5, 6]);
+    expect(levelTiles(SWIPE_RULES, MAX)).toEqual([6, 7, 8]);
+    expect(floorAt(SWIPE_RULES, 0)).toBe(1);
+    expect(floorAt(SWIPE_RULES, 250)).toBe(3);
   });
 });

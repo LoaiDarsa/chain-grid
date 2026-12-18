@@ -145,6 +145,12 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
   pointer-events: none; animation: lvlIn 1.5s ease-out forwards; white-space: nowrap; }
 .swlevelup b { font: 600 32px/1 Fredoka, sans-serif; color: #ffd84d; }
 .swlevelup span { font: 700 14px/1.2 Nunito, sans-serif; display: flex; gap: 6px; align-items: center; }
+.swlevelup small { font: 600 12px/1.35 Nunito, sans-serif; text-align: center; opacity: .85; white-space: normal; max-width: 220px; }
+/* Stones: tiles below the lowest value in force (levels). Grey, cracked, number still readable. */
+.swtile.stone { background: repeating-linear-gradient(135deg, #8b7d96 0 9px, #7a6c86 9px 18px) !important; color: #2a1536; opacity: .92;
+  box-shadow: inset 0 0 0 3px rgba(0,0,0,.18), 0 4px 0 rgba(0,0,0,.25); filter: saturate(.4); }
+.swtile.stone::after { content: ""; position: absolute; inset: 18% 22%; border-top: 2px solid rgba(42,21,54,.45); border-right: 2px solid rgba(42,21,54,.35);
+  transform: skewY(-18deg); pointer-events: none; }
 @keyframes lvlIn { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
   25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .swlevelup { animation-duration: 2s; } }

@@ -10,9 +10,10 @@
  *  - Fair dealer: the next tile is shown. Tiles come from a shuffled bag (every bag holds the same tiles). The new
  *    tile enters on the edge you swiped away from, at the empty square nearest that edge's middle (a fixed rule,
  *    never aimed at the player).
- *  - Levels (Dec 18, Loai: "everyone stops at the same score"): every `levelEvery` swipes the level goes up and new
- *    tiles step up by one (1-2-3, then 2-3-4 ...), up to `levelMax` steps. Tiles left below the new lowest value
- *    can never merge again, so they clear for points. Levels depend only on the swipe count: the same for everyone.
+ *  - Levels (Dec 18, Loai: "everyone stops at the same score", then "too easy, keep it hard"): every `levelEvery`
+ *    swipes the level goes up and new tiles step up by one (1-2-3, then 2-3-4 ...), up to `levelMax` steps. Tiles
+ *    left below the lowest value in force become STONES: a stone breaks (for a few points) when a merge happens right
+ *    next to it, and two equal stones can still merge. Levels depend only on the swipe count: the same for everyone.
  *  - Game over when no swipe moves anything.
  * Pure: no DOM, no Math.random; the deck is shuffled with the seeded RNG only.
  */
@@ -36,12 +37,16 @@ export interface SwipeRules {
   chains: boolean;
   /** Swipes per level (no levels if left out). */
   levelEvery?: number;
-  /** Highest level step (level 0 deals the bag as written; each step adds 1 to every tile). */
+  /** Highest level step (level 0 deals the bag as written). */
   levelMax?: number;
+  /** Tiles left below the lowest value in force: "smash" (default) = stones that break when a merge happens next to
+   *  them; "now" = clear at once when the level goes up (Dec 18 first try: too easy); "never" = they just stay. */
+  levelClear?: "smash" | "now" | "never";
 }
 
-// Levels: every 50 swipes, 4 levels (tiles 1-2-3 up to 4-5-6). Chosen with bots on Dec 18 (DECISIONS.md).
-export const SWIPE_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true, levelEvery: 50, levelMax: 3 };
+// Levels: every 100 swipes, 6 levels (tiles 1-2-3 up to 6-7-8), leftovers become stones. Chosen with bots and Loai on
+// Dec 18 (DECISIONS.md): casual ~28k points, a tidy player ~77k, no hard ceiling.
+export const SWIPE_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true, levelEvery: 100, levelMax: 5, levelClear: "smash" };
 
 /** The level step in force for the tile that enters on swipe number `swipeNo` (1 = first swipe). */
 export function levelAt(rules: SwipeRules, swipeNo: number): number {
@@ -53,8 +58,18 @@ export function swipesToNextLevel(state: SwipeState): number | null {
   if (!r.levelEvery || levelAt(r, state.moves) >= (r.levelMax ?? 0)) return null;
   return r.levelEvery - (state.moves % r.levelEvery);
 }
-/** The tile values the bag deals at a level step. */
-export const levelTiles = (rules: SwipeRules, step: number) => rules.bag.map((n, i) => (n ? i + 1 + step : 0)).filter(Boolean);
+/** Every tile in one bag at a level step, in a fixed order (the bag is shuffled when dealt): each step adds 1. */
+export function bagAt(rules: SwipeRules, step: number): number[] {
+  const out: number[] = [];
+  rules.bag.forEach((n, i) => {
+    for (let k = 0; k < n; k++) out.push(i + 1 + step);
+  });
+  return out;
+}
+/** The lowest tile value in force after `moves` swipes; anything below it on the board is a stone. */
+export const floorAt = (rules: SwipeRules, moves: number) => 1 + levelAt(rules, moves);
+/** The different tile values the bag deals at a level step. */
+export const levelTiles = (rules: SwipeRules, step: number) => [...new Set(bagAt(rules, step))].sort((a, b) => a - b);
 
 export interface SwipeState {
   rules: SwipeRules;
@@ -81,21 +96,18 @@ export interface SwipeResult {
   /** Chain waves after the slide: in each, tiles `gone` merge into `id` at `at`, making `v`. */
   chains: { id: number; gone: number[]; at: number; v: number; link: number }[][];
   spawn: { id: number; at: number; v: number };
-  /** Tiles that cleared because the level went up (they were below the new lowest value). */
+  /** Stones that broke on this swipe (or, with levelClear "now", leftovers cleared by a level-up). */
   cleared: { id: number; at: number; v: number }[];
   /** The new level step if the level went up on this swipe. */
   levelUp: number | null;
   points: number;
 }
 
-function deal(state: { rng: RngState; deck: number[] }, bag: number[], step = 0): [number, RngState, number[]] {
+function deal(state: { rng: RngState; deck: number[] }, rules: SwipeRules, step = 0): [number, RngState, number[]] {
   let rng = state.rng;
   let deck = state.deck;
   if (!deck.length) {
-    const fresh: number[] = [];
-    bag.forEach((n, i) => {
-      for (let k = 0; k < n; k++) fresh.push(i + 1 + step);
-    });
+    const fresh = bagAt(rules, step);
     for (let i = fresh.length - 1; i > 0; i--) {
       let u: number;
       [u, rng] = nextRandom(rng);
@@ -115,11 +127,11 @@ export function newSwipeGame(seed: number, rules: SwipeRules = SWIPE_RULES): Swi
   // Starting tiles on fixed squares spread over the board (the same every game), values from the bag.
   const spots = [n + 1, n * (n - 2) + n - 2, n - 1, n * (n - 1), 2 * n + 1, n * n - 1].slice(0, rules.start);
   for (const at of spots) {
-    const [v, rng, deck] = deal(st, rules.bag);
+    const [v, rng, deck] = deal(st, rules);
     st = { rng, deck };
     cells[at] = { id: id++, v };
   }
-  const [next, rng, deck] = deal(st, rules.bag);
+  const [next, rng, deck] = deal(st, rules);
   return { rules, cells, rng, deck, next, nextId: id, score: 0, moves: 0, top: Math.max(...cells.map((c) => c?.v ?? 0)), over: false };
 }
 
@@ -239,7 +251,21 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
   const step = levelAt(state.rules, swipeNo);
   const levelUp = step > levelAt(state.rules, state.moves) ? step : null;
   const cleared: SwipeResult["cleared"] = [];
-  if (levelUp !== null) {
+  // Stones (levelClear "smash"): a tile below the lowest value in force breaks when a merge happens next to it.
+  if ((state.rules.levelClear ?? "smash") === "smash") {
+    const floor = floorAt(state.rules, state.moves);
+    const hits = new Set<number>([...merges.map((m) => m.at), ...chains.flat().map((c) => c.at)]);
+    for (const at of hits)
+      for (const j of neighbors(at, n)) {
+        const t = cells[j];
+        if (t && t.v < floor) {
+          cleared.push({ id: t.id, at: j, v: t.v });
+          points += swipePoints(t.v, 1);
+          cells[j] = null;
+        }
+      }
+  }
+  if (levelUp !== null && state.rules.levelClear === "now") {
     for (let i = 0; i < cells.length; i++) {
       const t = cells[i];
       if (t && t.v < 1 + step) {
@@ -267,7 +293,7 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
   const nextStep = levelAt(state.rules, swipeNo + 1);
   if (nextStep !== step) deck = [];
   let next: number;
-  [next, rng, deck] = deal({ rng, deck }, state.rules.bag, nextStep);
+  [next, rng, deck] = deal({ rng, deck }, state.rules, nextStep);
   const top = Math.max(state.top, ...cells.map((c) => c?.v ?? 0));
   const after: SwipeState = {
     ...state,
