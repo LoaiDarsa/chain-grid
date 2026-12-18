@@ -11,6 +11,21 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-18: Study: "everyone stops at the same score" (not decided yet)
+- Loai: big tiles (6–9) stay and fill ~40% of the board while only 1–3s arrive, so everyone ends at about the same
+  score and, with no progress, people stop playing.
+- Research: 2048 has the same shape (new tiles are 2 at 90% / 4 at 10%); players progress by learning the corner +
+  snake strategy and chasing milestones (512 → 1024 → 2048 → keep going). Threes! deals bonus cards that scale with
+  the highest card (from 48, high/8, about 1 in 21 moves). Triple Town gives helpers (wild crystal, a bot that removes
+  a piece).
+- Bot study (scripts/variants/clog-sim.ts on a copy of the engine; casual / average / 2048-style expert):
+  today 162 / 226 / 1209 swipes, 16k / 24k / 145k points: the depth is there (expert ×9) but an average player only
+  gets ×1.5 over casual. Candidates: 2048-like bag doubles game length; no 3s similar; Threes bonus makes it harder
+  and shorter; cashing in big tiles at 8 kills the "bigger number" goal; growing to 5×5 makes games endless.
+  Best: RISING BAG by swipe count (every 60 swipes new tiles step up: 1-3 → 2-4 → 3-5 → 4-6) with leftover tiles
+  below the new lowest value clearing for points: 169 / 270 / 1039 swipes, 23k / 54k / 329k; average ×2.3 casual;
+  same game length for casual; tiles reach 10–14. Depends only on the swipe count (fair-dealer rule).
+
 ## 2026-12-17 (23:15): Every leaderboard is about the Daily
 - Loai: "today's daily is diff from weekly leaderboard and all time. this will mess with the users" (the tabs ranked
   the Daily on one tab and the free game on the others).
