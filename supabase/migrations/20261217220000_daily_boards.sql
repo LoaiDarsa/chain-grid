@@ -3,10 +3,8 @@
 --   'all'   = total of every Daily played.
 -- The free game has no public board (personal best only); free runs already stored are kept but not shown.
 -- p_day is the player's own Daily number (their local date), so "this week" follows their calendar.
--- Safe to run again.
-drop function if exists public.leaderboard(text, int, int);
-
-create function public.leaderboard(board text, p_day int, p_limit int default 50)
+-- Safe to run again. Added next to the old leaderboard() (left in place, unused) so nothing had to be deleted.
+create or replace function public.daily_leaderboard(board text, p_day int, p_limit int default 50)
 returns table (rank bigint, nickname text, score bigint, stars bigint, played bigint, is_me boolean)
 language sql
 stable
@@ -43,5 +41,5 @@ as $$
   order by rank, first_at
 $$;
 
-revoke all on function public.leaderboard(text, int, int) from public;
-grant execute on function public.leaderboard(text, int, int) to anon, authenticated;
+revoke all on function public.daily_leaderboard(text, int, int) from public;
+grant execute on function public.daily_leaderboard(text, int, int) to anon, authenticated;

@@ -1,5 +1,5 @@
 /**
- * Swipe & Chain (prototype, Dec 17): the "find the fun" test of a new core move.
+ * Swipe & Chain: the game (since Dec 17). Levels added Dec 18.
  *
  * Loai's testers found tap-to-place slow: most moves did nothing visible. Here every swipe moves the whole board:
  *  - Swipe: all tiles slide as far as they can. Two equal numbers that collide merge into the next number
@@ -9,6 +9,9 @@
  *  - Fair dealer: the next tile is shown. Tiles come from a shuffled bag (every bag holds the same tiles). The new
  *    tile enters on the edge you swiped away from, at the empty square nearest that edge's middle (a fixed rule,
  *    never aimed at the player).
+ *  - Levels (Dec 18, Loai: "everyone stops at the same score"): every `levelEvery` swipes the level goes up and new
+ *    tiles step up by one (1-2-3, then 2-3-4 ...), up to `levelMax` steps. Tiles left below the new lowest value
+ *    can never merge again, so they clear for points. Levels depend only on the swipe count: the same for everyone.
  *  - Game over when no swipe moves anything.
  * Pure: no DOM, no Math.random; the deck is shuffled with the seeded RNG only.
  */
@@ -30,9 +33,27 @@ export interface SwipeRules {
   start: number;
   /** Chain reactions on (our twist) or off (plain swipe-merge). */
   chains: boolean;
+  /** Swipes per level (no levels if left out). */
+  levelEvery?: number;
+  /** Highest level step (level 0 deals the bag as written; each step adds 1 to every tile). */
+  levelMax?: number;
 }
 
-export const SWIPE_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true };
+// Levels: every 50 swipes, 4 levels (tiles 1-2-3 up to 4-5-6). Chosen with bots on Dec 18 (DECISIONS.md).
+export const SWIPE_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true, levelEvery: 50, levelMax: 3 };
+
+/** The level step in force for the tile that enters on swipe number `swipeNo` (1 = first swipe). */
+export function levelAt(rules: SwipeRules, swipeNo: number): number {
+  return rules.levelEvery ? Math.min(rules.levelMax ?? 0, Math.floor(swipeNo / rules.levelEvery)) : 0;
+}
+/** Swipes until the next level, or null at the top level (or with no levels). */
+export function swipesToNextLevel(state: SwipeState): number | null {
+  const r = state.rules;
+  if (!r.levelEvery || levelAt(r, state.moves) >= (r.levelMax ?? 0)) return null;
+  return r.levelEvery - (state.moves % r.levelEvery);
+}
+/** The tile values the bag deals at a level step. */
+export const levelTiles = (rules: SwipeRules, step: number) => rules.bag.map((n, i) => (n ? i + 1 + step : 0)).filter(Boolean);
 
 export interface SwipeState {
   rules: SwipeRules;
@@ -59,16 +80,20 @@ export interface SwipeResult {
   /** Chain waves after the slide: in each, tiles `gone` merge into `id` at `at`, making `v`. */
   chains: { id: number; gone: number[]; at: number; v: number; link: number }[][];
   spawn: { id: number; at: number; v: number };
+  /** Tiles that cleared because the level went up (they were below the new lowest value). */
+  cleared: { id: number; at: number; v: number }[];
+  /** The new level step if the level went up on this swipe. */
+  levelUp: number | null;
   points: number;
 }
 
-function deal(state: { rng: RngState; deck: number[] }, bag: number[]): [number, RngState, number[]] {
+function deal(state: { rng: RngState; deck: number[] }, bag: number[], step = 0): [number, RngState, number[]] {
   let rng = state.rng;
   let deck = state.deck;
   if (!deck.length) {
     const fresh: number[] = [];
     bag.forEach((n, i) => {
-      for (let k = 0; k < n; k++) fresh.push(i + 1);
+      for (let k = 0; k < n; k++) fresh.push(i + 1 + step);
     });
     for (let i = fresh.length - 1; i > 0; i--) {
       let u: number;
@@ -208,6 +233,21 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
       link++;
     }
   }
+  // Level up: tiles below the new lowest value can never merge again, so they clear for points.
+  const swipeNo = state.moves + 1;
+  const step = levelAt(state.rules, swipeNo);
+  const levelUp = step > levelAt(state.rules, state.moves) ? step : null;
+  const cleared: SwipeResult["cleared"] = [];
+  if (levelUp !== null) {
+    for (let i = 0; i < cells.length; i++) {
+      const t = cells[i];
+      if (t && t.v < 1 + step) {
+        cleared.push({ id: t.id, at: i, v: t.v });
+        points += swipePoints(t.v, 1);
+        cells[i] = null;
+      }
+    }
+  }
   // The new tile enters on the edge you swiped away from, at the empty square nearest that edge's middle.
   const far = lines(n, dir).map((line) => line[n - 1]);
   const mid = (n - 1) / 2;
@@ -222,8 +262,11 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
     spawn = { id: state.nextId, at: open[0].at, v: state.next };
     cells[spawn.at] = { id: spawn.id, v: spawn.v };
   }
+  // The next tile comes from the bag of the level in force when it enters; a new level starts a fresh bag.
+  const nextStep = levelAt(state.rules, swipeNo + 1);
+  if (nextStep !== step) deck = [];
   let next: number;
-  [next, rng, deck] = deal({ rng, deck }, state.rules.bag);
+  [next, rng, deck] = deal({ rng, deck }, state.rules.bag, nextStep);
   const top = Math.max(state.top, ...cells.map((c) => c?.v ?? 0));
   const after: SwipeState = {
     ...state,
@@ -233,10 +276,10 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
     next,
     nextId: state.nextId + 1,
     score: state.score + points,
-    moves: state.moves + 1,
+    moves: swipeNo,
     top,
     over: false,
   };
   after.over = !DIRS.some((d) => canSwipe(after, d));
-  return { state: after, slides, merges, chains, spawn, points };
+  return { state: after, slides, merges, chains, spawn, cleared, levelUp, points };
 }

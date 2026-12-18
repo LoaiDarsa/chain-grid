@@ -135,3 +135,16 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
 .swranks .swstars { font-size: 13px; }
 .swplayed { font-size: 12px; font-weight: 700; opacity: .6; white-space: nowrap; }
 .swpts { font: 600 16px/1 Fredoka, sans-serif; }
+
+/* Levels (Dec 18) */
+.swlvl { color: var(--accent); }
+.swtile.popaway { animation: popaway .3s ease-in forwards; z-index: 2; }
+@keyframes popaway { 40% { transform: scale(1.25); } to { transform: scale(0); opacity: 0; } }
+.swlevelup { position: absolute; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px;
+  padding: 14px 22px; border-radius: 18px; background: rgba(42, 21, 54, .92); color: #fff; box-shadow: 0 8px 0 rgba(0,0,0,.25);
+  pointer-events: none; animation: lvlIn 1.5s ease-out forwards; white-space: nowrap; }
+.swlevelup b { font: 600 32px/1 Fredoka, sans-serif; color: #ffd84d; }
+.swlevelup span { font: 700 14px/1.2 Nunito, sans-serif; display: flex; gap: 6px; align-items: center; }
+@keyframes lvlIn { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+  25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .swlevelup { animation-duration: 2s; } }

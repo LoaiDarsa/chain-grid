@@ -25,6 +25,12 @@ the same day and lives only in git history before commit "Remove the classic tap
 - Core loop (`src/engine/swipe.ts`): 4×4 board. Every swipe slides all tiles as far as they go; two equal numbers that
   collide merge into the next number (once per swipe). Chain reaction (our twist): a tile that just merged and touches
   equal numbers takes them in too, wave after wave; points `v²·5·link`. Game over when no swipe moves anything.
+- **Levels (Dec 18, free game; Loai: "everyone stops at the same score"):** every 50 swipes the level goes up and new
+  tiles step up by one (1-2-3 → 2-3-4 → 3-4-5 → 4-5-6, 4 levels); a new level starts a fresh bag, and tiles left
+  below the new lowest value pop away for points. Depends only on the swipe count. HUD: "Level 2 · next in 14 ·
+  record". Personal record tile (all-time) celebrated in game; corner tip (2048's trick) in help for games 1–5,
+  in How to play and on the game-over card. Tiles above 10 have gradient colours (src/ui/tiles.ts). The Daily (40
+  swipes) never reaches a level-up.
 - Fair dealer: tiles come from a shuffled bag that always holds six 1s, four 2s, two 3s (seeded RNG only). The next
   tile is shown, and it enters by a fixed rule: on the edge you swiped away from, at the empty square nearest that
   edge's middle. A small copy of it peeks in at each edge beside the square it would enter on that swipe; while
@@ -46,6 +52,7 @@ the same day and lives only in git history before commit "Remove the classic tap
   (`src/engine/verify.ts`, copied into the function at deploy) and stores the real score. Daily: first finished try
   only, day must be open in some time zone. Public: nickname + scores only. Runs queue offline (localStorage).
   "Save my account" (Google / email) is the next step and needs Loai's setup in Supabase.
+  Boards are read with the SQL function daily_leaderboard(board, p_day) (the old leaderboard() is left unused).
   Loai's Supabase project: ref zybndkyumrxhpyxwlrvo (org "Chain Grid", eu-west-1), named in `online.config.json`
   (URL + publishable key, both public by design). Claude manages it through the Supabase connector (apply_migration,
   deploy_edge_function "game" with verify_jwt false and files index.ts + engine/*.ts). The GitHub "server" job is a

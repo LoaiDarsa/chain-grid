@@ -7,7 +7,7 @@
  */
 import "./styles.css";
 import { randomSeed } from "./engine/rng";
-import { canSwipe, DIRS, newSwipeGame, swipe, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
+import { canSwipe, DIRS, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
 import {
   DAILY_SWIPES,
   TIER_NAMES,
@@ -22,7 +22,7 @@ import {
   swipesLeft,
   tierFor,
 } from "./engine/swipe-daily";
-import { tileColor } from "./ui/tiles";
+import { tileColor, tileSolid } from "./ui/tiles";
 import { blip, boom, chime, fanfare, Particles, setMuted, sleep, thud, vibrate } from "./ui/effects";
 import { icon } from "./ui/icons";
 import { track } from "./ui/analytics";
@@ -182,8 +182,13 @@ function hud() {
     $("swBest").textContent = fmt(Math.max(best.score, state.score));
     $("swRightBox").classList.remove("low");
     $("swBar").hidden = true;
-    const goal = state.top + 1;
-    $("swGoal").innerHTML = `Biggest tile ${chip(state.top)} · can you make a ${chip(goal, "goal")}?`;
+    const step = levelAt(state.rules, state.moves);
+    const left = swipesToNextLevel(state);
+    const record = Math.max(best.top, state.top);
+    $("swGoal").innerHTML =
+      `<b class="swlvl">Level ${step + 1}</b> ` +
+      (left === null ? "top level" : `next in <b>${left}</b>`) +
+      ` · record ${chip(record)}`;
   } else {
     const left = swipesLeft(state);
     $("swRightLabel").textContent = "Swipes left";
@@ -226,13 +231,23 @@ function drawBar() {
   });
 }
 
+const HELP_RULES = $("swHelp").innerHTML;
+
 // ---- starting a run ----
 function showGame() {
   $("swHome").hidden = true;
   $("swGame").hidden = false;
   $("swOver").hidden = true;
   $("swRestart").hidden = mode === "daily"; // the Daily is one try
-  $("swHelp").hidden = best.games >= 2 && Object.keys(daily).length > 0;
+  // First games: the rules. Then, in the free game, the trick 2048 players use.
+  const help = $("swHelp");
+  if (mode === "free" && best.games >= 1 && best.games <= 5) {
+    help.innerHTML = "<b>Tip:</b> keep your biggest tile in one corner, with the next biggest beside it in a line. Bigger numbers come much easier.";
+    help.hidden = false;
+  } else {
+    help.innerHTML = HELP_RULES;
+    help.hidden = mode === "free" ? best.games >= 1 : Object.keys(daily).length > 1;
+  }
   busy = false;
   pending = null;
   drawBoard();
@@ -309,7 +324,7 @@ async function play(r: SwipeResult, dir: Dir) {
     paint(el, m.v);
     restart(el, "merge");
     const c = center(m.at);
-    fx.burst(c.x, c.y, tileColor(m.v), 8, 0.8);
+    fx.burst(c.x, c.y, tileSolid(m.v), 8, 0.8);
   }
   if (r.merges.length) {
     blip(Math.min(4, r.merges.length));
@@ -336,7 +351,7 @@ async function play(r: SwipeResult, dir: Dir) {
       paint(el, c.v);
       restart(el, "chain");
       const p = center(c.at);
-      fx.burst(p.x, p.y, tileColor(c.v), 14 + 6 * c.link, 1 + 0.25 * c.link);
+      fx.burst(p.x, p.y, tileSolid(c.v), 14 + 6 * c.link, 1 + 0.25 * c.link);
       floatText(p.x, p.y, `Chain ×${c.link}`, c.link >= 3);
     }
     const link = wave[0].link;
@@ -347,6 +362,23 @@ async function play(r: SwipeResult, dir: Dir) {
     }
     if (link >= 4) boom();
   }
+  // 3b. level up: leftover small tiles pop away, the level banner shows the new tiles
+  if (r.levelUp !== null) {
+    await sleep(60);
+    for (const c of r.cleared) {
+      const el = tiles.get(c.id);
+      if (!el) continue;
+      el.classList.add("popaway");
+      const p = center(c.at);
+      fx.burst(p.x, p.y, tileSolid(c.v), 10, 0.9);
+      setTimeout(() => el.remove(), 320);
+      tiles.delete(c.id);
+    }
+    levelBanner(r.levelUp);
+    fanfare();
+    vibrate([15, 40, 15]);
+    await sleep(r.cleared.length ? 380 : 200);
+  }
   // 4. the new tile enters from the edge you swiped away from
   if (r.spawn.at >= 0) {
     const el = makeTile(r.spawn.id, r.spawn.v, r.spawn.at);
@@ -356,9 +388,19 @@ async function play(r: SwipeResult, dir: Dir) {
   hud();
   if (state.top > before && state.top >= 5) {
     const p = center(r.state.cells.findIndex((t) => t?.v === state.top));
-    floatText(p.x, p.y - 30, `New: ${state.top}!`, true);
-    chime();
-    fx.confetti(40 + state.top * 10);
+    if (state.top > best.top) {
+      // a personal record: the biggest tile you have ever made
+      best = { ...best, top: state.top };
+      save("cg-swipe-best", best);
+      floatText(p.x, p.y - 30, `New record: ${state.top}!`, true);
+      fanfare();
+      fx.confetti(120 + state.top * 15);
+      hud();
+    } else {
+      floatText(p.x, p.y - 30, `New: ${state.top}!`, true);
+      chime();
+      fx.confetti(40 + state.top * 10);
+    }
   }
   if (mode === "daily" && dailyDone(state)) return dailyEnd(true);
   if (state.over) return gameOver();
@@ -368,6 +410,15 @@ async function play(r: SwipeResult, dir: Dir) {
     pending = null;
     go(d);
   }
+}
+
+/** "Level 2!" across the board, with the tiles that come from now on. */
+function levelBanner(step: number) {
+  const el = document.createElement("div");
+  el.className = "swlevelup";
+  el.innerHTML = `<b>Level ${step + 1}!</b><span>New tiles ${levelTiles(state.rules, step).map((v) => chip(v)).join(" ")}</span>`;
+  board.append(el);
+  setTimeout(() => el.remove(), 1500);
 }
 
 function countUp(points: number) {
@@ -413,17 +464,23 @@ const closeCard = () => ($("swOver").hidden = true);
 async function gameOver() {
   best = { score: Math.max(best.score, state.score), top: Math.max(best.top, state.top), games: best.games + 1 };
   save("cg-swipe-best", best);
-  track({ name: "game_over", mode: "free", score: state.score, swipes: state.moves, top: state.top });
+  track({ name: "game_over", mode: "free", score: state.score, swipes: state.moves, top: state.top, level: levelAt(state.rules, state.moves) + 1 });
   freeRun = { seed: 0, dirs: [] };
   save("cg-swipe-free", freeRun);
   await sleep(500);
   const newBest = state.score >= best.score && state.score > 0;
   if (newBest) fanfare();
   else thud();
-  card(newBest ? "New best score!" : "No more moves", `<p>Score <b>${fmt(state.score)}</b> · biggest tile ${chip(state.top)} · ${state.moves} swipes</p>`, [
+  const lvl = levelAt(state.rules, state.moves) + 1;
+  card(
+    newBest ? "New best score!" : "No more moves",
+    `<p>Score <b>${fmt(state.score)}</b> · level ${lvl} · biggest tile ${chip(state.top)}</p>
+     <p class="swfine">${state.moves} swipes · your record tile ${chip(best.top)}${best.games <= 5 ? "<br>Tip: keep your biggest tile in one corner." : ""}</p>`,
+    [
     { label: "Play again", primary: true, onClick: () => playFree(true) },
     { label: "Home", onClick: () => goHome() },
-  ]);
+    ],
+  );
   busy = false;
 }
 
@@ -530,7 +587,9 @@ function howTo() {
        <li>Two equal numbers that meet <b>merge</b> into the next number: ${chip(2)} + ${chip(2)} → ${chip(3)}</li>
        <li>A tile that just merged and touches an equal number merges again: a <b>chain</b>. Each link scores more.</li>
        <li>After each swipe a new tile comes in on the side you swiped away from. It peeks in at the edge first, and you always see what's next.</li>
+       <li><b>Levels</b> (free game): every 50 swipes the new tiles step up by one (1 2 3, then 2 3 4 …). Small tiles that can no longer merge pop away for points.</li>
        <li>No swipe moves anything? Game over.</li>
+       <li><b>Tip:</b> keep your biggest tile in one corner, with the next biggest beside it in a line.</li>
      </ul>
      <p class="swfine">Fair dealer: tiles come from a shuffled bag that always holds the same tiles. Nothing is aimed at you.</p>`,
     [{ label: "Got it", primary: true, onClick: () => closeCard() }],
@@ -679,7 +738,7 @@ function goHome() {
   $("swHome").hidden = false;
   const freeOn = freeRun.seed && freeRun.dirs.length > 0;
   $("swPlay").textContent = freeOn ? "Continue" : "Play";
-  $("swBestLine").textContent = best.score ? `Best ${fmt(best.score)} · biggest tile ${best.top}` : "";
+  $("swBestLine").textContent = best.score ? `Best ${fmt(best.score)} · record tile ${best.top}` : "";
   const date = new Date();
   const num = dailyNumber(date);
   const rec = daily[String(num)];

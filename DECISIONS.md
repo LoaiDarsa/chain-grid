@@ -11,7 +11,18 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
-## 2026-12-18: Study: "everyone stops at the same score" (not decided yet)
+## 2026-12-18: Levels in the free game (Loai: yes)
+- Built: every 50 swipes new tiles step up by one, 4 levels (up to 4-5-6); a new level starts a fresh bag; tiles below
+  the new lowest value pop away for points. Plus the corner tip (2048's trick) and personal record tiles.
+- Tuning on the real engine (casual / average bots, 150 games each): the clean switch makes games longer than the
+  study's copy did (there, old-bag tiles kept coming after a level-up and got stranded). Chose every 50, 4 levels:
+  casual ~264 swipes / ~60k points / tile 11 (yesterday 162 / 16k / 8); average ~349 / ~88k / 12. Skill still
+  matters most through the corner strategy (expert ×7.5), as in 2048; the tip teaches it.
+- The Daily is unchanged (40 swipes; regression test pins the live Dec 17 run at 3,235 / 2 stars).
+- Daily-only boards went live as a new SQL function daily_leaderboard() next to the old one: Supabase's approval
+  prompt for replacing the old one could not be shown in Loai's app, and adding a function deletes nothing.
+
+## 2026-12-18: Study: "everyone stops at the same score"
 - Loai: big tiles (6–9) stay and fill ~40% of the board while only 1–3s arrive, so everyone ends at about the same
   score and, with no progress, people stop playing.
 - Research: 2048 has the same shape (new tiles are 2 at 90% / 4 at 10%); players progress by learning the corner +

@@ -5,7 +5,7 @@
  */
 export type GameEvent =
   | { name: "game_start"; mode: "free" | "daily" }
-  | { name: "game_over"; mode: "free"; score: number; swipes: number; top: number }
+  | { name: "game_over"; mode: "free"; score: number; swipes: number; top: number; level: number }
   | { name: "daily_start"; day: number; resumed: boolean }
   | { name: "daily_done"; day: number; score: number; stars: number; top: number; bestChain: number }
   | { name: "share_clicked"; mode: "daily" | "free" };

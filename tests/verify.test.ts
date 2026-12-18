@@ -35,6 +35,11 @@ describe("checking runs (leaderboards)", () => {
     expect(replayDaily(date, dirs).state.score).toBe(s.score);
   });
 
+  it("the Daily is untouched by levels (its 40 swipes end before the first level)", () => {
+    // regression: this exact run scored 3,235 (2 stars) on the live server on Dec 17, before levels existed
+    expect(checkDaily(17, "udlr".repeat(10))).toMatchObject({ ok: true, score: 3235, stars: 2 });
+  });
+
   it("refuses a Daily that is unfinished, too long, or has a swipe that moves nothing", () => {
     const date = dateOfDaily(17);
     const { dirs } = playOut(newSwipeGame(dailySeed(date)), (x) => x.over || x.moves >= DAILY_SWIPES);

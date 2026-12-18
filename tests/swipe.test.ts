@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSwipe, DIRS, newSwipeGame, swipe, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
+import { canSwipe, DIRS, levelAt, levelTiles, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
 
 /** A state with a given 4×4 picture: digits are tiles, "." empty. Next tile 1, an empty deck refilled from the bag. */
 function stateOf(rows: string[], next = 1, chains = true): SwipeState {
@@ -76,8 +76,8 @@ describe("swipe & chain", () => {
 
 describe("fair dealer (no rigging)", () => {
   /** The tiles dealt, in order, while playing with a given style. */
-  function dealt(seed: number, pick: (s: SwipeState, k: number) => (typeof DIRS)[number] | undefined, swipes = 120) {
-    let s = newSwipeGame(seed);
+  function dealt(seed: number, pick: (s: SwipeState, k: number) => (typeof DIRS)[number] | undefined, swipes = 120, rules = SWIPE_RULES) {
+    let s = newSwipeGame(seed, rules);
     const out = [s.next];
     for (let k = 0; k < swipes && !s.over; k++) {
       const d = pick(s, k);
@@ -112,7 +112,7 @@ describe("fair dealer (no rigging)", () => {
   });
 
   it("every bag holds exactly the published tiles (six 1s, four 2s, two 3s)", () => {
-    const { out } = dealt(7, rotate, 400);
+    const { out } = dealt(7, rotate, 400, { ...SWIPE_RULES, levelEvery: undefined });
     const bags = Math.floor((out.length + 3) / 12) - 1; // the 3 start tiles come from the first bag
     for (let b = 1; b <= bags; b++) {
       const bag = out.slice(b * 12 - 3, b * 12 + 9);
@@ -124,5 +124,54 @@ describe("fair dealer (no rigging)", () => {
   it("the seeded random numbers repeat exactly for the same seed", () => {
     expect(newSwipeGame(99)).toEqual(newSwipeGame(99));
     expect(newSwipeGame(99)).not.toEqual(newSwipeGame(100));
+  });
+});
+
+describe("levels (Dec 18)", () => {
+  const rotate = (s: SwipeState, k: number) => DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d));
+
+  const E = SWIPE_RULES.levelEvery!;
+  it("every 50 swipes new tiles step up by one, up to 4-5-6, and leftovers below the new lowest value clear", () => {
+    expect(E).toBe(50);
+    let seen = 0;
+    for (const seed of [3, 11, 29, 47, 101]) {
+      let s = newSwipeGame(seed);
+      for (let k = 0; !s.over && k < 400; k++) {
+        const d = rotate(s, k);
+        if (!d) break;
+        const r = swipe(s, d)!;
+        const step = levelAt(SWIPE_RULES, r.state.moves);
+        expect(step).toBe(Math.min(3, Math.floor(r.state.moves / E)));
+        // the tile that entered belongs to the level in force
+        if (r.spawn.at >= 0) {
+          expect(r.spawn.v).toBeGreaterThanOrEqual(1 + step);
+          expect(r.spawn.v).toBeLessThanOrEqual(3 + step);
+        }
+        if (r.state.moves % E === 0 && r.state.moves <= 3 * E) {
+          expect(r.levelUp).toBe(r.state.moves / E);
+          seen++;
+          // nothing is left below the new lowest value, and every cleared tile was below it
+          for (const c of r.state.cells) if (c) expect(c.v).toBeGreaterThanOrEqual(1 + step);
+          for (const c of r.cleared) expect(c.v).toBeLessThan(1 + step);
+        } else {
+          expect(r.levelUp).toBeNull();
+          expect(r.cleared).toEqual([]);
+        }
+        // the shown next tile is from the bag of the level it will enter at
+        expect(r.state.next).toBeGreaterThanOrEqual(1 + levelAt(SWIPE_RULES, r.state.moves + 1));
+        s = r.state;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("counts down to the next level and stops at the top level", () => {
+    const s = newSwipeGame(1);
+    expect(swipesToNextLevel(s)).toBe(E);
+    expect(swipesToNextLevel({ ...s, moves: E - 1 })).toBe(1);
+    expect(swipesToNextLevel({ ...s, moves: E })).toBe(E);
+    expect(swipesToNextLevel({ ...s, moves: 3 * E })).toBeNull();
+    expect(levelTiles(SWIPE_RULES, 0)).toEqual([1, 2, 3]);
+    expect(levelTiles(SWIPE_RULES, 3)).toEqual([4, 5, 6]);
   });
 });

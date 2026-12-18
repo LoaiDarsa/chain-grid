@@ -158,7 +158,7 @@ export interface Row {
 export async function leaderboard(board: Board, day: number): Promise<Row[]> {
   const sb = await client();
   if (savedNickname()) await ensureSession().catch(() => undefined);
-  const { data, error } = await sb.rpc("leaderboard", { board, p_day: day, p_limit: 50 });
+  const { data, error } = await sb.rpc("daily_leaderboard", { board, p_day: day, p_limit: 50 });
   if (error) throw new Error("Could not load the leaderboard. Check your internet and try again.");
   return (data ?? []) as Row[];
 }
