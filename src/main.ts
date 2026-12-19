@@ -188,15 +188,18 @@ function hud() {
     const step = levelAt(state.rules, state.moves);
     const record = Math.max(best.top, state.top);
     const ph = phaseAt(state.rules, state.moves + 1);
+    const sw = (k: number) => `${k} swipe${k === 1 ? "" : "s"}`;
     const phase =
       ph.phase === "calm"
-        ? `<b class="swph calm">Calm</b> · build-up in <b>${ph.left}</b>`
+        ? `<span class="swpill calm"><b>Calm</b> · build-up in ${ph.left}</span>`
         : ph.phase === "build"
-          ? `<b class="swph build">Build-up</b> · rush in <b>${ph.left}</b>`
+          ? `<span class="swpill build"><b>Build-up</b> · rush in ${ph.left}</span>`
           : ph.phase === "rush"
-            ? `<b class="swph rush">RUSH ×${state.rules.waves!.rushPoints}</b> · <b>${ph.left}</b> left`
-            : `<b class="swph breather">Breather</b> · <b>${ph.left}</b>`;
-    $("swGoal").innerHTML = `${phase} · <span class="swlvl">Lv ${step + 1}</span> · record ${chip(record)}`;
+            ? `<span class="swpill rush"><b>RUSH ×${state.rules.waves!.rushPoints}</b> · ${ph.left} left</span>`
+            : `<span class="swpill breather"><b>Breather</b> · ${sw(ph.left)}</span>`;
+    const goal = $("swGoal");
+    goal.classList.remove("center");
+    goal.innerHTML = `${phase}<span class="swstat">Level ${step + 1} · best ${chip(record)}</span>`;
     board.classList.toggle("rush", ph.phase === "rush");
     board.classList.toggle("build", ph.phase === "build");
     musicFor(ph.phase);
@@ -209,6 +212,7 @@ function hud() {
     $("swRightBox").classList.toggle("low", left <= 5);
     drawBar();
     const stars = dailyStars(state.score, dLines);
+    $("swGoal").classList.add("center");
     $("swGoal").innerHTML =
       stars === 3
         ? `${starsText(3)} All three stars! Keep going for a bigger score.`
@@ -723,18 +727,19 @@ async function share(text: string, b: HTMLButtonElement) {
 }
 
 function howTo() {
+  const pill = (c: string, t: string) => `<span style="background:${c}">${t}</span>`;
   card(
     "How to play",
-    `<ul class="swhow">
-       <li><b>Swipe</b> to slide every tile as far as it goes.</li>
-       <li>Two equal numbers that meet <b>merge</b> into the next number: ${chip(2)} + ${chip(2)} → ${chip(3)}</li>
-       <li>A tile that just merged and touches an equal number merges again: a <b>chain</b>. Each link scores more.</li>
-       <li>After each swipe a new tile comes in on the side you swiped away from. It peeks in at the edge first, and you always see what's next.</li>
-       <li><b>Waves</b> (free game): <b>Calm</b> (take your time) → <b>Build-up</b> (a beat starts) → <b>RUSH</b> (fast beat, double points) → <b>Breather</b>. While the beat runs, wait too long and the next tile drops in at the top, where the marker shows. Each wave's rush is a bit faster.</li>
-       <li><b>Levels</b>: at every breather the new tiles step up by one (1 2 3, then 2 3 4 …). Smaller tiles left on the board turn into <b>stones</b>: merge right next to a stone to break it.</li>
-       <li>No swipe moves anything? Game over.</li>
-       <li><b>Tip:</b> keep your biggest tile in one corner, with the next biggest beside it in a line.</li>
-     </ul>
+    `<div class="swhow2">
+       <div class="row"><div class="pic">${chip(2)} <span>→</span> ${chip(2)}</div><div><b>Swipe</b> to slide every tile as far as it goes.</div></div>
+       <div class="row"><div class="pic">${chip(2)}+${chip(2)}→${chip(3)}</div><div>Equal numbers that meet <b>merge</b> into the next number.</div></div>
+       <div class="row"><div class="pic">${chip(3)}${chip(3)}${chip(3)}</div><div>A fresh merge touching an equal number merges again: a <b>chain</b>. Each link scores more.</div></div>
+       <div class="row"><div class="pic">${chip(1)}<span>▸</span></div><div>The <b>next tile</b> peeks in at the edge where it will enter.</div></div>
+       <h3>Free game</h3>
+       <div class="row"><div class="pills">${pill("#2fb38a", "Calm")}${pill("#e0a400", "Build-up")}${pill("#ff4f8b", "RUSH ×2")}${pill("#6c9cff", "Breather")}</div><div>Waves. In the build-up and the rush a <b>beat</b> runs: too slow and a tile drops in where the dashed square shows.</div></div>
+       <div class="row"><div class="pic"><span class="swchip stone">1</span></div><div>Each breather, new tiles step up. Smaller tiles left become <b>stones</b>: merge right next to one to break it.</div></div>
+       <div class="row"><div class="pic">${chip(7)}${chip(6)}</div><div><b>Tip:</b> keep your biggest tile in a corner, the next biggest beside it.</div></div>
+     </div>
      <p class="swfine">Fair dealer: tiles come from a shuffled bag that always holds the same tiles. Nothing is aimed at you.</p>`,
     [{ label: "Got it", primary: true, onClick: () => closeCard() }],
   );
@@ -890,9 +895,11 @@ function goHome() {
   const rec = daily[String(num)];
   $("swDIcon").innerHTML = icon("calendar", 34);
   $("swDTitle").textContent = `Daily #${num}`;
-  $("swDSub").textContent = `${date.toLocaleDateString("en-US", { weekday: "long" })} · ${TIER_NAMES[tierFor(date)]} · ${DAILY_SWIPES} swipes`;
+  $("swDSub").textContent = rec?.done
+    ? `Done · next Daily in ${untilTomorrow()}`
+    : `${date.toLocaleDateString("en-US", { weekday: "long" })} · ${TIER_NAMES[tierFor(date)]} · ${DAILY_SWIPES} swipes`;
   $("swDStat").innerHTML = rec?.done
-    ? `${starsText(rec.stars)}<small>${fmt(rec.score)} · next in ${untilTomorrow()}</small>`
+    ? `${starsText(rec.stars)}<small>${fmt(rec.score)} pts</small>`
     : rec?.dirs.length
       ? `<b>Continue</b><small>${DAILY_SWIPES - rec.dirs.length} swipes left</small>`
       : `<b class="new">Play</b>`;
@@ -969,6 +976,8 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("swOver").hidden && !$("swHome").hidden) closeCard(); // intro / how to play on the home screen
 });
 
+$("swBoardsIcon").innerHTML = icon("star", 22);
+$("swHowIcon").innerHTML = icon("bulb", 22);
 setSound(muted);
 goHome();
 void sendFinishedDailies().then(flush); // send finished runs that waited for a connection or a nickname

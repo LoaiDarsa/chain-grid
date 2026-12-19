@@ -31,9 +31,9 @@
       <span class="swdtext"><b id="swDTitle">Daily</b><small id="swDSub"></small></span>
       <span class="swdstat" id="swDStat"></span>
     </button>
-    <div class="swlinks">
-      <button class="swlink" id="swBoards" type="button" hidden>Leaderboards</button>
-      <button class="swlink" id="swHow" type="button">How to play</button>
+    <div class="swtiles">
+      <button class="swtilebtn" id="swBoards" type="button" hidden><span class="swti" id="swBoardsIcon"></span>Leaderboards</button>
+      <button class="swtilebtn" id="swHow" type="button"><span class="swti" id="swHowIcon"></span>How to play</button>
     </div>
   </section>
 
@@ -46,10 +46,12 @@
     <div class="swbar" id="swBar" hidden aria-hidden="true"><div class="swfill" id="swFill"></div></div>
     <p class="swgoal" id="swGoal"></p>
     <div class="swbeat" id="swBeat" hidden aria-hidden="true"><i id="swBeatFill"></i></div>
-    <div class="swboard" id="swBoard" role="application" aria-label="Board. Swipe or use the arrow keys.">
-      <canvas class="swfx" id="swFx"></canvas>
+    <div class="swstage">
+      <div class="swboard" id="swBoard" role="application" aria-label="Board. Swipe or use the arrow keys.">
+        <canvas class="swfx" id="swFx"></canvas>
+      </div>
     </div>
-    <p class="swhelp" id="swHelp">Swipe to slide every tile. Two equal numbers merge into the next one. A fresh merge next to an equal number <b>chains</b>! The next tile peeks in at the edge where it will enter.</p>
+    <p class="swhelp" id="swHelp">Swipe to slide every tile. Equal numbers merge, and a fresh merge next to an equal number <b>chains</b>!</p>
     <nav class="swfoot">
       <button id="swHomeBtn" type="button">Home</button>
       <button id="swRestart" type="button">New game</button>

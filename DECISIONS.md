@@ -11,6 +11,14 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-20: UI pass ("fix the UI everywhere")
+- Audit of every screen at 390×844 (light + dark) and 1280×800. Fixed: How to play overflowed phones with its button
+  unreachable (cards now scroll; How to play rewritten as short rows with small pictures); the board now fills the
+  space between the score bar and the controls (container query), bigger on phones and desktop; the phase line is a
+  coloured pill (Calm / Build-up / RUSH / Breather) with "Level · best" on the right; the score pop sits under the
+  score; home is centred with real Leaderboards / How to play buttons; the Daily card says "Done · next Daily in …"
+  once played; dark mode lifts dark panels off the dark background.
+
 ## 2026-12-18 (15:15): Waves with a beat: calm → build-up → RUSH → breather
 - Loai: "100 is too much. still too easy… we need this rush… it builds up, goes fast, a lot of rush, then calms down",
   like Piano Tiles. Research: Piano Tiles builds intensity with tempo and speeds up at checkpoints; intensity ramps

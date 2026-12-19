@@ -181,3 +181,75 @@ body.sw { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Nu
 .swphasebanner.rush b { color: #ff7aa6; font-size: 38px; }
 .swphasebanner.calm b { color: #7be0b5; }
 @media (prefers-reduced-motion: reduce) { .swboard.rush { animation: none; box-shadow: 0 0 0 4px rgba(255, 79, 139, .8); } }
+
+/* ---------- UI pass (Dec 20, Loai: "fix the UI everywhere") ---------- */
+/* Game screen: exactly one screen tall; the board takes all the room between the score bar and the controls. */
+.swapp { height: 100dvh; min-height: 0; max-width: min(620px, 100%); padding-bottom: max(12px, env(safe-area-inset-bottom)); gap: 10px; }
+.swstage { flex: 1 1 auto; min-height: 0; container-type: size; display: grid; place-items: center; padding: 14px 16px; }
+.swboard { width: min(100cqw, 100cqh); }
+.swfoot { margin-top: 0; }
+.swhelp { font-size: 14px; max-width: 34ch; margin: 0 auto; }
+.swtile { font-size: clamp(24px, 9cqmin, 52px); }
+@supports not (container-type: size) { .swboard { width: min(100%, 62vh); } }
+
+/* Score pop: just under the score, never over the Next tile */
+.swplus { left: 0; right: auto; top: auto; bottom: -16px; font-size: 14px; }
+
+/* Phase line: a coloured pill on the left, level and record on the right */
+.swgoal { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 15px/1.3 Fredoka, sans-serif; min-height: 30px; }
+.swgoal .swpill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; color: #fff; white-space: nowrap; }
+.swgoal .swpill b { font-weight: 600; }
+.swgoal .swpill.calm { background: #2fb38a; }
+.swgoal .swpill.build { background: #e0a400; color: #2a1536; }
+.swgoal .swpill.rush { background: #ff4f8b; animation: lowPulse .45s ease-in-out infinite alternate; }
+.swgoal .swpill.breather { background: #6c9cff; }
+.swgoal .swstat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; opacity: .9; }
+.swgoal .swchip { min-width: 22px; height: 22px; font-size: 13px; vertical-align: 0; }
+.swgoal.center { justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .swgoal .swpill.rush { animation: none; } }
+
+/* Cards scroll when they are taller than the screen (phones) */
+.swover { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.swcard { margin: auto; max-width: 360px; }
+
+/* How to play: short rows with a picture each */
+.swhow2 { display: grid; gap: 10px; text-align: left; margin: 6px 0 4px; }
+.swhow2 h3 { margin: 6px 0 0; font: 600 14px/1 Fredoka, sans-serif; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
+.swhow2 .row { display: grid; grid-template-columns: 86px 1fr; gap: 10px; align-items: center; font-size: 14px; line-height: 1.35; }
+.swhow2 .pic { display: flex; align-items: center; justify-content: center; gap: 3px; font: 600 13px/1 Fredoka, sans-serif; }
+.swhow2 .pic .swchip { min-width: 22px; height: 22px; font-size: 13px; vertical-align: 0; padding: 0 4px; }
+.swhow2 .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.swhow2 .pills span { padding: 3px 8px; border-radius: 99px; color: #fff; font: 600 12px/1.2 Fredoka, sans-serif; }
+.swhow2 .stone { background: repeating-linear-gradient(135deg, #8b7d96 0 5px, #7a6c86 5px 10px) !important; }
+
+/* Home: centred, bigger, real buttons instead of tiny links */
+.swhome { justify-content: center; min-height: 100dvh; gap: 12px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+.swhtop { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 0; right: 0; max-width: 420px; margin: 0 auto; padding: 0 22px; }
+.swlogo { margin-top: 0; width: 104px; height: 104px; }
+.swtitle { font-size: clamp(42px, 12vw, 56px); }
+.swtag { margin-bottom: 6px; }
+.swdaily { max-width: 360px; }
+.swplay.big { max-width: 360px; }
+.swtiles { width: 100%; max-width: 360px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.swtiles [hidden] { display: none; }
+.swtiles:has([hidden]) { grid-template-columns: 1fr; }
+.swtilebtn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border: 0; border-radius: 16px; cursor: pointer;
+  background: rgba(127, 90, 150, .16); color: inherit; font: 600 15px/1.1 Fredoka, sans-serif; }
+.swtilebtn:hover, .swfoot button:hover { background: rgba(127, 90, 150, .26); }
+.swti { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--panel); color: #ffd84d; }
+.swti svg { width: 22px; height: 22px; }
+
+/* Bigger screens: a little larger everywhere */
+@media (min-width: 900px) and (min-height: 700px) {
+  .swbox b { font-size: 34px; }
+  .swgoal { font-size: 17px; }
+  .swfoot button { font-size: 16px; padding: 11px 16px; }
+}
+
+/* Phones: a little less side padding so the board is as big as it can be */
+@media (max-width: 480px) { .swapp { padding-left: 10px; padding-right: 10px; } .swstage { padding: 14px 18px; } }
+/* Dark mode: lift the dark panels off the dark background */
+.swdaily, .swboard, .swtop { outline: 1px solid light-dark(transparent, rgba(255, 255, 255, .1)); }
+.swtilebtn, .swfoot button, .swhtop .swicon { background: light-dark(rgba(127, 90, 150, .16), rgba(255, 255, 255, .09)); }
+.swtilebtn:hover, .swfoot button:hover { background: light-dark(rgba(127, 90, 150, .26), rgba(255, 255, 255, .15)); }
+.swti { background: light-dark(var(--panel), rgba(255, 255, 255, .12)); }
