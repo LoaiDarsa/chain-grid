@@ -25,19 +25,26 @@ the same day and lives only in git history before commit "Remove the classic tap
 - Core loop (`src/engine/swipe.ts`): 4×4 board. Every swipe slides all tiles as far as they go; two equal numbers that
   collide merge into the next number (once per swipe). Chain reaction (our twist): a tile that just merged and touches
   equal numbers takes them in too, wave after wave; points `v²·5·link`. Game over when no swipe moves anything.
-- **Waves (Dec 18 afternoon, free game; Loai: "100 is too much, still too easy… a rush that builds up, goes fast,
-  then calms down, like Piano Tiles"):** waves of 60 swipes: Calm 20 (no clock) → Build-up 15 (a beat starts,
-  2.2 s → 1.3 s) → RUSH 20 (beat 1.0 s, ×0.88 each wave, min 0.55 s; points ×2) → Breather 5 (no clock; level up).
-  Miss the beat and the next tile DROPS in at the top row, nearest the middle (`drop`, `dropSpot`; shown by a dashed
-  marker); drops are saved in the free run as "x". Beat bar under the HUD, phase banners, rush glow, music moods
-  (src/ui/music.ts: calm/build/fever/breather). The beat pauses when the tab is hidden or a card is open.
-- **Levels:** at each breather the level goes up and new tiles step up by one (1-2-3 → … → 6-7-8, 6 levels); a new
-  level starts a fresh bag. Tiles left below the lowest value in force are STONES (grey, cracked): a stone breaks when a merge happens right
+- **Waves (Dec 18; rebalanced Dec 20 by the balance study, see DECISIONS.md; Loai: "a rush that builds up, goes fast,
+  then calms down, like Piano Tiles", then "not easy boring, not hard always reach the same place"):** waves of 47
+  swipes: Calm 12 (no clock) → Build-up 10 (a beat starts, 2.2 s → 1.3 s) → RUSH 20 (beat 0.9 s, ×0.9 each wave, min
+  0.3 s; points ×2) → Breather 5 (no clock; level up). Miss the beat and the next tile DROPS in at the top row,
+  nearest the middle (`drop`, `dropSpot`; shown by a dashed marker); AT MOST ONE drop per swipe (`state.dropped`; the
+  beat waits for the next swipe). Drops are saved in the free run as "x". Beat bar under the HUD, phase banners, rush
+  glow, music moods (src/ui/music.ts: calm/build/fever/breather). The beat pauses when the tab is hidden or a card is open.
+- **Levels:** at each breather the level goes up and new tiles step up by one, with NO top level (1-2-3 → 2-3-4 → …);
+  a new level starts a fresh bag. Free-game bag: five 1s, four 2s, three 3s (shifted by the level). Tiles left below
+  the lowest value in force are STONES (grey, cracked): a stone breaks when a merge happens right
   next to it; two equal stones can still merge. Depends only on the swipe count. HUD: "Level 2 · next in 14 ·
   record". Personal record tile (all-time) celebrated in game; corner tip (2048's trick) in help for games 1–5,
   in How to play and on the game-over card. Tiles above 10 have gradient colours (src/ui/tiles.ts). The Daily uses
-  PLAIN_RULES (no levels, no waves, no clock), so it is unchanged.
-- Fair dealer: tiles come from a shuffled bag that always holds six 1s, four 2s, two 3s (seeded RNG only). The next
+  PLAIN_RULES (no levels, no waves, no clock, bag six 1s/four 2s/two 3s), so it is unchanged. Saved free games carry
+  FREE_RULES_VERSION; bump it whenever SWIPE_RULES change.
+- **Balance lab** (`scripts/balance/`): engine.h (C port, verified by check.c against gen-check.ts output: must be 0
+  mismatches), lab.c (simulated players with think time), search.py (rule search vs targets), final.sh (before/after).
+  Use it before changing waves, beat, levels, bag or drops.
+- Fair dealer: tiles come from a shuffled bag that always holds the same tiles (Daily six 1s, four 2s, two 3s; free
+  game five/four/three; seeded RNG only). The next
   tile is shown, and it enters by a fixed rule: on the edge you swiped away from, at the empty square nearest that
   edge's middle. A small copy of it peeks in at each edge beside the square it would enter on that swipe; while
   dragging, that one grows and the others fade.
@@ -92,7 +99,7 @@ supabase/     migrations/*.sql (tables, RLS, leaderboard()), functions/game (ser
               Deployed by the "server" job in .github/workflows/deploy.yml with the SUPABASE_ACCESS_TOKEN secret
               (Loai's; never in chat or the repo). scripts/sync-server-engine.mjs copies the engine into functions/game/engine (committed; a test checks it matches).
 src/styles.css
-scripts/      swipe-sim.ts (bots play many games per rule set)
+scripts/      swipe-sim.ts (bots play many games per rule set), balance/ (C balance lab, see above)
 tests/        Vitest unit tests for the engine
 tools/        dashboard/build-data.ts (data for Loai's dashboard artifact)
 index.html    the game · swipe.html forwards old prototype links to ./

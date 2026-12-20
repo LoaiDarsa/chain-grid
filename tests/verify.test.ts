@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSwipe, DIRS, newSwipeGame, swipe, type Dir, type SwipeState } from "../src/engine/swipe";
+import { canSwipe, DIRS, newSwipeGame, PLAIN_RULES, swipe, type Dir, type SwipeState } from "../src/engine/swipe";
 import { DAILY_SWIPES, dailyLines, dailySeed, dailyStars, replayDaily } from "../src/engine/swipe-daily";
 import { checkDaily, checkFree, cleanNickname, dateOfDaily, decodeSwipes, encodeSwipes, isoWeek, openDailies } from "../src/engine/verify";
 
@@ -28,7 +28,7 @@ describe("checking runs (leaderboards)", () => {
     const day = 17;
     const date = dateOfDaily(day);
     expect(dailySeed(date)).toBe(20261217);
-    const { s, dirs } = playOut(newSwipeGame(dailySeed(date)), (x) => x.over || x.moves >= DAILY_SWIPES);
+    const { s, dirs } = playOut(newSwipeGame(dailySeed(date), PLAIN_RULES), (x) => x.over || x.moves >= DAILY_SWIPES);
     const c = checkDaily(day, encodeSwipes(dirs));
     expect(c).toMatchObject({ ok: true, score: s.score, top: s.top, swipes: s.moves, stars: dailyStars(s.score, dailyLines(date)) });
     // the game's own replay agrees
@@ -42,11 +42,11 @@ describe("checking runs (leaderboards)", () => {
 
   it("refuses a Daily that is unfinished, too long, or has a swipe that moves nothing", () => {
     const date = dateOfDaily(17);
-    const { dirs } = playOut(newSwipeGame(dailySeed(date)), (x) => x.over || x.moves >= DAILY_SWIPES);
+    const { dirs } = playOut(newSwipeGame(dailySeed(date), PLAIN_RULES), (x) => x.over || x.moves >= DAILY_SWIPES);
     expect(checkDaily(17, encodeSwipes(dirs.slice(0, 10)))).toMatchObject({ ok: false });
     expect(checkDaily(17, encodeSwipes([...dirs, "up"]))).toMatchObject({ ok: false });
     // a swipe that moves nothing: find one on the starting board
-    const start = newSwipeGame(dailySeed(date));
+    const start = newSwipeGame(dailySeed(date), PLAIN_RULES);
     const dead = DIRS.find((d) => !canSwipe(start, d));
     if (dead) expect(checkDaily(17, encodeSwipes([dead]))).toMatchObject({ ok: false });
     // the same swipes on another day's game don't add up

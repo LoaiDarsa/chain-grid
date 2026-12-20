@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beatAt, canSwipe, DIRS, drop, dropSpot, floorAt, levelAt, levelTiles, phaseAt, PLAIN_RULES, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
+import { bagAt, beatAt, canSwipe, DIRS, drop, dropSpot, floorAt, levelAt, levelTiles, phaseAt, PLAIN_RULES, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, type SwipeState, type Tile } from "../src/engine/swipe";
 
 /** A state with a given 4×4 picture: digits are tiles, "." empty. Next tile 1, an empty deck refilled from the bag. */
 function stateOf(rows: string[], next = 1, chains = true): SwipeState {
@@ -111,13 +111,15 @@ describe("fair dealer (no rigging)", () => {
     }
   });
 
-  it("every bag holds exactly the published tiles (six 1s, four 2s, two 3s)", () => {
+  it("every bag holds exactly the published tiles (Daily: six 1s, four 2s, two 3s; free game: five 1s, four 2s, three 3s)", () => {
+    expect(SWIPE_RULES.bag).toEqual([5, 4, 3]);
+    expect(bagAt(SWIPE_RULES, 0)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
     const { out } = dealt(7, rotate, 400, PLAIN_RULES);
     const bags = Math.floor((out.length + 3) / 12) - 1; // the 3 start tiles come from the first bag
     for (let b = 1; b <= bags; b++) {
       const bag = out.slice(b * 12 - 3, b * 12 + 9);
       if (bag.length < 12) break;
-      expect([1, 2, 3].map((v) => bag.filter((x) => x === v).length)).toEqual(SWIPE_RULES.bag);
+      expect([1, 2, 3].map((v) => bag.filter((x) => x === v).length)).toEqual(PLAIN_RULES.bag);
     }
   });
 
@@ -163,37 +165,39 @@ describe("levels (Dec 18)", () => {
     expect(broken).toBeGreaterThan(0);
   });
 
-  it("counts down to the next level and stops at the top level", () => {
+  it("counts down to the next level, and levels never stop (no ceiling, Dec 20)", () => {
     const s = newSwipeGame(1);
-    expect(swipesToNextLevel(s)).toBe(56); // the first breather starts on swipe 56
-    expect(swipesToNextLevel({ ...s, moves: 55 })).toBe(1);
-    expect(swipesToNextLevel({ ...s, moves: 56 })).toBe(60);
-    expect(swipesToNextLevel({ ...s, moves: 400 })).toBeNull();
+    expect(swipesToNextLevel(s)).toBe(43); // the first breather starts on swipe 43
+    expect(swipesToNextLevel({ ...s, moves: 42 })).toBe(1);
+    expect(swipesToNextLevel({ ...s, moves: 43 })).toBe(47);
+    expect(swipesToNextLevel({ ...s, moves: 4000 })).not.toBeNull();
+    expect(MAX).toBeGreaterThanOrEqual(1000);
     expect(levelTiles(SWIPE_RULES, 0)).toEqual([1, 2, 3]);
-    expect(levelTiles(SWIPE_RULES, MAX)).toEqual([6, 7, 8]);
+    expect(levelTiles(SWIPE_RULES, 10)).toEqual([11, 12, 13]);
     expect(floorAt(SWIPE_RULES, 0)).toBe(1);
-    expect(floorAt(SWIPE_RULES, 56)).toBe(2);
+    expect(floorAt(SWIPE_RULES, 43)).toBe(2);
+    expect(floorAt(SWIPE_RULES, 43 + 47 * 9)).toBe(11);
   });
 });
 
 describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
-  it("phases follow the swipe count: 20 calm, 15 build-up, 20 rush, 5 breather, then again", () => {
+  it("phases follow the swipe count: 12 calm, 10 build-up, 20 rush, 5 breather, then again", () => {
     const ph = (k: number) => phaseAt(SWIPE_RULES, k).phase;
-    expect([1, 20, 21, 35, 36, 55, 56, 60, 61].map(ph)).toEqual(["calm", "calm", "build", "build", "rush", "rush", "breather", "breather", "calm"]);
-    expect(phaseAt(SWIPE_RULES, 61).wave).toBe(1);
-    expect(phaseAt(SWIPE_RULES, 36).left).toBe(20);
+    expect([1, 12, 13, 22, 23, 42, 43, 47, 48].map(ph)).toEqual(["calm", "calm", "build", "build", "rush", "rush", "breather", "breather", "calm"]);
+    expect(phaseAt(SWIPE_RULES, 48).wave).toBe(1);
+    expect(phaseAt(SWIPE_RULES, 23).left).toBe(20);
   });
 
   it("the beat speeds up through the build-up, is fastest in the rush, faster each wave, and stops in calm and breather", () => {
     const b = (k: number) => beatAt(SWIPE_RULES, k);
     expect(b(1)).toBeNull();
-    expect(b(56)).toBeNull();
-    expect(b(21)).toBe(2200);
-    expect(b(35)).toBe(1300);
-    expect(b(28)!).toBeLessThan(2200);
-    expect(b(36)).toBe(1000);
-    expect(b(96)).toBe(880);
-    expect(b(60 * 20 + 36)).toBe(550); // never below the fastest beat
+    expect(b(43)).toBeNull();
+    expect(b(13)).toBe(2200);
+    expect(b(22)).toBe(1300);
+    expect(b(17)!).toBeLessThan(2200);
+    expect(b(23)).toBe(900);
+    expect(b(47 + 23)).toBe(810); // 10% faster each wave
+    expect(b(47 * 20 + 23)).toBe(300); // never below the fastest beat
     expect(beatAt(PLAIN_RULES, 30)).toBeNull();
   });
 
@@ -220,12 +224,23 @@ describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
     expect(d.state.cells.filter(Boolean).length).toBe(g.cells.filter(Boolean).length + 1);
   });
 
+  it("at most one tile drops per swipe (Dec 20): after a drop, the next drop waits for a swipe", () => {
+    const g = newSwipeGame(9);
+    const d1 = drop(g)!;
+    expect(d1.state.dropped).toBe(true);
+    expect(drop(d1.state)).toBeNull();
+    const dir = DIRS.find((x) => canSwipe(d1.state, x))!;
+    const after = swipe(d1.state, dir)!.state;
+    expect(after.dropped).toBe(false);
+    expect(drop(after)).not.toBeNull();
+  });
+
   it("drops never change which tiles you get: same seed, same order of tiles, with or without drops", () => {
     const entering = (withDrops: boolean) => {
       let s = newSwipeGame(4242);
       const out: number[] = [];
       for (let k = 0; out.length < 40 && !s.over; k++) {
-        if (withDrops && k % 3 === 2) {
+        if (withDrops && k % 3 === 2 && !s.dropped) {
           const d = drop(s);
           if (!d) break;
           out.push(d.spawn.v);

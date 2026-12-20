@@ -10,6 +10,7 @@
  *  - Fair dealer: the next tile is shown. Tiles come from a shuffled bag (every bag holds the same tiles). The new
  *    tile enters on the edge you swiped away from, at the empty square nearest that edge's middle (a fixed rule,
  *    never aimed at the player).
+ *  - Balance (Dec 20): endless levels, one drop per swipe, waves of 47; chosen with the balance lab in scripts/balance.
  *  - Levels (Dec 18, Loai: "everyone stops at the same score", then "too easy, keep it hard"): every `levelEvery`
  *    swipes the level goes up and new tiles step up by one (1-2-3, then 2-3-4 ...), up to `levelMax` steps. Tiles
  *    left below the lowest value in force become STONES: a stone breaks (for a few points) when a merge happens right
@@ -64,18 +65,22 @@ export interface SwipeRules {
   };
 }
 
-// The free game (Dec 18, see DECISIONS.md): waves of 60 swipes (calm 20, build-up 15, rush 20 with points x2, breather
-// 5); the level goes up at each breather (tiles step up, 6 levels), leftovers become stones.
+// The free game (balance study Dec 20, see DECISIONS.md and scripts/balance/): waves of 47 swipes (calm 12, build-up
+// 10, rush 20 with points x2, breather 5). The level goes up at each breather and never stops (tiles keep stepping up,
+// so there is no ceiling); the rush beat starts at 0.9 s and gets 10% faster each wave, down to 0.3 s. At most one
+// tile drops per swipe. The bag holds five 1s, four 2s and three 3s.
 export const SWIPE_RULES: SwipeRules = {
   size: 4,
-  bag: [6, 4, 2],
+  bag: [5, 4, 3],
   start: 3,
   chains: true,
-  levelEvery: 60,
-  levelMax: 5,
+  levelEvery: 47,
+  levelMax: 1000,
   levelClear: "smash",
-  waves: { length: 60, build: 20, rush: 35, breather: 55, rushPoints: 2, buildFrom: 2200, buildTo: 1300, rushBeat: 1000, faster: 0.88, fastest: 550 },
+  waves: { length: 47, build: 12, rush: 22, breather: 42, rushPoints: 2, buildFrom: 2200, buildTo: 1300, rushBeat: 900, faster: 0.9, fastest: 300 },
 };
+/** Bumped whenever SWIPE_RULES change, so a free game saved under old rules is not replayed with new ones. */
+export const FREE_RULES_VERSION = 2;
 /** The plain rules (no levels, no waves): the Daily uses these, so its 40 calm swipes never change. */
 export const PLAIN_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true };
 
@@ -146,6 +151,8 @@ export interface SwipeState {
   /** Biggest number made so far. */
   top: number;
   over: boolean;
+  /** A tile already dropped on the beat since the last swipe (at most one drop per swipe). */
+  dropped?: boolean;
 }
 
 export interface SwipeResult {
@@ -193,7 +200,7 @@ export function newSwipeGame(seed: number, rules: SwipeRules = SWIPE_RULES): Swi
     cells[at] = { id: id++, v };
   }
   const [next, rng, deck] = deal(st, rules);
-  return { rules, cells, rng, deck, next, nextId: id, score: 0, moves: 0, top: Math.max(...cells.map((c) => c?.v ?? 0)), over: false };
+  return { rules, cells, rng, deck, next, nextId: id, score: 0, moves: 0, top: Math.max(...cells.map((c) => c?.v ?? 0)), over: false, dropped: false };
 }
 
 /** The squares of each line, listed from the side tiles slide toward. */
@@ -369,6 +376,7 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
     moves: swipeNo,
     top,
     over: false,
+    dropped: false,
   };
   after.over = !DIRS.some((d) => canSwipe(after, d));
   return { state: after, slides, merges, chains, spawn, cleared, levelUp, points };
@@ -393,9 +401,10 @@ export interface DropResult {
   spawn: { id: number; at: number; v: number };
 }
 /** The beat ran out before a swipe: the next tile drops in at `dropSpot` without anything sliding. The swipe count
- *  does not change; the next tile is dealt from the same bag as always. */
+ *  does not change; the next tile is dealt from the same bag as always. At most one tile drops per swipe (Dec 20
+ *  balance study: being slow costs one tile, never a pile of them); null if one already dropped or the board is full. */
 export function drop(state: SwipeState): DropResult | null {
-  if (state.over) return null;
+  if (state.over || state.dropped) return null;
   const at = dropSpot(state);
   if (at < 0) return null;
   const cells = state.cells.slice();
@@ -403,7 +412,7 @@ export function drop(state: SwipeState): DropResult | null {
   cells[at] = { id: spawn.id, v: spawn.v };
   const step = levelAt(state.rules, state.moves + 1);
   const [next, rng, deck] = deal({ rng: state.rng, deck: state.deck }, state.rules, step);
-  const after: SwipeState = { ...state, cells, rng, deck, next, nextId: state.nextId + 1, top: Math.max(state.top, spawn.v) };
+  const after: SwipeState = { ...state, cells, rng, deck, next, nextId: state.nextId + 1, top: Math.max(state.top, spawn.v), dropped: true };
   after.over = !DIRS.some((d) => canSwipe(after, d));
   return { state: after, spawn };
 }

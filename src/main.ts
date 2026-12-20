@@ -7,7 +7,7 @@
  */
 import "./styles.css";
 import { randomSeed } from "./engine/rng";
-import { beatAt, canSwipe, DIRS, drop, dropSpot, floorAt, levelAt, levelTiles, phaseAt, type Phase, newSwipeGame, swipe, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
+import { beatAt, canSwipe, DIRS, drop, dropSpot, floorAt, FREE_RULES_VERSION, levelAt, levelTiles, phaseAt, type Phase, newSwipeGame, swipe, type Dir, type SwipeResult, type SwipeState } from "./engine/swipe";
 import {
   DAILY_SWIPES,
   TIER_NAMES,
@@ -53,7 +53,7 @@ function save(key: string, value: unknown) {
 }
 type Best = { score: number; top: number; games: number };
 /** A free game is its seed plus what happened, in order: swipes, and "x" for a tile that dropped on the beat. */
-type FreeRun = { seed: number; dirs: (Dir | "x")[] };
+type FreeRun = { seed: number; dirs: (Dir | "x")[]; v?: number };
 type DailyRecord = { dirs: Dir[]; done: boolean; score: number; stars: number; top: number; bestChain: number };
 let best = load<Best>("cg-swipe-best", { score: 0, top: 0, games: 0 });
 let freeRun = load<FreeRun>("cg-swipe-free", { seed: 0, dirs: [] });
@@ -272,6 +272,8 @@ function stopBeat() {
 function armBeat(grace = 0) {
   stopBeat();
   if (mode !== "free" || finished() || !playing()) return;
+  // one drop per swipe: after a tile dropped, the beat waits for your next swipe
+  if (state.dropped) return;
   const ms = beatAt(state.rules, state.moves + 1);
   if (ms === null) return;
   const total = ms + grace;
@@ -304,6 +306,7 @@ async function onBeat() {
     beatTimer = window.setTimeout(onBeat, 60);
     return;
   }
+  if (state.dropped) return;
   const d = drop(state);
   if (!d) {
     state = { ...state, over: true };
@@ -328,7 +331,7 @@ async function onBeat() {
     pending = null;
     return go(p);
   }
-  armBeat();
+  // no new beat until the next swipe (at most one drop per swipe)
 }
 // Leaving the tab pauses the beat; coming back gives a moment before it runs again.
 document.addEventListener("visibilitychange", () => {
@@ -378,15 +381,20 @@ function showGame() {
 
 function playFree(fresh = false) {
   mode = "free";
-  if (fresh || !freeRun.seed) freeRun = { seed: randomSeed() >>> 0 || 1, dirs: [] };
+  // a game saved under older rules would replay differently, so it starts over
+  if (fresh || !freeRun.seed || freeRun.v !== FREE_RULES_VERSION) freeRun = { seed: randomSeed() >>> 0 || 1, dirs: [], v: FREE_RULES_VERSION };
   state = newSwipeGame(freeRun.seed);
-  for (const d of freeRun.dirs) {
+  for (let i = 0; i < freeRun.dirs.length; i++) {
+    const d = freeRun.dirs[i];
     const r = d === "x" ? drop(state) : swipe(state, d);
-    if (!r) break;
+    if (!r) {
+      freeRun.dirs.length = i;
+      break;
+    }
     state = r.state;
   }
   if (state.over) {
-    freeRun = { seed: randomSeed() >>> 0 || 1, dirs: [] };
+    freeRun = { seed: randomSeed() >>> 0 || 1, dirs: [], v: FREE_RULES_VERSION };
     state = newSwipeGame(freeRun.seed);
   }
   save("cg-swipe-free", freeRun);
@@ -612,7 +620,7 @@ async function gameOver() {
   best = { score: Math.max(best.score, state.score), top: Math.max(best.top, state.top), games: best.games + 1 };
   save("cg-swipe-best", best);
   track({ name: "game_over", mode: "free", score: state.score, swipes: state.moves, top: state.top, level: levelAt(state.rules, state.moves) + 1 });
-  freeRun = { seed: 0, dirs: [] };
+  freeRun = { seed: 0, dirs: [], v: FREE_RULES_VERSION };
   save("cg-swipe-free", freeRun);
   await sleep(500);
   const newBest = state.score >= best.score && state.score > 0;
@@ -736,8 +744,8 @@ function howTo() {
        <div class="row"><div class="pic">${chip(3)}${chip(3)}${chip(3)}</div><div>A fresh merge touching an equal number merges again: a <b>chain</b>. Each link scores more.</div></div>
        <div class="row"><div class="pic">${chip(1)}<span>▸</span></div><div>The <b>next tile</b> peeks in at the edge where it will enter.</div></div>
        <h3>Free game</h3>
-       <div class="row"><div class="pills">${pill("#2fb38a", "Calm")}${pill("#e0a400", "Build-up")}${pill("#ff4f8b", "RUSH ×2")}${pill("#6c9cff", "Breather")}</div><div>Waves. In the build-up and the rush a <b>beat</b> runs: too slow and a tile drops in where the dashed square shows.</div></div>
-       <div class="row"><div class="pic"><span class="swchip stone">1</span></div><div>Each breather, new tiles step up. Smaller tiles left become <b>stones</b>: merge right next to one to break it.</div></div>
+       <div class="row"><div class="pills">${pill("#2fb38a", "Calm")}${pill("#e0a400", "Build-up")}${pill("#ff4f8b", "RUSH ×2")}${pill("#6c9cff", "Breather")}</div><div>Waves. In the build-up and the rush a <b>beat</b> runs: too slow and one tile drops in where the dashed square shows. Each rush is a bit faster.</div></div>
+       <div class="row"><div class="pic"><span class="swchip stone">1</span></div><div>Each breather, new tiles step up, with no top level. Smaller tiles left become <b>stones</b>: merge right next to one to break it.</div></div>
        <div class="row"><div class="pic">${chip(7)}${chip(6)}</div><div><b>Tip:</b> keep your biggest tile in a corner, the next biggest beside it.</div></div>
      </div>
      <p class="swfine">Fair dealer: tiles come from a shuffled bag that always holds the same tiles. Nothing is aimed at you.</p>`,
@@ -887,7 +895,7 @@ function goHome() {
   closeCard();
   $("swGame").hidden = true;
   $("swHome").hidden = false;
-  const freeOn = freeRun.seed && freeRun.dirs.length > 0;
+  const freeOn = freeRun.seed && freeRun.dirs.length > 0 && freeRun.v === FREE_RULES_VERSION;
   $("swPlay").textContent = freeOn ? "Continue" : "Play";
   $("swBestLine").textContent = best.score ? `Best ${fmt(best.score)} · record tile ${best.top}` : "";
   const date = new Date();

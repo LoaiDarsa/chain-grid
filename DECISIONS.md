@@ -11,6 +11,33 @@ Newest first. Each entry: what we decided, why, and what would make us revisit i
   chests), then rebuild it around the swipe move. Fair-dealer rules carry over: the bag and the entry rule never
   look at the board in a way that aims for or against the player.
 
+## 2026-12-20 (night): Balance study, then endless levels, one drop per swipe, waves of 47
+- Loai: "not easy and boring, and not hard where you always reach the same place… study carefully and test a lot".
+- Method (scripts/balance/): the engine ported to C (check.c replays 3,000 games of the real TypeScript engine: 0
+  differences in ~250k steps); four simulated players (new, regular, skilled, master) with move quality and a
+  think-time model against the beat (time pressure makes choices sloppier; misses drop tiles). The "new" player
+  matches the 15 real free games Loai's friends played on Dec 17 (median ~16k vs bot ~19k on the same rules).
+- Targets: game length new 3–5 min, regular 6–9, skilled 9–13, master 12–18 (90th percentile ≤ 25); each step up in
+  skill scores ≥ 1.4–2× more and makes a higher top tile; no wave holds > 30% of a player's deaths; ≥ 12% of games
+  reach 1.5× the player's own median (room to beat your record); most deaths in build-up/rush; few first-wave losses.
+- Finding: today's rules were fine for new and regular players but had a ceiling for skilled ones (good and expert
+  both ended on a 15 tile in waves 11–14; expert only 1.26× good) and a bunching of regular players at waves 6–8,
+  where the levels stopped (6-7-8). Removing the beat's floor made it a pure speed wall (everyone of one skill dies
+  at the same minute), so the beat keeps a floor; the ceiling goes instead.
+- Searched ~1,400 rule sets (bag, wave length and shape, beat start/speed-up/floor, level cap, drops per swipe), the
+  best ones re-tested with slower (×1.25) and faster (×0.8) players and with sloppier/sharper choices.
+- Chosen: waves of 47 swipes (calm 12, build-up 10 at 2.2 → 1.3 s, rush 20 at 0.9 s ×0.9 per wave down to 0.3 s,
+  breather 5); levels never stop (no top level, so no ceiling: new tiles keep catching up with your big ones);
+  at most one tile drops per swipe (being slow costs one tile, never a pile); free-game bag five 1s, four 2s, three
+  3s. The Daily keeps its rules (PLAIN_RULES, six/four/two) so its scores and star lines don't change.
+- Result (2,000 games each, normal speed; before → after): chance to beat 1.5× your median: new 24% → 15%, regular
+  2% → 14%, skilled 7% → 22%, master 12% → 29%; median top tile new/regular/skilled/master 10/13/15/15 → 10/13/19/24;
+  biggest share of deaths in one wave 23/24/20/10% → 26/11/9/8%; median minutes 4.4/8.4/14.4/16.0 → 3.8/6.6/11.1/13.6.
+  Button-mashing in the rush is useless (2.2 min). Holds under all five test conditions; weakest spot: very slow
+  skilled players (P1.5× 8%, same as before). Superhuman-fast bots can last 25+ minutes at the 0.3 s floor.
+- Free games saved under the old rules start fresh (FREE_RULES_VERSION). Revisit with real data: log each free game's
+  swipes, drops, wave and minutes once analytics are wired, and compare with the lab's curves.
+
 ## 2026-12-20: UI pass ("fix the UI everywhere")
 - Audit of every screen at 390×844 (light + dark) and 1280×800. Fixed: How to play overflowed phones with its button
   unreachable (cards now scroll; How to play rewritten as short rows with small pictures); the board now fills the
