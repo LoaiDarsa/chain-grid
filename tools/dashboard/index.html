@@ -36,23 +36,23 @@
 <div class="cg">
   <header id="top">
     <h1>Chain Grid dashboard</h1>
-    <p class="cg-lead">A free game lasts about <b data-draw="tCasual" data-source="balance" data-field="minutes_median" data-where="player=Casual bot">—</b> minutes for a casual player and <b data-draw="tCareful" data-source="balance" data-field="minutes_median" data-where="player=Careful bot">—</b> for a careful one (goal: 2–4 minutes). Over the next 14 Dailies a casual player would earn <b data-draw="tStars" data-source="dailySummary" data-field="casual_avg_stars" data-row="0">—</b> stars on average. No real player data is collected yet.</p>
+    <p class="cg-lead">A free game lasts about <b data-draw="tCasual" data-source="balance" data-field="minutes_median" data-where="player=Casual bot">—</b> minutes for a casual player and <b data-draw="tCareful" data-source="balance" data-field="minutes_median" data-where="player=Careful bot">—</b> for a careful one (goal: 3–5 and 9–13 minutes). Over the next 14 Dailies a casual player would earn <b data-draw="tStars" data-source="dailySummary" data-field="casual_avg_stars" data-row="0">—</b> stars on average. Real finished games are being counted since 25 December; ask Claude for the numbers.</p>
     <p class="cg-muted">The game is Swipe &amp; Chain since 17 December. All player numbers come from simulated players (bots), not real people, until analytics is connected.</p>
   </header>
 
   <section class="cg-kpis" id="kpis">
-    <div class="cg-card cg-kpi" id="kpiCasual" data-embeddable><b class="dash-skeleton" data-draw="kCasual" data-source="balance" data-field="minutes_median" data-where="player=Casual bot">—</b><span>Minutes per free game, casual bot (goal 2–4)</span></div>
+    <div class="cg-card cg-kpi" id="kpiCasual" data-embeddable><b class="dash-skeleton" data-draw="kCasual" data-source="balance" data-field="minutes_median" data-where="player=Casual bot">—</b><span>Minutes per free game, casual bot (goal 3–5)</span></div>
     <div class="cg-card cg-kpi" id="kpiCareful" data-embeddable><b class="dash-skeleton" data-draw="kCareful" data-source="balance" data-field="minutes_median" data-where="player=Careful bot">—</b><span>Minutes per free game, careful bot</span></div>
     <div class="cg-card cg-kpi" id="kpiMerge" data-embeddable><b class="dash-skeleton" data-draw="kMerge" data-source="balance" data-field="merge_pct" data-where="player=Casual bot">—</b><span>% of swipes that merge (casual bot)</span></div>
     <div class="cg-card cg-kpi" id="kpiChain" data-embeddable><b class="dash-skeleton" data-draw="kChain" data-source="balance" data-field="chain_pct" data-where="player=Casual bot">—</b><span>% of swipes that set off a chain (casual bot)</span></div>
     <div class="cg-card cg-kpi" id="kpiTop" data-embeddable><b class="dash-skeleton" data-draw="kTop" data-source="balance" data-field="top_tile_median" data-where="player=Casual bot">—</b><span>Typical biggest tile, casual bot</span></div>
     <div class="cg-card cg-kpi" id="kpiStars" data-embeddable><b class="dash-skeleton" data-draw="kStars" data-source="dailySummary" data-field="casual_avg_stars" data-row="0">—</b><span>Average Daily stars, casual bot, next 14 days</span></div>
-    <div class="cg-card cg-kpi" id="kpiPlayers"><b class="warn">Not yet</b><span>Real player data collected</span></div>
+    <div class="cg-card cg-kpi" id="kpiPlayers"><b>Since 25 Dec</b><span>Real finished games counted</span></div>
   </section>
 
   <section class="cg-card" id="dailyChart" data-embeddable data-source="daily">
     <h2>The Daily, next 14 days: star lines and bot scores</h2>
-    <p class="cg-muted">Each day everyone gets the same 40-swipe game. The dashed lines are the 1, 2 and 3 star scores shown to players; the dots are what each bot scored playing that day once. Monday and Tuesday are gentle, the weekend tough.</p>
+    <p class="cg-muted">Each day everyone gets the same tiles and plays until stuck. The dashed lines are the 1, 2 and 3 star scores shown to players, the same every day; the dots are what each bot scored playing that day once.</p>
     <div class="cg-chart dash-skeleton" data-draw="dailyPlot"></div>
     <div class="cg-legend"><span><i class="line"></i>Star lines (1, 2, 3 stars)</span><span><i data-draw="lgCasual"></i>Casual bot</span><span><i data-draw="lgCareful"></i>Careful bot</span></div>
   </section>
@@ -61,7 +61,7 @@
     <h2>The Daily, day by day</h2>
     <div class="cg-scroll">
       <table data-source="daily" data-row-key="date">
-        <thead><tr><th data-field="date">Date</th><th data-field="weekday">Day</th><th data-field="daily" class="num">Daily #</th><th data-field="difficulty">Difficulty</th><th data-field="star1" class="num">★</th><th data-field="star2" class="num">★★</th><th data-field="star3" class="num">★★★</th><th data-field="casual_score" class="num">Casual score</th><th data-field="casual_stars" class="num">Casual stars</th><th data-field="careful_score" class="num">Careful score</th><th data-field="careful_stars" class="num">Careful stars</th></tr></thead>
+        <thead><tr><th data-field="date">Date</th><th data-field="weekday">Day</th><th data-field="daily" class="num">Daily #</th><th data-field="star1" class="num">★</th><th data-field="star2" class="num">★★</th><th data-field="star3" class="num">★★★</th><th data-field="casual_score" class="num">Casual score</th><th data-field="casual_stars" class="num">Casual stars</th><th data-field="careful_score" class="num">Careful score</th><th data-field="careful_stars" class="num">Careful stars</th></tr></thead>
         <tbody data-draw="dailyRows"></tbody>
       </table>
     </div>
@@ -69,7 +69,7 @@
 
   <section class="cg-card" id="balanceTable" data-embeddable>
     <h2>Free game balance by player type</h2>
-    <p class="cg-muted">300 free games per bot. A game ends when no swipe moves anything. Minutes assume about 1.5 seconds per swipe.</p>
+    <p class="cg-muted">1,000 free games per bot. The bots have a reaction time, so they miss beats in a rush like people do. A game ends when no swipe moves anything, or when a tile drops on a full board.</p>
     <div class="cg-scroll">
       <table data-source="balance" data-row-key="player">
         <thead><tr><th data-field="player">Player</th><th data-field="swipes_p10" class="num">Swipes, short game</th><th data-field="swipes_median" class="num">Swipes, typical</th><th data-field="swipes_p90" class="num">Swipes, long game</th><th data-field="minutes_median" class="num">Minutes</th><th data-field="merge_pct" class="num">% merge</th><th data-field="chain_pct" class="num">% chain</th><th data-field="longest_chain" class="num">Longest chain</th><th data-field="top_tile_median" class="num">Biggest tile</th><th data-field="score_median" class="num">Score</th></tr></thead>
@@ -193,7 +193,7 @@ function rows(name, id, cols, opts = {}) {
 const n = (v) => fmt(Number(v));
 const stars = (v) => "★".repeat(Number(v)) || "0";
 rows("dailyRows", "daily", [
-  { key: "date" }, { key: "weekday" }, { key: "daily", num: true }, { key: "difficulty" },
+  { key: "date" }, { key: "weekday" }, { key: "daily", num: true },
   { key: "star1", num: true, fmt: n }, { key: "star2", num: true, fmt: n }, { key: "star3", num: true, fmt: n },
   { key: "casual_score", num: true, fmt: n }, { key: "casual_stars", num: true, fmt: stars },
   { key: "careful_score", num: true, fmt: n }, { key: "careful_stars", num: true, fmt: stars },
@@ -261,7 +261,7 @@ dash.draw("dailyPlot", (el) => {
     guide.attr("x1", x(r.date)).attr("x2", x(r.date)).attr("opacity", 1);
     tip.replaceChildren();
     const h = document.createElement("b");
-    h.textContent = `Daily #${r.daily} · ${r.weekday} ${r.date} · ${r.difficulty}`;
+    h.textContent = `Daily #${r.daily} · ${r.weekday} ${r.date}`;
     tip.append(h);
     for (const line of [`Star lines: ${fmt(r.s1)} / ${fmt(r.s2)} / ${fmt(r.s3)}`, `Casual bot: ${fmt(r.cs)} (${stars(r.casual_stars)})`, `Careful bot: ${fmt(r.fs)} (${stars(r.careful_stars)})`]) {
       const s = document.createElement("div");

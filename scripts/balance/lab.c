@@ -251,8 +251,10 @@ int main(int argc, char **argv) {
     double med = q(mins, n, 0.5); int over15 = 0; for (int g = 0; g < n; g++) if (mins[g] >= 1.5 * med) over15++;
     double mean = sum / n, cv = sqrt(fmax(0, sum2 / n - mean * mean)) / mean;
     if (csv) {
-      printf("%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PLAYERS[pi].name, q(mins, n, .1), q(mins, n, .25), med, q(mins, n, .75), q(mins, n, .9),
-             q(sc, n, .25), q(sc, n, .5), q(sc, n, .75), q(tp, n, .25), q(tp, n, .5), q(tp, n, .75), rb ? (double)rd / rb : 0, bb ? (double)bd / bb : 0, (double)wall / n, (double)over15 / n, cv, (double)dieRB / n, (double)w1 / n);
+      double sw[4096]; int lc = 0; for (int g = 0; g < n; g++) { sw[g] = res[g].swipes; if (res[g].longestChain > lc) lc = res[g].longestChain; }
+      qsort(sw, n, sizeof(double), cmpd);
+      printf("%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.0f,%.0f,%.0f,%d\n", PLAYERS[pi].name, q(mins, n, .1), q(mins, n, .25), med, q(mins, n, .75), q(mins, n, .9),
+             q(sc, n, .25), q(sc, n, .5), q(sc, n, .75), q(tp, n, .25), q(tp, n, .5), q(tp, n, .75), rb ? (double)rd / rb : 0, bb ? (double)bd / bb : 0, (double)wall / n, (double)over15 / n, cv, (double)dieRB / n, (double)w1 / n, q(sw, n, .1), q(sw, n, .5), q(sw, n, .9), lc);
     } else {
       printf("%-8s %6.1f %6.1f %6.1f %6.1f %6.1f | %8.0f %8.0f %8.0f | %4.0f %4.0f %4.0f | %5.0f%% %4.0f%% %4.0f%% | %4.0f%% %5.2f %4.0f%% %4.0f%%\n", PLAYERS[pi].name, q(mins, n, .1), q(mins, n, .25), med, q(mins, n, .75), q(mins, n, .9),
              q(sc, n, .25), q(sc, n, .5), q(sc, n, .75), q(tp, n, .25), q(tp, n, .5), q(tp, n, .75), rb ? 100.0 * rd / rb : 0, bb ? 100.0 * bd / bb : 0, 100.0 * wall / n, 100.0 * over15 / n, cv, 100.0 * dieRB / n, 100.0 * w1 / n);
