@@ -3,7 +3,7 @@
  *  - free: endless, in waves (calm, build-up, rush, breather), with a level up at every breather.
  *  - daily: the day's game, the same for everyone; extra tiles drop in on a fixed schedule; one counted try.
  * Both are saved as their list of actions after every one, and rebuilt by replaying them (the engine is deterministic).
- * The colour of the whole screen follows the pressure, so you feel it without reading anything.
+ * A coloured label, the bar and the frame of the board show how much pressure there is.
  */
 import { randomSeed } from "./engine/rng";
 import {
@@ -15,7 +15,7 @@ import { chime, crack, drum, fanfare, mergeSound, Particles, sleep, slideSound, 
 import { setMood } from "./ui/music";
 import { stars } from "./ui/icons";
 import { sheetOpen } from "./ui/sheet";
-import { tileImage, tileInk, tilePair } from "./ui/tiles";
+import { tileBits, tileLook, tileStyle } from "./ui/tiles";
 import { dayDirs, dayRecord, loadFree, markSeen, progress, putDay, saveFree, saveProgress, seenCount, settings, type FreeRun } from "./store";
 import { sendStats } from "./online";
 
@@ -59,9 +59,9 @@ const finished = () => state.over;
 
 // ---- layout: positions as % of the board, so it scales with the screen ----
 const N = 4;
-const GROUT = 1.3;
-const CELL = (100 - GROUT * (N + 1)) / N;
-const pos = (k: number) => GROUT + k * (CELL + GROUT);
+const GAP = 2.6;
+const CELL = (100 - GAP * (N + 1)) / N;
+const pos = (k: number) => GAP + k * (CELL + GAP);
 function place(el: HTMLElement, at: number) {
   el.style.left = `${pos(at % N)}%`;
   el.style.top = `${pos(Math.floor(at / N))}%`;
@@ -73,13 +73,16 @@ function center(at: number) {
 }
 export function paint(el: HTMLElement, v: number) {
   el.textContent = String(v);
-  el.style.backgroundImage = tileImage(progress.set, v);
-  el.style.color = tileInk(progress.set, v);
+  const t = tileLook(progress.set, v);
+  el.style.setProperty("--tile", t.color);
+  el.style.setProperty("--lip", t.lip);
+  el.style.setProperty("--ring", t.ring);
+  el.style.color = t.ink;
   el.classList.toggle("long", v > 99);
 }
 /** A small tile inside text. */
 export const chip = (v: number) =>
-  `<span class="chip" style='background-image:${tileImage(progress.set, v)};color:${tileInk(progress.set, v)}'>${v}</span>`;
+  `<span class="chip" style="${tileStyle(progress.set, v)}">${v}</span>`;
 
 function makeTile(id: number, v: number, at: number): HTMLDivElement {
   const el = document.createElement("div");
@@ -144,8 +147,9 @@ function aim(d: Dir | null) {
 }
 
 // ---- what the screen says ----
-const WALLS = ["calm", "d1", "d2", "d3", "rush"];
-export const setWall = (w: string) => void (document.body.dataset.wall = w);
+/** The Daily's five stages, in the same colours as the free game's phases. */
+const STAGES = ["calm", "calm", "build", "build", "rush"] as const;
+export const setPhase = (p: string) => void (document.body.dataset.phase = p);
 const swipes = (k: number) => `${k} swipe${k === 1 ? "" : "s"}`;
 
 function hud() {
@@ -166,12 +170,12 @@ function hud() {
     const words: Record<Phase, [string, string]> = {
       calm: ["Calm", `Build-up in ${swipes(ph.left)}`],
       build: ["Build-up", `Rush in ${swipes(ph.left)}`],
-      rush: ["Rush", `Double points, ${ph.left} left`],
-      breather: ["Breather", `${swipes(ph.left)} to rest`],
+      rush: ["Rush ×2", `${ph.left} left`],
+      breather: ["Breather", swipes(ph.left)],
     };
     [$("phase").textContent, $("phaseNote").textContent] = words[ph.phase];
     $("phaseRight").innerHTML = `Level ${levelAt(state.rules, state.moves) + 1}`;
-    setWall(ph.phase);
+    setPhase(ph.phase);
     setMood(settings.music ? ph.phase : "off");
   } else {
     const every = extraEvery(state.rules, state.moves + 1);
@@ -182,8 +186,8 @@ function hud() {
     $("phaseNote").textContent = left === 1 ? "Extra tile this swipe" : every ? `Extra tile in ${swipes(left!)}` : `Extra tiles start in ${swipes(left!)}`;
     $("phaseRight").innerHTML = stars(got, 20);
     const stage = Math.min(4, Math.floor(state.moves / 30));
-    setWall(WALLS[stage]);
-    setMood(settings.music ? (["calm", "calm", "build", "build", "rush"] as const)[stage] : "off");
+    setPhase(STAGES[stage]);
+    setMood(settings.music ? STAGES[stage] : "off");
   }
   coach();
 }
@@ -408,7 +412,7 @@ async function play(r: SwipeResult, dir: Dir) {
   }
   await sleep(SLIDE_MS);
   if (here !== visit) return;
-  const chips = (v: number) => tilePair(progress.set, v);
+  const chips = (v: number) => tileBits(progress.set, v);
   // 2. pairs that met merge
   for (const m of r.merges) {
     tiles.get(m.gone)?.remove();
@@ -446,7 +450,7 @@ async function play(r: SwipeResult, dir: Dir) {
       restart(el, "chain");
       const p = center(c.at);
       fx.burst(p.x, p.y, chips(c.v), 12 + 6 * c.link, 1 + 0.2 * c.link);
-      float(p.x, p.y, `Chain of ${c.link}`);
+      float(p.x, p.y, `Chain ×${c.link}`);
     }
     const link = wave[0].link;
     mergeSound(2 + link);
@@ -462,7 +466,7 @@ async function play(r: SwipeResult, dir: Dir) {
     if (!el) continue;
     el.classList.add("broken");
     const p = center(c.at);
-    fx.burst(p.x, p.y, ["#a8a498", "#8a867b", "#c9c6bb"], 12, 0.9);
+    fx.burst(p.x, p.y, ["#9aa3b0", "#7d8794", "#c3cad3"], 12, 0.9);
     setTimeout(() => el.remove(), 220);
     tiles.delete(c.id);
   }

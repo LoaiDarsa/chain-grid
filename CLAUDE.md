@@ -34,12 +34,14 @@ too, link after link; points `v²·5·link`. Game over when no swipe moves anyth
 - **Fair dealer:** one bag for both games, always six 1s, four 2s, two 3s (shifted by the level), seeded RNG only. The next
   tile is shown (and the extra one, when it comes on the coming swipe); it enters on the edge you swiped away from, at
   the empty square nearest that edge's middle; small copies around the board show where.
-- **Look (Dec 25, Loai: "make it look less like an AI"): a patterned cement-tile floor**, as in old Beirut houses. Every
-  number has its own pattern, drawn in code (`src/ui/tiles.ts`). The wall (page colour) follows the pressure:
-  `body[data-wall]` calm / build / rush / breather, and d1–d3 in the Daily. Type: Lalezar (numbers, headings) and Readex
-  Pro (text), both with Arabic for a later Arabic version, self-hosted. Flat paint, ink and mortar around the tiles: no
-  gradients, glows, pills, emojis, dots between words or all-caps labels. The home picture is the player's own floor:
-  every number they have made is a laid tile.
+- **Look (Dec 26).** Loai rejected both extremes: the first look (purple and pink, glows, dashed outlines) felt AI-made, and
+  the patterned tile floor of Dec 25 was "terrible, extremely weird". So: a familiar, clean phone puzzle. Centred, rounded,
+  solid colours, one clear colour per number (`src/ui/tiles.ts`), white or plain cards, line icons, Rubik for all text.
+  Keep to conventions people know from good puzzle games; no themes, no odd type, no full-screen colour changes, no
+  glows or purple gradients. Pressure shows in the label, the bar, the frame of the board and a light tint
+  (`body[data-phase]`). Three looks to compare (`src/ui/look.ts`, `body[data-look]`: clean, night, bright; by link
+  `?look=night` or in Settings). Once Loai picks, remove the other two and the switch.
+  For visual changes this big, show options first.
 - **Rewards = tile sets** (`TILE_SETS` in `src/engine/progress.ts`): colours only, earned by record tiles (9, 13, 18) and
   days in a row (3, 7, 30), shown in advance, never random, never sold, never taken back. Plus a crown beside last week's
   top three. Loai finds trophies and double streaks confusing: keep it at this.
@@ -55,7 +57,7 @@ too, link after link; points `v²·5·link`. Game over when no swipe moves anyth
   tile, drops, seconds, how many games that device has finished, days since its first). No ids. Stated in privacy.html.
 - Money later: rewarded ads (player's choice), then capped interstitials and "remove ads". After the Oct 2026 Block Blast
   teardown (pieces rigged around ad value), honesty is our selling point.
-- Not original as a mechanic (2048-style merge, Threes). Our edge: the chain twist, the Daily, fairness, the floor look.
+- Not original as a mechanic (2048-style merge, Threes). Our edge: the chain twist, the Daily, fairness, a clean feel.
   Never copy another game's look.
 
 ## Non-negotiable principles
@@ -75,7 +77,7 @@ src/engine/   pure rules, shared with the server: rng, swipe (rules, chains, bag
               accounts (names, passwords)
 src/          main.ts (start-up) · game.ts (board, beat, input) · home.ts · panels.ts (everything in the sheet) ·
               store.ts (localStorage: cg-progress, cg-swipe-free, cg-settings, cg-account ...) · online.ts
-src/ui/       tiles (patterns), sheet (<dialog>), effects (sounds, chips), music (adaptive, maqsum drum), icons
+src/ui/       tiles (colours), look (the three looks), sheet (<dialog>), effects (sounds, chips), music (adaptive, maqsum drum), icons
 supabase/     migrations/*.sql (each safe to run twice) · functions/game: core.ts (what it does) + index.ts (connects it
               to Supabase) + engine/ (copied by scripts/sync-server-engine.mjs; a test checks it matches)
 scripts/      balance/ (the lab) · live-check.mjs + daily-run.ts (after every release) · sync-server-engine.mjs

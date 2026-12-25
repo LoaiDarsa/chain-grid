@@ -30,7 +30,8 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 
 ## Milestone 2: Make it ours and make it stick
 - [x] Twist chosen: chain reactions on top of swipe-merge
-- [x] Theme: a patterned cement-tile floor; own icon and share picture
+- [x] Clean, familiar look with its own icon and share picture (the tile-floor theme was tried and dropped)
+- [ ] Loai picks one of three looks (Clean, Night, Bright); remove the others
 - [x] Rewards: 8 tile sets (records, days in a row), last week's top three wear a crown
 - [ ] Final name ("Chain Grid" is a working title)
 - [x] How to play card; Daily day streak (home chip + share text)

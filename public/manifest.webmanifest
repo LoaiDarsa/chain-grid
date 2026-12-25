@@ -1,12 +1,12 @@
 {
   "name": "Chain Grid",
   "short_name": "Chain Grid",
-  "description": "Swipe patterned tiles together, set off chains, and keep the floor from filling up. A new Daily every day.",
+  "description": "Swipe equal tiles together, set off chains, and see how far you get. A new Daily every day.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#a9c7bf",
-  "theme_color": "#a9c7bf",
+  "background_color": "#f3f5f9",
+  "theme_color": "#f3f5f9",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },

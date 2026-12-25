@@ -82,14 +82,14 @@ export interface TileSet {
 }
 /** The balance lab puts a casual player's usual best tile at 10, a regular's at 13 and a skilled player's at 19. */
 export const TILE_SETS: readonly TileSet[] = [
-  { id: "house", name: "House", goal: { kind: "free" } },
-  { id: "clear", name: "Plain", goal: { kind: "free" } },
-  { id: "harbour", name: "Harbour", goal: { kind: "tile", n: 9 } },
-  { id: "orchard", name: "Orchard", goal: { kind: "tile", n: 13 } },
-  { id: "neon", name: "Night market", goal: { kind: "tile", n: 18 } },
-  { id: "ink", name: "Ink", goal: { kind: "streak", n: 3 } },
-  { id: "rose", name: "Rose water", goal: { kind: "streak", n: 7 } },
-  { id: "gold", name: "Gold leaf", goal: { kind: "streak", n: 30 } },
+  { id: "house", name: "Classic", goal: { kind: "free" } },
+  { id: "clear", name: "Easy to read", goal: { kind: "free" } },
+  { id: "harbour", name: "Ocean", goal: { kind: "tile", n: 9 } },
+  { id: "orchard", name: "Citrus", goal: { kind: "tile", n: 13 } },
+  { id: "neon", name: "Neon", goal: { kind: "tile", n: 18 } },
+  { id: "ink", name: "Mono", goal: { kind: "streak", n: 3 } },
+  { id: "rose", name: "Berry", goal: { kind: "streak", n: 7 } },
+  { id: "gold", name: "Gold", goal: { kind: "streak", n: 30 } },
 ];
 export const tileSet = (id: string): TileSet => TILE_SETS.find((t) => t.id === id) ?? TILE_SETS[0];
 /** How far along a set is: `have` out of `need` (streak goals count the longest streak ever, so a set is never lost). */

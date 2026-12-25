@@ -1,14 +1,13 @@
-/** The home screen. Its picture is your own floor: every number you have ever made is a laid tile, the rest is bare. */
-import { openSets, playedDays, TILE_SETS } from "./engine/progress";
+/** The home screen: your biggest tile, Play, the Daily, and the way to everything else. */
+import { playedDays } from "./engine/progress";
 import { dailyNumber, dayStreak } from "./engine/swipe-daily";
 import { account, onlineReady } from "./online";
 import { dayRecord, progress } from "./store";
-import { stars } from "./ui/icons";
-import { fmt, leave, paint, savedFree, setWall } from "./game";
+import { icon, stars } from "./ui/icons";
+import { fmt, leave, paint, savedFree, setPhase } from "./game";
 import { setMood } from "./ui/music";
 
 const $ = (id: string) => document.getElementById(id)!;
-const COLS = 6;
 
 export function untilTomorrow(): string {
   const now = new Date();
@@ -18,51 +17,41 @@ export function untilTomorrow(): string {
 }
 export const streakNow = () => dayStreak(playedDays(progress), dailyNumber(new Date()));
 
-function drawFloor() {
-  const top = Math.max(3, progress.best.top); // everyone has seen 1, 2 and 3
-  const first = Math.max(0, Math.ceil(top / COLS) - 2) * COLS; // your newest tiles are always in view
-  const floor = $("floor");
-  floor.replaceChildren(
-    ...Array.from({ length: COLS * 8 }, (_, i) => {
-      const v = first + i + 1;
+/** Your biggest tile, with the two before it behind. */
+function drawTrio() {
+  const top = Math.max(3, progress.best.top);
+  $("trio").replaceChildren(
+    ...[top - 2, top - 1, top].map((v) => {
       const el = document.createElement("span");
-      if (v <= top) {
-        el.className = "tile still";
-        paint(el, v);
-      } else {
-        el.className = "bare";
-        el.textContent = String(v);
-      }
+      el.className = "tile still";
+      paint(el, v);
       return el;
     }),
   );
-  floor.setAttribute("aria-label", `Your floor: tiles 1 to ${top} are laid.`);
 }
 
 export function showHome() {
   leave();
-  setWall("calm");
+  setPhase("calm");
   setMood("off");
   $("game").hidden = true;
   $("home").hidden = false;
-  drawFloor();
+  drawTrio();
   const { best } = progress;
   $("lead").textContent = best.score
-    ? `Best score ${fmt(best.score)}. Biggest tile ${best.top}.`
-    : "Swipe equal tiles together. Every new number adds a tile to your floor.";
+    ? `Best ${fmt(best.score)}`
+    : "Swipe. Merge. Set off chains.";
   $("playBtn").textContent = savedFree() ? "Continue" : "Play";
 
   const n = dailyNumber(new Date());
   const rec = dayRecord(n);
   const streak = streakNow();
-  const row = streak > 1 ? ` ${streak} days in a row.` : "";
   $("dailyTitle").textContent = `Daily ${n}`;
-  $("dailySub").textContent = rec?.done ? `${fmt(rec.score)} points.${row} Next one in ${untilTomorrow()}.` : rec ? "Pick up where you left off." : `One try, same tiles for everyone.${row}`;
-  $("dailyEnd").innerHTML = rec?.done ? stars(rec.stars, 20) : rec ? "Continue" : "Play";
+  $("dailySub").textContent = rec?.done ? `${fmt(rec.score)} points. Next in ${untilTomorrow()}` : rec ? "Pick up where you left off" : streak > 1 ? `${streak} days in a row. Keep it going` : "One try, same tiles for everyone";
+  $("dailyEnd").innerHTML = rec?.done ? stars(rec.stars, 20) : rec ? "Continue" : icon("next", 24);
   $("dailyBtn").classList.toggle("done", !!rec?.done);
 
-  $("setsNote").textContent = `${openSets(progress).length} of ${TILE_SETS.length}`;
   const a = account();
-  $("accountNote").textContent = a ? a.name : "Save your progress";
-  for (const id of ["boardsBtn", "accountBtn"]) $(id).parentElement!.hidden = !onlineReady;
+  $("accountNote").textContent = a ? a.name : "Sign in";
+  for (const id of ["boardsBtn", "accountBtn"]) $(id).hidden = !onlineReady;
 }

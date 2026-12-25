@@ -12,8 +12,9 @@ import { showHome, streakNow, untilTomorrow } from "./home";
 import { chime } from "./ui/effects";
 import { setMood } from "./ui/music";
 import { icon, stars } from "./ui/icons";
+import { currentLook, LOOKS, setLook } from "./ui/look";
 import { closeSheet, isCurrent, sheet, wireForm, type Btn } from "./ui/sheet";
-import { tileImage, tileInk } from "./ui/tiles";
+import { tileStyle } from "./ui/tiles";
 
 const $ = (id: string) => document.getElementById(id)!;
 const inGame = () => !$("game").hidden;
@@ -44,7 +45,7 @@ export function howTo() {
       <div><span class="pic">${chip(3)}${chip(3)}<i></i>${chip(4)}</span><p>If the new number touches its equal, they merge too. That is a <b>chain</b>, and every link pays more.</p></div>
       <div><span class="pic">${chip(1)}</span><p>The small tiles around the board show where the <b>next tile</b> will come in for each swipe.</p></div>
       <h3>Free game</h3>
-      <div><span class="pic walls"><i class="w1"></i><i class="w2"></i><i class="w3"></i><i class="w4"></i></span><p>Calm, build-up, rush, breather: the screen changes colour with each. When a bar runs, swipe before it empties or a tile drops in. A rush pays double, but brings extra tiles.</p></div>
+      <div><span class="pic phases"><i class="calm">Calm</i><i class="build">Build-up</i><i class="rush">Rush ×2</i></span><p>The game comes in waves. When a bar runs, swipe before it empties or a tile drops in. A rush pays double, but brings extra tiles. Then you get a breather.</p></div>
       <div><span class="pic"><span class="chip stone">1</span></span><p>After each rush the new tiles get bigger, and smaller ones left behind turn to <b>stone</b>. Only a chain right beside a stone breaks it.</p></div>
       <h3>Daily</h3>
       <div><span class="pic">${stars(3, 20)}</span><p>One try a day, the same tiles for everyone, no clock. From swipe 31, extra tiles drop in more and more often. Last as long as you can.</p></div>
@@ -107,6 +108,21 @@ function switches(keys: Key[]): HTMLElement {
 export function openSettings() {
   const body = el("div");
   body.append(switches("vibrate" in navigator ? ["sound", "music", "buzz", "still"] : ["sound", "music", "still"]));
+  const looks = el("div", "looks");
+  looks.setAttribute("role", "group");
+  looks.setAttribute("aria-label", "Look");
+  for (const [id, name] of LOOKS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = name;
+    b.setAttribute("aria-pressed", String(id === currentLook()));
+    b.addEventListener("click", () => {
+      setLook(id);
+      looks.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    });
+    looks.append(b);
+  }
+  body.append(looks);
   const p = el("p", "fine");
   p.innerHTML = `<a href="./privacy.html">Privacy</a>`;
   body.append(p);
@@ -119,7 +135,7 @@ const goalText = (t: TileSet) => {
   return t.goal.kind === "tile" ? `Make a ${need}. Your biggest is ${have}.` : `Play the Daily ${need} days in a row. Your best is ${have}.`;
 };
 const sample = (set: string, from: number) =>
-  [0, 1, 2, 3].map((i) => `<span class="chip" style='background-image:${tileImage(set, from + i)};color:${tileInk(set, from + i)}'>${from + i}</span>`).join("");
+  [0, 1, 2, 3].map((i) => `<span class="chip" style="${tileStyle(set, from + i)}">${from + i}</span>`).join("");
 export function openTileSets() {
   const list = el("div", "sets");
   for (const t of TILE_SETS) {
@@ -130,7 +146,7 @@ export function openTileSets() {
     b.disabled = !open;
     b.setAttribute("aria-pressed", String(progress.set === t.id));
     b.innerHTML = `<span class="sample">${sample(t.id, 3)}</span><b>${t.name}</b><small>${
-      open ? (progress.set === t.id ? "On your floor now" : t.id === "clear" ? "Easiest to read" : "Use this set") : goalText(t)
+      open ? (progress.set === t.id ? "In use" : "Tap to use") : goalText(t)
     }</small>${open ? "" : `<span class="meter"><i style="width:${Math.round((100 * have) / need)}%"></i></span>`}`;
     b.addEventListener("click", () => {
       progress.set = t.id;
@@ -162,7 +178,7 @@ const useSet = (sets: TileSet[]): Btn[] =>
         progress.set = sets[sets.length - 1].id;
         saveProgress();
         repaint();
-        b.textContent = "On your floor now";
+        b.textContent = "In use";
         b.disabled = true;
       } }]
     : [];

@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-26: The tile-floor look is out; a clean, familiar look instead
+- Loai: "UI is terrible. This is extremely weird. You walked completely opposite of AI based UI. Not that much."
+- Back to the structure he had called "perfect till now" (centred title, big Play, Daily card, three buttons, score card),
+  with a different finish: no purple, glows or dashed lines; solid tiles, plain cards, line icons, one font (Rubik).
+- Lesson: his "less like an AI" meant less of the generic signs, not a radical theme. Big visual changes are shown as
+  options first. Three looks are live to compare: Clean (default, follows the phone's dark mode), Night, Bright.
+- Tile sets keep their ids and goals; names and colours changed (Classic, Easy to read, Ocean, Citrus, Neon, Mono, Berry,
+  Gold). Rules, accounts and leaderboards are untouched.
+
 ## 2026-12-25: Release version (Loai: "full check… finish sign-in, leaderboard, rewards, dynamics… less like an AI")
 - **Daily rules replaced.** 40 swipes for the highest score was mostly luck: nobody could lose, so a skilled player beat a
   regular one only 51% of the time and blind swiping beat a regular one 36% (scripts/balance/daily.c, 50 days, 40 plays

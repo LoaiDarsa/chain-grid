@@ -1,14 +1,14 @@
 /** Chain Grid starts here: fonts, buttons, saved progress, and what to do after coming back from Google. */
-import "@fontsource/lalezar/latin-400.css";
-import "@fontsource/lalezar/arabic-400.css";
-import "@fontsource-variable/readex-pro/index.css";
+import "@fontsource-variable/rubik/index.css";
 import "./styles.css";
 import { finishGoogle, onlineReady, syncNow } from "./online";
 import { closeOldDays, settings } from "./store";
 import { playFree, setupInput, whenOver } from "./game";
 import { showHome } from "./home";
 import { askName, ended, goHome, howTo, newSets, openAccount, openBoards, openDaily, openSettings, openTileSets, pause } from "./panels";
+import { icon, type IconName } from "./ui/icons";
 import { closeSheet, setupSheet, sheetOpen } from "./ui/sheet";
+import { setLook, startLook } from "./ui/look";
 
 const on = (id: string, f: () => void) => document.getElementById(id)!.addEventListener("click", f);
 const inGame = () => !document.getElementById("game")!.hidden;
@@ -17,6 +17,8 @@ const enter = () => {
   if (inGame() && !history.state?.game) history.pushState({ game: true }, "");
 };
 
+setLook(startLook());
+document.querySelectorAll<HTMLElement>("[data-icon]").forEach((e) => (e.innerHTML = icon(e.dataset.icon as IconName)));
 document.body.classList.toggle("less", settings.still);
 setupSheet();
 setupInput();
