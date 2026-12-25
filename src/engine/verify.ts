@@ -1,18 +1,20 @@
 /**
- * Checking a run (Dec 17, for leaderboards). The game is deterministic: a run is its seed plus its list of swipes,
- * so the server replays the swipes with this same code and works out the score itself. A score typed in by hand can
- * never get onto a leaderboard; every swipe must be one the game allows, in order, until the run is over.
- * Shared by the game (to send runs) and the server's score function (to check them). Pure: no DOM, no clock.
+ * Checking a run (for the leaderboards). The game is deterministic: a run is its seed plus its list of swipes, so the
+ * server replays the swipes with this same code and works out the score itself. A score typed in by hand can never get
+ * onto a leaderboard; every swipe must be one the game allows, in order.
+ * Shared by the game (to send runs) and the server's function (to check them). Pure: no DOM, no clock.
  */
-import { DIRS, newSwipeGame, PLAIN_RULES, swipe, type Dir, type SwipeState } from "./swipe";
-import { chainLength, DAILY_SWIPES, dailyLines, dailySeed, dailyStars } from "./swipe-daily";
+import { drop, dropSpot, newSwipeGame, swipe, type Dir, type SwipeState } from "./swipe";
+import { chainLength, dailyStars, dateOfDaily, startDaily } from "./swipe-daily";
 
-/** Swipes travel as one letter each: u d l r. */
-const LETTER: Record<Dir, string> = { up: "u", down: "d", left: "l", right: "r" };
-const FROM_LETTER: Record<string, Dir> = { u: "up", d: "down", l: "left", r: "right" };
-export const encodeSwipes = (dirs: readonly Dir[]) => dirs.map((d) => LETTER[d]).join("");
-export function decodeSwipes(text: string): Dir[] | null {
-  const out: Dir[] = [];
+/** What happened in a run: swipes, and "x" for a tile that dropped on the beat (free game only). */
+export type Action = Dir | "x";
+/** Actions travel as one letter each: u d l r x. */
+const LETTER: Record<Action, string> = { up: "u", down: "d", left: "l", right: "r", x: "x" };
+const FROM_LETTER: Record<string, Action> = { u: "up", d: "down", l: "left", r: "right", x: "x" };
+export const encodeSwipes = (actions: readonly Action[]) => actions.map((d) => LETTER[d]).join("");
+export function decodeSwipes(text: string): Action[] | null {
+  const out: Action[] = [];
   for (const ch of text) {
     const d = FROM_LETTER[ch];
     if (!d) return null;
@@ -21,8 +23,8 @@ export function decodeSwipes(text: string): Dir[] | null {
   return out;
 }
 
-/** Longest free game the server will replay (a careful bot's long game is ~1,200 swipes). */
-export const MAX_FREE_SWIPES = 20000;
+/** Longest run the server will replay (the best bot's longest Daily is about 400 swipes, free game about 1,500). */
+export const MAX_SWIPES = 5000;
 
 export interface CheckedRun {
   score: number;
@@ -33,78 +35,65 @@ export interface CheckedRun {
 }
 export type Check = ({ ok: true } & CheckedRun) | { ok: false; reason: string };
 
-/** Replays every swipe strictly: each one must move something, and none may come after the end. */
-function strictReplay(start: SwipeState, dirs: readonly Dir[], limit: number): { state: SwipeState; bestChain: number } | string {
+/** Replays every action strictly: each one must be possible, and none may come after the end. */
+function strictReplay(start: SwipeState, text: string, drops: boolean): { state: SwipeState; bestChain: number } | string {
+  if (text.length > MAX_SWIPES) return "too many swipes";
+  const actions = decodeSwipes(text);
+  if (!actions || (!drops && actions.includes("x"))) return "bad swipes";
   let state = start;
   let bestChain = 1;
-  for (let i = 0; i < dirs.length; i++) {
-    if (state.over || state.moves >= limit) return `swipe ${i + 1} comes after the run ended`;
-    const r = swipe(state, dirs[i]);
-    if (!r) return `swipe ${i + 1} (${dirs[i]}) moves nothing`;
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i];
+    if (state.over) return `swipe ${i + 1} comes after the run ended`;
+    if (a === "x") {
+      const d = drop(state);
+      if (d) state = d.state;
+      else if (!state.dropped && dropSpot(state) < 0) state = { ...state, over: true }; // no room for the tile: lost
+      else return `drop ${i + 1} is not allowed`;
+      continue;
+    }
+    const r = swipe(state, a);
+    if (!r) return `swipe ${i + 1} (${a}) moves nothing`;
     bestChain = Math.max(bestChain, chainLength(r));
     state = r.state;
   }
   return { state, bestChain };
 }
+const checked = (r: { state: SwipeState; bestChain: number }, stars: number | null): Check => ({
+  ok: true,
+  score: r.state.score,
+  top: r.state.top,
+  bestChain: r.bestChain,
+  swipes: r.state.moves,
+  stars,
+});
 
-/** The calendar date of Daily number n (Daily #1 = 1 Dec 2026), as a local date. */
-export const dateOfDaily = (n: number) => new Date(2026, 11, n);
-
-/** A finished Daily: exactly DAILY_SWIPES swipes, or fewer if the board locked up. */
+/** A Daily run. It may stop before the board is stuck: a run left unfinished when the day ends counts as it stands. */
 export function checkDaily(day: number, swipesText: string): Check {
   if (!Number.isInteger(day) || day < 1) return { ok: false, reason: "bad day" };
-  const dirs = decodeSwipes(swipesText);
-  if (!dirs) return { ok: false, reason: "bad swipes" };
-  const date = dateOfDaily(day);
-  const r = strictReplay(newSwipeGame(dailySeed(date), PLAIN_RULES), dirs, DAILY_SWIPES);
+  const r = strictReplay(startDaily(dateOfDaily(day)), swipesText, false);
   if (typeof r === "string") return { ok: false, reason: r };
-  if (!r.state.over && r.state.moves < DAILY_SWIPES) return { ok: false, reason: "the Daily is not finished" };
-  const s = r.state;
-  return { ok: true, score: s.score, top: s.top, bestChain: r.bestChain, swipes: s.moves, stars: dailyStars(s.score, dailyLines(date)) };
+  if (!r.state.moves) return { ok: false, reason: "nothing was played" };
+  return checked(r, dailyStars(r.state.score));
 }
 
-/** A finished free game: played until no swipe moves anything. */
+/** A finished free game: played until no swipe moves anything, or until a dropped tile had no room. */
 export function checkFree(seed: number, swipesText: string): Check {
   if (!Number.isInteger(seed) || seed <= 0 || seed > 0xffffffff) return { ok: false, reason: "bad seed" };
-  if (swipesText.length > MAX_FREE_SWIPES) return { ok: false, reason: "too many swipes" };
-  const dirs = decodeSwipes(swipesText);
-  if (!dirs) return { ok: false, reason: "bad swipes" };
-  const r = strictReplay(newSwipeGame(seed), dirs, Infinity);
+  const r = strictReplay(newSwipeGame(seed), swipesText, true);
   if (typeof r === "string") return { ok: false, reason: r };
   if (!r.state.over) return { ok: false, reason: "the game is not over" };
-  return { ok: true, score: r.state.score, top: r.state.top, bestChain: r.bestChain, swipes: r.state.moves, stars: null };
+  return checked(r, null);
 }
 
-/** Daily numbers a player may still submit at a moment: local dates run from UTC−12 to UTC+14. */
+/** Daily numbers a player may still submit at a moment: local dates run from UTC−12 to UTC+14. A finished run may also
+ *  wait up to a day for a connection. */
 export function openDailies(nowMs: number): number[] {
   const day = (ms: number) => {
     const d = new Date(ms);
     return Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(2026, 11, 1)) / 86_400_000) + 1;
   };
-  return [...new Set([day(nowMs - 12 * 3_600_000), day(nowMs), day(nowMs + 14 * 3_600_000)])];
+  const out: number[] = [];
+  for (let n = day(nowMs - 36 * 3_600_000); n <= day(nowMs + 14 * 3_600_000); n++) out.push(n);
+  return out;
 }
-
-/** ISO week of a moment in UTC, e.g. "2026-W51". Weekly boards reset on Monday 00:00 UTC. */
-export function isoWeek(ms: number): string {
-  const d = new Date(ms);
-  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const dow = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - dow); // the Thursday of this week decides its year
-  const year = t.getUTCFullYear();
-  const week = Math.ceil(((t.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
-  return `${year}-W${String(week).padStart(2, "0")}`;
-}
-
-/** Nicknames: 3–16 letters (any alphabet), digits, spaces, _ or -; no words from a short blocklist. */
-const BLOCK = ["admin", "moderator", "fuck", "shit", "bitch", "cunt", "nigg", "fag", "rape", "nazi", "hitler", "porn", "sex", "dick", "pussy", "whore", "slut", "kys"];
-export function cleanNickname(raw: string): string | null {
-  const name = raw.normalize("NFKC").replace(/\s+/g, " ").trim();
-  if (name.length < 3 || name.length > 16) return null;
-  if (!/^[\p{L}\p{N} _-]+$/u.test(name)) return null;
-  const flat = name.toLowerCase().replace(/[\s_-]/g, "").replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s");
-  if (BLOCK.some((w) => flat.includes(w))) return null;
-  return name;
-}
-
-/** For tests and tools: every direction, so callers need not import swipe.ts. */
-export const ALL_DIRS = DIRS;

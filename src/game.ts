@@ -1,0 +1,639 @@
+/**
+ * The game screen: the board, swipes, the beat, and the two ways to play.
+ *  - free: endless, in waves (calm, build-up, rush, breather), with a level up at every breather.
+ *  - daily: the day's game, the same for everyone; extra tiles drop in on a fixed schedule; one counted try.
+ * Both are saved as their list of actions after every one, and rebuilt by replaying them (the engine is deterministic).
+ * The colour of the whole screen follows the pressure, so you feel it without reading anything.
+ */
+import { randomSeed } from "./engine/rng";
+import {
+  beatAt, canSwipe, DIRS, drop, dropSpot, extraEvery, floorAt, FREE_RULES_VERSION, levelAt, levelTiles, newSwipeGame, phaseAt, swipe,
+  swipesToExtra, tileAfterNext, type Dir, type Phase, type SwipeResult, type SwipeState,
+} from "./engine/swipe";
+import { chainLength, DAILY_VERSION, dailyNumber, dailyStars, dateOfDaily, replayDaily, STAR_LINES } from "./engine/swipe-daily";
+import { chime, crack, drum, fanfare, mergeSound, Particles, sleep, slideSound, still, thud, tick, vibrate } from "./ui/effects";
+import { setMood } from "./ui/music";
+import { stars } from "./ui/icons";
+import { sheetOpen } from "./ui/sheet";
+import { tileImage, tileInk, tilePair } from "./ui/tiles";
+import { dayDirs, dayRecord, loadFree, markSeen, progress, putDay, saveFree, saveProgress, seenCount, settings, type FreeRun } from "./store";
+import { sendStats } from "./online";
+
+const $ = (id: string) => document.getElementById(id)!;
+const board = $("board");
+const fx = new Particles($("fx") as HTMLCanvasElement);
+export const fmt = (n: number) => n.toLocaleString("en-US");
+const SLIDE_MS = 110;
+
+export type Mode = "free" | "daily";
+export interface Ending {
+  mode: Mode;
+  state: SwipeState;
+  level: number;
+  seconds: number;
+  newBest: boolean;
+  /** The beat ran out with no room left for the tile. */
+  noRoom: boolean;
+  day: number;
+}
+let onEnd: (e: Ending) => void = () => undefined;
+export const whenOver = (f: (e: Ending) => void) => void (onEnd = f);
+
+let mode: Mode = "free";
+let state: SwipeState;
+let busy = false;
+let pending: Dir | null = null;
+/** Goes up whenever a game is opened or left, so animations still running know they are no longer wanted. */
+let visit = 0;
+const tiles = new Map<number, HTMLDivElement>();
+
+let free: FreeRun = { seed: 1, dirs: [], v: FREE_RULES_VERSION, t: 0, b: 0 };
+let day = 0; // fixed when the Daily opens, so a run that crosses midnight stays on its day
+let dayMoves: Dir[] = [];
+let bestChain = 1;
+let daySeconds = 0;
+let lastAct = 0;
+
+export const playing = () => !$("game").hidden && !sheetOpen();
+const finished = () => state.over;
+
+// ---- layout: positions as % of the board, so it scales with the screen ----
+const N = 4;
+const GROUT = 1.3;
+const CELL = (100 - GROUT * (N + 1)) / N;
+const pos = (k: number) => GROUT + k * (CELL + GROUT);
+function place(el: HTMLElement, at: number) {
+  el.style.left = `${pos(at % N)}%`;
+  el.style.top = `${pos(Math.floor(at / N))}%`;
+  el.style.width = el.style.height = `${CELL}%`;
+}
+function center(at: number) {
+  const r = board.getBoundingClientRect();
+  return { x: ((pos(at % N) + CELL / 2) / 100) * r.width, y: ((pos(Math.floor(at / N)) + CELL / 2) / 100) * r.height };
+}
+export function paint(el: HTMLElement, v: number) {
+  el.textContent = String(v);
+  el.style.backgroundImage = tileImage(progress.set, v);
+  el.style.color = tileInk(progress.set, v);
+  el.classList.toggle("long", v > 99);
+}
+/** A small tile inside text. */
+export const chip = (v: number) =>
+  `<span class="chip" style='background-image:${tileImage(progress.set, v)};color:${tileInk(progress.set, v)}'>${v}</span>`;
+
+function makeTile(id: number, v: number, at: number): HTMLDivElement {
+  const el = document.createElement("div");
+  el.className = "tile";
+  paint(el, v);
+  place(el, at);
+  board.append(el);
+  tiles.set(id, el);
+  return el;
+}
+const restart = (el: HTMLElement, cls: string) => {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+};
+for (let i = 0; i < N * N; i++) {
+  const w = document.createElement("div");
+  w.className = "bed";
+  place(w, i);
+  board.prepend(w);
+}
+export function drawBoard() {
+  board.querySelectorAll(".tile, .sign, .float").forEach((el) => el.remove());
+  tiles.clear();
+  state.cells.forEach((t, at) => t && makeTile(t.id, t.v, at));
+  markStones();
+}
+
+// ---- where the next tile will enter: a small copy waits outside the board beside that square, for each direction ----
+const OPPOSITE: Record<Dir, Dir> = { left: "right", right: "left", up: "down", down: "up" };
+const peeks = new Map<Dir, HTMLDivElement>(
+  DIRS.map((d) => {
+    const el = document.createElement("div");
+    el.className = `peek from-${OPPOSITE[d]}`;
+    el.setAttribute("aria-hidden", "true");
+    board.append(el);
+    return [d, el];
+  }),
+);
+function updatePeeks() {
+  for (const [d, el] of peeks) {
+    el.classList.remove("go");
+    const r = finished() ? null : swipe(state, d);
+    el.hidden = !r || r.spawn.at < 0;
+    if (!r || el.hidden) continue;
+    paint(el, state.next);
+    const at = r.spawn.at;
+    const midX = `${pos(at % N) + CELL / 2}%`, midY = `${pos(Math.floor(at / N)) + CELL / 2}%`;
+    // the tile comes in from the edge you swipe away from
+    const [left, top] = d === "left" ? ["100%", midY] : d === "right" ? ["0%", midY] : d === "up" ? [midX, "100%"] : [midX, "0%"];
+    el.style.left = left;
+    el.style.top = top;
+  }
+  aim(null);
+}
+/** While a finger is moving: the peek for that direction grows, the others fade. */
+function aim(d: Dir | null) {
+  peeks.forEach((el, k) => {
+    el.classList.toggle("aim", d === k);
+    el.classList.toggle("dim", d !== null && d !== k);
+  });
+}
+
+// ---- what the screen says ----
+const WALLS = ["calm", "d1", "d2", "d3", "rush"];
+export const setWall = (w: string) => void (document.body.dataset.wall = w);
+const swipes = (k: number) => `${k} swipe${k === 1 ? "" : "s"}`;
+
+function hud() {
+  $("score").textContent = fmt(state.score);
+  const next = $("next");
+  paint(next, state.next);
+  restart(next, "land");
+  updatePeeks();
+  markStones();
+  const after = $("after");
+  const left = swipesToExtra(state);
+  after.hidden = left !== 1;
+  if (left === 1) paint($("afterTile"), tileAfterNext(state));
+  if (mode === "free") {
+    $("rightLabel").textContent = "Best";
+    $("rightValue").textContent = fmt(Math.max(progress.best.score, state.score));
+    const ph = phaseAt(state.rules, state.moves + 1);
+    const words: Record<Phase, [string, string]> = {
+      calm: ["Calm", `Build-up in ${swipes(ph.left)}`],
+      build: ["Build-up", `Rush in ${swipes(ph.left)}`],
+      rush: ["Rush", `Double points, ${ph.left} left`],
+      breather: ["Breather", `${swipes(ph.left)} to rest`],
+    };
+    [$("phase").textContent, $("phaseNote").textContent] = words[ph.phase];
+    $("phaseRight").innerHTML = `Level ${levelAt(state.rules, state.moves) + 1}`;
+    setWall(ph.phase);
+    setMood(settings.music ? ph.phase : "off");
+  } else {
+    const every = extraEvery(state.rules, state.moves + 1);
+    const got = dailyStars(state.score);
+    $("rightLabel").textContent = got === 3 ? "All three" : got === 2 ? "Third star" : got === 1 ? "Second star" : "First star";
+    $("rightValue").textContent = got === 3 ? "Done" : fmt(STAR_LINES[got]);
+    $("phase").textContent = `Daily ${day}`;
+    $("phaseNote").textContent = left === 1 ? "Extra tile this swipe" : every ? `Extra tile in ${swipes(left!)}` : `Extra tiles start in ${swipes(left!)}`;
+    $("phaseRight").innerHTML = stars(got, 20);
+    const stage = Math.min(4, Math.floor(state.moves / 30));
+    setWall(WALLS[stage]);
+    setMood(settings.music ? (["calm", "calm", "build", "build", "rush"] as const)[stage] : "off");
+  }
+  coach();
+}
+
+/** One line under the board that explains what is happening, each only the first few times. */
+let hint = "";
+function coach() {
+  const n = progress.best.games;
+  let key = "", text = "";
+  if (mode === "daily") {
+    if (state.moves < 30) [key, text] = ["d1", "No clock here. From swipe 31, extra tiles drop in at the top, more and more often."];
+    else if (state.moves < 45) [key, text] = ["d2", "The small tile beside Next is the extra one. It lands at the top, nearest the middle."];
+  } else {
+    const ph = phaseAt(state.rules, state.moves + 1).phase;
+    const hasStones = state.cells.some((t) => t && t.v < floorAt(state.rules, state.moves));
+    if (ph === "build") [key, text] = ["build", "Swipe before the bar runs out, or a tile drops in at the marked square."];
+    else if (ph === "rush") [key, text] = ["rush", "Points count double, and every fourth swipe brings an extra tile."];
+    else if (hasStones) [key, text] = ["stone", "Cracked tiles are stones. A chain right beside one breaks it."];
+    else if (n === 0 && state.moves < 5) [key, text] = ["how1", "Swipe to slide every tile. Equal numbers that meet become the next number."];
+    else if (n === 0 && state.moves < 12) [key, text] = ["how2", "A new number touching its equal merges again. That is a chain, and it pays more."];
+    else if (n < 5) [key, text] = ["corner", "Keep your biggest tile in a corner, with the next biggest beside it."];
+  }
+  if (key && seenCount(key) >= 4) text = "";
+  if (key !== hint) {
+    if (text) markSeen(key);
+    hint = key;
+  }
+  $("coach").textContent = text;
+}
+
+// ---- the beat (free game): in the build-up and the rush, wait too long and the next tile drops in at the top ----
+let beatTimer = 0;
+let tickTimer = 0;
+export function stopBeat() {
+  clearTimeout(beatTimer);
+  clearTimeout(tickTimer);
+  const fill = $("beatFill");
+  fill.style.transition = "none";
+  fill.style.transform = "none";
+  $("beat").classList.add("off");
+  board.querySelector(".mark")?.remove();
+}
+/** Starts the beat for the coming swipe, if this part of the wave has one. `grace` adds time (after a pause). */
+function armBeat(grace = 0) {
+  stopBeat();
+  if (mode !== "free" || finished() || !playing() || state.dropped) return;
+  const ms = beatAt(state.rules, state.moves + 1);
+  if (ms === null) return;
+  const total = ms + grace;
+  const fill = $("beatFill");
+  $("beat").classList.remove("off");
+  void fill.offsetWidth;
+  fill.style.transition = `transform ${total}ms linear`;
+  fill.style.transform = "scaleX(0)";
+  const at = dropSpot(state);
+  if (at >= 0) {
+    const mark = document.createElement("div");
+    mark.className = "mark";
+    place(mark, at);
+    mark.style.animationDuration = `${total}ms`;
+    board.append(mark);
+  }
+  if (total > 700) tickTimer = window.setTimeout(tick, total - 350);
+  beatTimer = window.setTimeout(onBeat, total);
+}
+async function onBeat() {
+  if (!playing() || mode !== "free" || finished() || state.dropped) return;
+  if (busy) return void (beatTimer = window.setTimeout(onBeat, 60));
+  const here = visit;
+  stopBeat();
+  const d = drop(state);
+  free.dirs.push("x");
+  if (!d) {
+    // no room for the tile: the game is lost
+    state = { ...state, over: true };
+    return finish(true, 0);
+  }
+  busy = true;
+  state = d.state;
+  clockOn();
+  if (state.over) record();
+  else saveFree(free);
+  makeTile(d.spawn.id, d.spawn.v, d.spawn.at).classList.add("enter-from-up", "dropped");
+  thud();
+  vibrate(8);
+  hud();
+  await sleep(140);
+  if (here !== visit) return;
+  if (state.over) return finish(false, 400);
+  busy = false;
+  nextPending();
+  // no new beat until the next swipe (at most one drop per swipe)
+}
+export function resume(grace = 900) {
+  board.classList.remove("covered");
+  if (!$("game").hidden && !busy) armBeat(grace);
+}
+export function hold() {
+  stopBeat();
+  board.classList.add("covered"); // a pause is a rest, not thinking time: the tiles are hidden
+}
+
+/** Seconds actually played: long waits count for 20 seconds at most. */
+function clockOn() {
+  const now = performance.now();
+  const s = Math.min(20, Math.max(0, (now - lastAct) / 1000));
+  lastAct = now;
+  if (mode === "free") free.t += s;
+  else daySeconds += s;
+}
+
+// ---- opening and leaving ----
+function show() {
+  visit++;
+  busy = false;
+  pending = null;
+  start = null;
+  lastAct = performance.now();
+  $("home").hidden = true;
+  $("game").hidden = false;
+  board.classList.remove("covered");
+  hint = "";
+  drawBoard();
+  hud();
+  armBeat(900);
+}
+export function leave() {
+  visit++;
+  busy = false;
+  pending = null;
+  stopBeat();
+}
+const freshFree = (): FreeRun => ({ seed: randomSeed() >>> 0 || 1, dirs: [], v: FREE_RULES_VERSION, t: 0, b: progress.best.score });
+
+/** The free game waiting to be continued, if there is one. */
+export function savedFree(): FreeRun | null {
+  const r = loadFree();
+  return r && r.v === FREE_RULES_VERSION && r.dirs.length ? r : null;
+}
+export function playFree(fresh = false) {
+  mode = "free";
+  const saved = fresh ? null : savedFree();
+  free = saved ?? freshFree();
+  state = newSwipeGame(free.seed);
+  for (let i = 0; i < free.dirs.length; i++) {
+    const a = free.dirs[i];
+    const r = a === "x" ? drop(state) : swipe(state, a);
+    if (!r) {
+      free.dirs.length = i;
+      break;
+    }
+    state = r.state;
+  }
+  if (state.over) {
+    free = freshFree();
+    state = newSwipeGame(free.seed);
+  }
+  saveFree(free);
+  show();
+}
+export function playDaily() {
+  mode = "daily";
+  day = dailyNumber(new Date());
+  const rec = dayRecord(day);
+  dayMoves = dayDirs(rec);
+  const r = replayDaily(dateOfDaily(day), dayMoves);
+  state = r.state;
+  bestChain = r.bestChain;
+  daySeconds = 0;
+  show();
+}
+
+// ---- playing a swipe ----
+/** Stores where the game stands. Called before any animation, so closing the game at any moment loses nothing. */
+function record() {
+  const b = progress.best;
+  if (mode === "free") {
+    b.score = Math.max(b.score, state.score);
+    b.top = Math.max(b.top, state.top);
+    if (state.over) {
+      b.games++;
+      saveFree(null);
+      saveProgress();
+      void sendStats({
+        mode, rules: FREE_RULES_VERSION, score: state.score, swipes: state.moves, top: state.top,
+        drops: free.dirs.filter((a) => a === "x").length, seconds: Math.round(free.t),
+      });
+    } else {
+      saveFree(free);
+      saveProgress(true);
+    }
+  } else {
+    b.top = Math.max(b.top, state.top);
+    putDay(day, dayMoves, { done: state.over, score: state.score, stars: dailyStars(state.score), top: state.top, chain: bestChain });
+    if (state.over)
+      void sendStats({ mode, rules: DAILY_VERSION, score: state.score, swipes: state.moves, top: state.top, drops: 0, seconds: Math.round(daySeconds) });
+  }
+}
+
+async function play(r: SwipeResult, dir: Dir) {
+  const here = visit;
+  busy = true;
+  peeks.forEach((el, k) => {
+    el.classList.toggle("go", k === dir);
+    if (k !== dir) el.hidden = true;
+  });
+  const before = state;
+  const recordTile = progress.best.top;
+  state = r.state;
+  clockOn();
+  if (mode === "free") free.dirs.push(dir);
+  else {
+    dayMoves.push(dir);
+    bestChain = Math.max(bestChain, chainLength(r));
+  }
+  record();
+
+  // 1. everything slides
+  for (const s of r.slides) {
+    const el = tiles.get(s.id);
+    if (el) place(el, s.to);
+  }
+  await sleep(SLIDE_MS);
+  if (here !== visit) return;
+  const chips = (v: number) => tilePair(progress.set, v);
+  // 2. pairs that met merge
+  for (const m of r.merges) {
+    tiles.get(m.gone)?.remove();
+    tiles.delete(m.gone);
+    const el = tiles.get(m.id)!;
+    paint(el, m.v);
+    restart(el, "merge");
+    const c = center(m.at);
+    fx.burst(c.x, c.y, chips(m.v), 7, 0.8);
+  }
+  if (r.merges.length) {
+    mergeSound(Math.min(3, r.merges.length));
+    vibrate(10);
+  } else slideSound();
+  // 3. chains, link by link, each a step higher
+  for (const wave of r.chains) {
+    await sleep(60);
+    if (here !== visit) return;
+    for (const c of wave)
+      for (const g of c.gone) {
+        const el = tiles.get(g);
+        if (!el) continue;
+        el.classList.add("pulled");
+        place(el, c.at);
+      }
+    await sleep(110);
+    if (here !== visit) return;
+    for (const c of wave) {
+      for (const g of c.gone) {
+        tiles.get(g)?.remove();
+        tiles.delete(g);
+      }
+      const el = tiles.get(c.id)!;
+      paint(el, c.v);
+      restart(el, "chain");
+      const p = center(c.at);
+      fx.burst(p.x, p.y, chips(c.v), 12 + 6 * c.link, 1 + 0.2 * c.link);
+      float(p.x, p.y, `Chain of ${c.link}`);
+    }
+    const link = wave[0].link;
+    mergeSound(2 + link);
+    if (link >= 3) {
+      if (!still()) restart(board, "shake");
+      vibrate([20, 30, 40]);
+    }
+    if (link >= 4) drum();
+  }
+  // 4. stones beside a merge break
+  for (const c of r.cleared) {
+    const el = tiles.get(c.id);
+    if (!el) continue;
+    el.classList.add("broken");
+    const p = center(c.at);
+    fx.burst(p.x, p.y, ["#a8a498", "#8a867b", "#c9c6bb"], 12, 0.9);
+    setTimeout(() => el.remove(), 220);
+    tiles.delete(c.id);
+  }
+  if (r.cleared.length) {
+    crack();
+    vibrate(12);
+  }
+  // 5. the new tile enters from the edge you swiped away from; then an extra tile, from above
+  if (r.spawn.at >= 0) makeTile(r.spawn.id, r.spawn.v, r.spawn.at).classList.add(`enter-from-${OPPOSITE[dir]}`);
+  if (r.extra) {
+    makeTile(r.extra.id, r.extra.v, r.extra.at).classList.add("enter-from-up", "dropped");
+    thud();
+  }
+  if (r.points) countUp(r.points);
+  hud();
+  // 6. good news
+  if (r.levelUp !== null) {
+    sign(`Level ${r.levelUp + 1}`, `New tiles ${levelTiles(state.rules, r.levelUp).map(chip).join("")}`);
+    chime();
+    vibrate([15, 40, 15]);
+  }
+  if (mode === "daily" && dailyStars(state.score) > dailyStars(before.score)) {
+    sign(stars(dailyStars(state.score), 40), "");
+    fanfare();
+  } else if (state.top > before.top && state.top >= 6) {
+    const p = center(state.cells.findIndex((t) => t?.v === state.top));
+    if (state.top > recordTile) {
+      float(p.x, p.y, `Your first ${state.top}`);
+      fanfare();
+      fx.rain([state.top, state.top - 1, state.top - 2].flatMap(chips), 80);
+    } else chime();
+  }
+  if (state.over) return finish(false, 600);
+  if (state.rules.waves) {
+    const was = phaseAt(state.rules, state.moves).phase, coming = phaseAt(state.rules, state.moves + 1).phase;
+    if (coming === "rush" && was !== "rush") {
+      drum();
+      vibrate(30);
+    }
+  }
+  busy = false;
+  if (!nextPending()) armBeat();
+}
+function nextPending(): boolean {
+  if (!pending) return false;
+  const d = pending;
+  pending = null;
+  return go(d);
+}
+
+async function finish(noRoom: boolean, wait: number) {
+  const here = visit;
+  busy = true;
+  stopBeat();
+  if (noRoom) record();
+  updatePeeks();
+  const e: Ending = {
+    mode, state, noRoom, day,
+    level: levelAt(state.rules, state.moves) + 1,
+    seconds: Math.round(mode === "free" ? free.t : daySeconds),
+    newBest: mode === "free" && state.score > free.b && state.score > 0,
+  };
+  thud();
+  await sleep(wait || 300);
+  if (here !== visit) return;
+  setMood("off");
+  if (e.newBest) fanfare();
+  onEnd(e);
+}
+
+// ---- things that appear over the board ----
+/** Tiles below the lowest value in force are stones: grey and cracked (two equal stones can still merge). */
+function markStones() {
+  const floor = floorAt(state.rules, state.moves);
+  for (const t of state.cells) if (t) tiles.get(t.id)?.classList.toggle("stone", t.v < floor);
+}
+/** A band across the board, gone in a second; it never blocks a swipe. */
+function sign(title: string, sub: string) {
+  board.querySelector(".sign")?.remove();
+  const el = document.createElement("div");
+  el.className = "sign";
+  el.innerHTML = `<b>${title}</b>${sub ? `<span>${sub}</span>` : ""}`;
+  board.append(el);
+  setTimeout(() => el.remove(), 1400);
+}
+function countUp(points: number) {
+  $("scoreBox").querySelector(".plus")?.remove();
+  const plus = document.createElement("span");
+  plus.className = "plus";
+  plus.textContent = `+${fmt(points)}`;
+  $("scoreBox").append(plus);
+  setTimeout(() => plus.remove(), 800);
+}
+function float(x: number, y: number, text: string) {
+  const el = document.createElement("span");
+  el.className = "float";
+  el.textContent = text;
+  const w = board.clientWidth;
+  el.style.left = `${Math.min(w - 60, Math.max(60, x))}px`;
+  el.style.top = `${y}px`;
+  board.append(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+// ---- input: arrow keys or WASD, and swipes anywhere on the game screen ----
+function go(dir: Dir): boolean {
+  if (finished()) return false;
+  if (busy) {
+    pending = dir; // remember one swipe, so fast players never lose one
+    return false;
+  }
+  const r = swipe(state, dir);
+  if (!r) {
+    if (!still()) restart(board, "nudge");
+    aim(null);
+    return false;
+  }
+  stopBeat();
+  void play(r, dir);
+  return true;
+}
+const KEYS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", KeyW: "up", KeyS: "down", KeyA: "left", KeyD: "right" };
+let start: { x: number; y: number; id: number } | null = null;
+const FAR = 26; // px a finger has to travel to count as a swipe
+export function setupInput() {
+  addEventListener("keydown", (e) => {
+    const d = KEYS[e.code];
+    if (!d || !playing() || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) go(d);
+  });
+  addEventListener("pointerdown", (e) => {
+    if (!playing() || !e.isPrimary || (e.target as HTMLElement).closest("button, a")) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  // a swipe counts as soon as the finger has gone far enough, without waiting for it to lift: that matters in a rush
+  addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id || !playing()) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    const far = Math.max(Math.abs(dx), Math.abs(dy));
+    const d: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+    if (far >= FAR) {
+      start = null;
+      go(d);
+    } else if (!busy) aim(far > 9 ? d : null);
+  });
+  const stop = () => {
+    start = null;
+    if (!$("game").hidden && !busy) aim(null);
+  };
+  addEventListener("pointerup", stop);
+  addEventListener("pointercancel", stop);
+  document.addEventListener("visibilitychange", () => {
+    if ($("game").hidden) return;
+    if (document.hidden) {
+      stopBeat();
+      setMood("off");
+    } else if (playing() && !busy) {
+      hud();
+      armBeat(1200);
+    }
+  });
+}
+/** After the tile set changes. */
+export function repaint() {
+  if ($("game").hidden) return;
+  drawBoard();
+  hud();
+}
+export const currentMode = () => mode;
+export const currentDay = () => day;
+export const isOver = () => state.over;
+// for the browser tests
+Object.assign(window, { cg: { state: () => state, can: (d: Dir) => canSwipe(state, d), busy: () => busy } });

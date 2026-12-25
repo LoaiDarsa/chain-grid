@@ -1,89 +1,88 @@
-/** Juice: sounds, particles, floating points, pops, toasts, shake, haptics. Purely cosmetic. */
+/** Sounds, chips flying off tiles, haptics. Purely cosmetic: nothing here touches the rules. */
+import { settings } from "../store";
+
+export const still = () => settings.still || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---- sounds: struck wood and stone, made live (no files) ----
 let audio: AudioContext | null = null;
-let muted = false;
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-export function setMuted(value: boolean): void {
-  muted = value;
-}
-
-function tone(freq: number, start: number, dur: number, vol = 0.09, type: OscillatorType = "triangle") {
-  if (!audio) return;
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(vol, start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  osc.connect(gain).connect(audio.destination);
-  osc.start(start);
-  osc.stop(start + dur + 0.02);
-}
-
-function withAudio(play: (t: number) => void) {
-  if (muted) return;
+let hiss: AudioBuffer | null = null;
+function withAudio(play: (a: AudioContext, t: number) => void) {
+  if (!settings.sound) return;
   try {
     audio ??= new AudioContext();
-    play(audio.currentTime);
+    if (audio.state !== "running") void audio.resume(); // phones pause sound when the game goes to the background
+    play(audio, audio.currentTime);
   } catch {
     /* no audio available */
   }
 }
-
-/** Short blip; higher `step` = higher pitch (used for chains and streaks). */
-export function blip(step: number): void {
-  withAudio((t) => tone(330 * Math.pow(1.26, step), t, 0.2));
+function ring(a: AudioContext, freq: number, at: number, dur: number, vol: number, type: OscillatorType = "sine") {
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(g).connect(a.destination);
+  osc.start(at);
+  osc.stop(at + dur + 0.02);
 }
-
-/** Sparkly rising chime for rewards. */
-export function chime(): void {
-  withAudio((t) => [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.06, 0.3, 0.07, "triangle")));
+function clack(a: AudioContext, at: number, vol: number, freq: number) {
+  if (!hiss) {
+    hiss = a.createBuffer(1, a.sampleRate * 0.1, a.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; // sound only, never the game
+  }
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = hiss;
+  f.type = "bandpass";
+  f.frequency.value = freq;
+  f.Q.value = 2.5;
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+  src.connect(f).connect(g).connect(a.destination);
+  src.start(at);
+  src.stop(at + 0.06);
 }
+/** A struck bar: a low note with a short, higher overtone. */
+function bar(a: AudioContext, freq: number, at: number, vol = 0.16) {
+  ring(a, freq, at, 0.32, vol);
+  ring(a, freq * 3.93, at, 0.07, vol * 0.35);
+}
+const SCALE = [0, 2, 3, 7, 8, 12, 14, 15, 19, 20, 24]; // the notes merges climb through
+const note = (step: number) => 294 * Math.pow(2, SCALE[Math.max(0, Math.min(SCALE.length - 1, step))] / 12);
 
-/** Deep boom for the Bomb. */
-export function boom(): void {
-  withAudio((t) => {
-    tone(80, t, 0.5, 0.22, "sine");
-    tone(55, t + 0.03, 0.6, 0.18, "sine");
-    tone(300, t, 0.12, 0.08, "sawtooth");
+/** Tiles sliding to a stop. */
+export const slideSound = () => withAudio((a, t) => clack(a, t, 0.1, 1500));
+/** A merge; a longer chain rings higher. */
+export const mergeSound = (step: number) =>
+  withAudio((a, t) => {
+    clack(a, t, 0.16, 2300);
+    bar(a, note(step), t);
   });
-}
-
-/** Little rising arpeggio for level-ups and unlocks. */
-export function fanfare(): void {
-  withAudio((t) => [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.25, 0.08, "square")));
-}
-
-/** Low thud when a rock lands. */
-export function thud(): void {
-  withAudio((t) => {
-    tone(110, t, 0.25, 0.16, "sine");
-    tone(70, t + 0.02, 0.3, 0.12, "sine");
+export const thud = () =>
+  withAudio((a, t) => {
+    clack(a, t, 0.2, 500);
+    ring(a, 95, t, 0.22, 0.22);
   });
-}
-
-/** Crunchy crack when a rock is smashed. */
-export function crack(): void {
-  withAudio((t) => {
-    tone(900, t, 0.06, 0.06, "sawtooth");
-    tone(520, t + 0.03, 0.1, 0.06, "square");
+export const crack = () =>
+  withAudio((a, t) => {
+    clack(a, t, 0.25, 3200);
+    clack(a, t + 0.035, 0.18, 1800);
   });
-}
-
-/** Two soft beats, played each move while the board is in danger. */
-export function heartbeat(): void {
-  withAudio((t) => {
-    tone(60, t, 0.14, 0.2, "sine");
-    tone(55, t + 0.18, 0.16, 0.16, "sine");
+/** The rush begins: one deep drum. */
+export const drum = () =>
+  withAudio((a, t) => {
+    ring(a, 72, t, 0.55, 0.32);
+    clack(a, t, 0.2, 300);
   });
-}
-
-/** Tick for the rock countdown. */
-export function tick(urgent: boolean): void {
-  withAudio((t) => tone(urgent ? 1200 : 800, t, 0.05, 0.05, "square"));
-}
+export const tick = () => withAudio((a, t) => clack(a, t, 0.13, 4200));
+/** Something good: a short run up the scale. */
+export const fanfare = () => withAudio((a, t) => [2, 4, 6, 8].forEach((s, i) => bar(a, note(s), t + i * 0.09, 0.13)));
+export const chime = () => withAudio((a, t) => [5, 8].forEach((s, i) => bar(a, note(s), t + i * 0.08, 0.12)));
 
 export function vibrate(pattern: number | number[]): void {
+  if (!settings.buzz) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {
@@ -91,73 +90,9 @@ export function vibrate(pattern: number | number[]): void {
   }
 }
 
-function restartAnimation(el: HTMLElement, cls: string): void {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-}
-
-export const pop = (el: HTMLElement) => restartAnimation(el, "pop");
-export const shake = (el: HTMLElement) => restartAnimation(el, "shake");
-export const bump = (el: HTMLElement) => restartAnimation(el, "bump");
-export const drop = (el: HTMLElement) => restartAnimation(el, "drop");
-
-let toastTimer = 0;
-export function toast(el: HTMLElement, text: string, ms = 750): void {
-  el.textContent = text;
-  el.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => el.classList.remove("show"), ms);
-}
-
-/** Big announcements play one at a time, in order, so they never overlap. */
-const bannerQueue: Array<{ el: HTMLElement; title: string; text: string; ms: number; iconSvg?: string; hot?: boolean }> = [];
-let bannerBusy = false;
-/** `iconSvg` must be one of our own static icons (never user or remote content). */
-export function banner(el: HTMLElement, title: string, text: string, ms = 1600, iconSvg?: string, hot = false): void {
-  bannerQueue.push({ el, title, text, ms, iconSvg, hot });
-  if (!bannerBusy) nextBanner();
-}
-function nextBanner() {
-  const item = bannerQueue.shift();
-  if (!item) {
-    bannerBusy = false;
-    return;
-  }
-  bannerBusy = true;
-  const { el, title, text, ms, iconSvg, hot } = item;
-  el.classList.toggle("rush", !!hot);
-  el.replaceChildren();
-  if (iconSvg) el.insertAdjacentHTML("afterbegin", iconSvg);
-  const b = document.createElement("b");
-  b.textContent = title;
-  el.append(b, text);
-  el.classList.add("show");
-  window.setTimeout(() => {
-    el.classList.remove("show");
-    window.setTimeout(nextBanner, 260);
-  }, ms);
-}
-/** Drop queued announcements (new game). */
-export function clearBanners(el: HTMLElement): void {
-  bannerQueue.length = 0;
-  el.classList.remove("show");
-}
-
-/** "+120" rising from a point inside `host` (coordinates relative to host). */
-export function floatText(host: HTMLElement, x: number, y: number, text: string, big = false): void {
-  const el = document.createElement("span");
-  el.className = big ? "float big" : "float";
-  el.textContent = text;
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
-  host.append(el);
-  setTimeout(() => el.remove(), 950);
-}
-
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/* ---------- Particles on a canvas over the board ---------- */
+// ---- chips flying off the tiles, on a canvas over the board ----
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; spin: number; rot: number; }
 
 export class Particles {
@@ -180,25 +115,24 @@ export class Particles {
   }
 
   /** Burst at (x, y) in canvas CSS pixels. */
-  burst(x: number, y: number, color: string, count: number, power = 1): void {
-    if (reducedMotion() || !this.ctx) return;
+  burst(x: number, y: number, colors: string[], count: number, power = 1): void {
+    if (still() || !this.ctx) return;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = (1.5 + Math.random() * 4) * power;
       this.items.push({
         x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 1.5 * power,
         life: 0, max: 35 + Math.random() * 25, size: 3 + Math.random() * 5 * power,
-        color: Math.random() < 0.25 ? "#ffffff" : color, spin: (Math.random() - 0.5) * 0.4, rot: Math.random() * 6,
+        color: colors[i % colors.length], spin: (Math.random() - 0.5) * 0.4, rot: Math.random() * 6,
       });
     }
     this.start();
   }
 
-  /** Confetti raining from the top across the full width. */
-  confetti(count = 90): void {
-    if (reducedMotion() || !this.ctx) return;
+  /** Chips raining from the top across the full width, in the colours of the tiles in play. */
+  rain(colors: string[], count = 90): void {
+    if (still() || !this.ctx) return;
     const w = this.canvas.clientWidth;
-    const colors = ["#7be0b5", "#6cc6ff", "#b79cff", "#ff9bd0", "#ffd84d", "#ff7f6e"];
     for (let i = 0; i < count; i++) {
       this.items.push({
         x: Math.random() * w, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3,

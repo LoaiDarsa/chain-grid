@@ -1,15 +1,16 @@
 /**
  * Adaptive background music, synthesized live with Web Audio (no files).
  * A four-chord loop in A minor; the mood sets tempo and which layers play:
- *   calm/breather/puzzle: soft bass + slow arpeggio
- *   build: + hi-hats, a little faster
- *   rush:  + kick drum, 16th-note arpeggio, faster
- *   fever: fastest, + bright lead melody
+ *   calm, breather: soft bass + slow arpeggio
+ *   build: + a hand drum playing maqsum (dum tek, tek dum, tek), a little faster
+ *   rush:  the full drum with fills, 16th-note arpeggio, fastest, + lead melody
  * Changes take effect on the next beat, so it never stutters.
  */
-export type Mood = "off" | "puzzle" | "calm" | "build" | "rush" | "breather" | "fever";
+export type Mood = "off" | "calm" | "build" | "rush" | "breather";
 
-const TEMPO: Record<Exclude<Mood, "off">, number> = { puzzle: 84, calm: 90, breather: 88, build: 104, rush: 124, fever: 140 };
+const TEMPO: Record<Exclude<Mood, "off">, number> = { calm: 90, breather: 88, build: 108, rush: 138 };
+/** Maqsum over 16 steps: D = the deep stroke, T = the rim, t = a light fill (rush only). */
+const MAQSUM = "D.T...T.D...T.tt";
 // Am, F, C, G as (bass root, chord tones) in Hz.
 const CHORDS: Array<[number, number[]]> = [
   [110, [220, 261.63, 329.63]],
@@ -37,7 +38,7 @@ function ensure(): boolean {
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
     const data = noise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1; // UI-only randomness: hi-hat hiss
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1; // sound only: the drum's rim
     return true;
   } catch {
     return false;
@@ -57,7 +58,8 @@ function note(freq: number, at: number, dur: number, vol: number, type: Oscillat
   osc.stop(at + dur + 0.05);
 }
 
-function kick(at: number) {
+/** The deep stroke. */
+function doum(at: number) {
   const osc = ctx!.createOscillator();
   const g = ctx!.createGain();
   osc.frequency.setValueAtTime(130, at);
@@ -69,18 +71,20 @@ function kick(at: number) {
   osc.stop(at + 0.2);
 }
 
-function hat(at: number, vol: number) {
+/** The rim stroke of the hand drum. */
+function tek(at: number, vol: number) {
   const src = ctx!.createBufferSource();
   src.buffer = noise;
-  const hp = ctx!.createBiquadFilter();
-  hp.type = "highpass";
-  hp.frequency.value = 7000;
+  const bp = ctx!.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 3400;
+  bp.Q.value = 1.4;
   const g = ctx!.createGain();
   g.gain.setValueAtTime(vol, at);
-  g.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
-  src.connect(hp).connect(g).connect(master!);
+  g.gain.exponentialRampToValueAtTime(0.001, at + 0.07);
+  src.connect(bp).connect(g).connect(master!);
   src.start(at);
-  src.stop(at + 0.06);
+  src.stop(at + 0.08);
 }
 
 /** Schedule one 16th-note step. */
@@ -90,17 +94,21 @@ function play(at: number, s: number) {
   const bar = Math.floor(s / 16) % CHORDS.length;
   const [root, tones] = CHORDS[bar];
   const inBar = s % 16;
-  const busy = mood === "rush" || mood === "fever";
+  const busy = mood === "rush";
   // Bass: on beats (8ths when busy).
   if (inBar % (busy ? 2 : 4) === 0) note(root, at, sixteenth * (busy ? 1.8 : 3.6), 0.22, "triangle");
   // Arpeggio: 8ths normally, 16ths when busy.
   if (busy || inBar % 2 === 0) {
-    const t = tones[(busy ? s : s / 2) % tones.length | 0] * (mood === "fever" && inBar % 4 === 2 ? 2 : 1);
-    note(t, at, sixteenth * 1.6, mood === "puzzle" ? 0.05 : 0.07, "sine");
+    const t = tones[(busy ? s : s / 2) % tones.length | 0] * (busy && inBar % 4 === 2 ? 2 : 1);
+    note(t, at, sixteenth * 1.6, 0.07, "sine");
   }
-  if (mood === "build" || busy) hat(at, inBar % 4 === 2 ? 0.08 : 0.035);
-  if (busy && inBar % 4 === 0) kick(at);
-  if (mood === "fever" && inBar % 2 === 0) note(LEAD[(s / 2) % LEAD.length | 0], at, sixteenth * 1.8, 0.06, "square");
+  if (mood === "build" || busy) {
+    const stroke = MAQSUM[inBar];
+    if (stroke === "D") doum(at);
+    else if (stroke === "T") tek(at, 0.22);
+    else if (stroke === "t" && busy) tek(at, 0.1);
+  }
+  if (busy && inBar % 2 === 0) note(LEAD[(s / 2) % LEAD.length | 0], at, sixteenth * 1.8, 0.07, "triangle");
 }
 
 function tick() {

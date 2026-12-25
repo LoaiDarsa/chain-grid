@@ -3,69 +3,70 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2a1535">
+  <meta name="theme-color" content="#a9c7bf" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c2d2a" media="(prefers-color-scheme: dark)">
   <title>Chain Grid</title>
-  <meta name="description" content="A quick, fair merge puzzle. Swipe every tile, merge equal numbers, and set off chain reactions.">
+  <meta name="description" content="Swipe patterned tiles together, set off chains, and keep the floor from filling up. A new Daily every day, the same for everyone.">
+  <meta property="og:title" content="Chain Grid">
+  <meta property="og:description" content="Swipe patterned tiles together, set off chains, and keep the floor from filling up. A new Daily every day, the same for everyone.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://loaidarsa.github.io/chain-grid/">
+  <meta property="og:image" content="https://loaidarsa.github.io/chain-grid/share.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Chain Grid">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 </head>
-<body class="sw">
-  <section class="swhome" id="swHome" aria-labelledby="swTitle">
-    <div class="swhtop">
-      <span class="swstreak" id="swStreak" hidden></span>
-      <button class="swicon" id="swHomeSound" type="button" aria-pressed="false"></button>
+<body data-wall="calm">
+  <main class="home" id="home">
+    <div class="floor"><div class="laid" id="floor" role="img"></div></div>
+    <div class="menu">
+      <h1>Chain Grid</h1>
+      <p class="lead" id="lead"></p>
+      <button class="btn main big" id="playBtn" type="button">Play</button>
+      <button class="daily" id="dailyBtn" type="button">
+        <span><b id="dailyTitle">Daily</b><small id="dailySub"></small></span>
+        <span class="dailyEnd" id="dailyEnd"></span>
+      </button>
+      <ul class="rows">
+        <li><button type="button" id="boardsBtn">Leaderboard<span id="boardsNote"></span></button></li>
+        <li><button type="button" id="setsBtn">Tile sets<span id="setsNote"></span></button></li>
+        <li><button type="button" id="accountBtn">Account<span id="accountNote"></span></button></li>
+        <li><button type="button" id="howBtn">How to play<span></span></button></li>
+        <li><button type="button" id="settingsBtn">Settings<span></span></button></li>
+      </ul>
     </div>
-    <img class="swlogo" src="/icon.svg" alt="" width="96" height="96">
-    <h1 class="swtitle" id="swTitle">Chain Grid</h1>
-    <p class="swtag">Swipe. Merge. Set off chains.</p>
-    <button class="swplay big" id="swPlay" type="button">Play</button>
-    <p class="swbestline" id="swBestLine"></p>
-    <button class="swdaily" id="swDaily" type="button">
-      <span class="swdicon" id="swDIcon"></span>
-      <span class="swdtext"><b id="swDTitle">Daily</b><small id="swDSub"></small></span>
-      <span class="swdstat" id="swDStat"></span>
-    </button>
-    <div class="swtiles">
-      <button class="swtilebtn" id="swBoards" type="button" hidden><span class="swti" id="swBoardsIcon"></span>Leaderboards</button>
-      <button class="swtilebtn" id="swHow" type="button"><span class="swti" id="swHowIcon"></span>How to play</button>
-    </div>
-  </section>
+  </main>
 
-  <main class="swapp" id="swGame" hidden>
-    <header class="swtop">
-      <div class="swbox"><small>Score</small><b id="swScore">0</b></div>
-      <div class="swnext" aria-live="polite"><small>Next</small><span id="swNext" class="swtile small"></span></div>
-      <div class="swbox right" id="swRightBox"><small id="swRightLabel">Best</small><b id="swBest">0</b></div>
+  <main class="game" id="game" hidden>
+    <header class="top">
+      <div class="num" id="scoreBox"><small>Score</small><b id="score">0</b></div>
+      <div class="coming"><small>Next</small><span class="tile still" id="next"></span><span class="after" id="after" hidden><span class="tile still" id="afterTile"></span></span></div>
+      <div class="num right"><small id="rightLabel">Best</small><b id="rightValue">0</b></div>
     </header>
-    <div class="swbar" id="swBar" hidden aria-hidden="true"><div class="swfill" id="swFill"></div></div>
-    <p class="swgoal" id="swGoal"></p>
-    <div class="swbeat" id="swBeat" hidden aria-hidden="true"><i id="swBeatFill"></i></div>
-    <div class="swstage">
-      <div class="swboard" id="swBoard" role="application" aria-label="Board. Swipe or use the arrow keys.">
-        <canvas class="swfx" id="swFx"></canvas>
+    <div class="phase"><b id="phase"></b><span id="phaseNote"></span><span class="phaseRight" id="phaseRight"></span></div>
+    <div class="beat off" id="beat" aria-hidden="true"><i id="beatFill"></i></div>
+    <div class="stage">
+      <div class="board" id="board" role="application" aria-label="The board. Swipe, or use the arrow keys.">
+        <canvas class="fx" id="fx"></canvas>
       </div>
     </div>
-    <p class="swhelp" id="swHelp">Swipe to slide every tile. Equal numbers merge, and a fresh merge next to an equal number <b>chains</b>!</p>
-    <nav class="swfoot">
-      <button id="swHomeBtn" type="button">Home</button>
-      <button id="swRestart" type="button">New game</button>
-      <button id="swMute" type="button" aria-pressed="false">Sound on</button>
+    <p class="coach" id="coach" aria-live="polite"></p>
+    <nav class="foot">
+      <button class="btn plain" id="pauseBtn" type="button">Pause</button>
     </nav>
   </main>
 
-  <div class="swover" id="swOver" hidden>
-    <div class="swcard" role="dialog" aria-modal="true" aria-labelledby="swOverTitle">
-      <h2 id="swOverTitle"></h2>
-      <div id="swOverBody"></div>
-      <div class="swbtns" id="swOverBtns"></div>
+  <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+    <div class="sscroll">
+      <div class="shead"><h2 id="sheetTitle"></h2><button class="sclose" type="button" aria-label="Close"></button></div>
+      <div class="sbody"></div>
+      <div class="sbtns"></div>
     </div>
-  </div>
+  </dialog>
+  <noscript>Chain Grid needs JavaScript to run.</noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

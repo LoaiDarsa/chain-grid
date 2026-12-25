@@ -2,6 +2,28 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-25: Release version (Loai: "full check… finish sign-in, leaderboard, rewards, dynamics… less like an AI")
+- **Daily rules replaced.** 40 swipes for the highest score was mostly luck: nobody could lose, so a skilled player beat a
+  regular one only 51% of the time and blind swiping beat a regular one 36% (scripts/balance/daily.c, 50 days, 40 plays
+  each). Now: play until stuck, extra tiles on a fixed schedule. Skilled beats regular 87%, regular beats casual 70%, blind
+  beats regular 6%. 3–5 minutes. Days turned out equally hard, so star lines are fixed (10/18/28 thousand) and the
+  gentle/medium/tough days are gone.
+- **Free game: mashing no longer pays.** With the Dec 20 rules, blindly repeating down-left-down-right scored 1.44× a casual
+  player (mash.c); Dec 20 had tested only one mashing pattern. Now stones break only beside a chain, the rush brings an
+  extra tile every 4th swipe, and the beat is slower for people (1.1 s): mashing gets 0.6× a casual player, while lengths and
+  top tiles of real play stay the same (final.sh, five conditions). Same bag as the Daily.
+- **Leaderboard.** What was odd: a test player was first; names could be copied; a guest whose browser dropped the sign-in
+  sent scores under a nameless account; it ranked luck (above). Fixed: test players hidden (not deleted), unique names,
+  daily_board() with ties by who got there first, player count, last week's crowns, week dates, and a line saying that the
+  free-game record is personal.
+- **Accounts:** name + password on Supabase Auth without email, because mail needs a paid domain and mail service. Google
+  is prepared and appears when switched on. Revisit when there is a domain.
+- **Rewards:** tile sets and the weekly crown only. No milestones page, no difficulty modes (one board stays comparable).
+- **Look:** cement-tile floor; wall colour as the tempo signal, replacing pills, glow and banners over the board.
+- Bugs fixed on the way: score lost when leaving during the last animation or starting a new game mid-run; "No more moves"
+  shown when the beat ended the game; swipes now count while the finger still moves; board hidden while paused; phone
+  held sideways; the back button left the game; sound stayed off after the phone slept.
+
 ## 2026-12-17 (evening): Swipe & Chain becomes the main game
 - Loai played both: "this new swipe mode is by far better than the last one. i want it the main mode".
 - Step 1 (done): the main link (index.html) opens Swipe & Chain. The tap-to-place game (Journey, Daily, Endless,

@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/LoaiDarsa/chain-grid#readme",
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^22.20.7",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
@@ -29,6 +30,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@fontsource-variable/readex-pro": "^5.3.1",
+    "@fontsource/lalezar": "^5.3.1",
     "@supabase/supabase-js": "^2.120.1"
   }
 }

@@ -20,21 +20,27 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 - [x] Levels rebalanced (Loai: too easy): every 100 swipes, 6 levels, leftovers become stones
 - [x] Waves with a beat (calm → build-up → RUSH ×2 → breather), timed drops, levels at each breather
 - [x] Balance study (C lab + simulated players): endless levels, one drop per swipe, waves of 47, bag 5/4/3
-- [ ] Log free-game length, waves, drops (analytics) to check the lab against real players
-- [ ] "Save my account" (Google or email) so a guest account moves to another device
+- [x] Daily made a game of skill (play until stuck, extra tiles); free game: mashing no longer pays (Dec 25)
+- [x] Finished games send anonymous numbers (game_stats)
+- [ ] After ~200 real games: compare game_stats with the balance lab
+- [x] Accounts: name + password, progress follows the player, sign out, change password, delete
+- [ ] Google sign-in: ready in the code, needs switching on in Supabase (Loai), then a test
+- [ ] Free-game leaderboard? (Loai decides; today it is a personal best only)
 - [ ] Extras like undo, studied first (bot sims + fairness): which extras, how earned, effect on the Daily
 
 ## Milestone 2: Make it ours and make it stick
 - [x] Twist chosen: chain reactions on top of swipe-merge
-- [ ] Theme pass (candidates from research: real-world satisfying themes, e.g. cafe, garden, crafts)
-- [ ] Distinctive theme, name and logo (rename from working title "Chain Grid" if needed)
+- [x] Theme: a patterned cement-tile floor; own icon and share picture
+- [x] Rewards: 8 tile sets (records, days in a row), last week's top three wear a crown
+- [ ] Final name ("Chain Grid" is a working title)
 - [x] How to play card; Daily day streak (home chip + share text)
-- [ ] Sound and music for the swipe game (src/ui/music.ts is kept for this)
-- [ ] Settings: reduced motion, colour-blind friendly tile palette
+- [x] Struck-tile sounds, music with a hand drum that follows the waves
+- [x] Settings: sound, music, vibration, less motion; an easy-to-read tile set for colour-blind players
+- [x] Plays offline
 
 ## Milestone 3: Measure
-- [ ] Privacy-friendly analytics (sessions, D1/D7 retention, where players quit)
-- [ ] Privacy policy page
+- [x] Anonymous game numbers; do people come back (days since first game)
+- [x] Privacy page
 - [ ] 20+ friends/classmates playtest; collect feedback
 
 ## Milestone 4: Web launch and money

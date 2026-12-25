@@ -86,3 +86,19 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Opens the released game like a player would and checks that signing in and the leaderboard work.
+  live:
+    needs: [deploy, server]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite-node scripts/daily-run.ts >> "$GITHUB_ENV"
+      - run: node scripts/live-check.mjs
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url || 'https://loaidarsa.github.io/chain-grid/' }}

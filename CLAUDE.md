@@ -19,62 +19,44 @@ Read this first in every session. It is the shared brain of the project.
 - Repo: https://github.com/LoaiDarsa/chain-grid
 
 ## What we are building
-A quick (2–4 minute), fair, ad-supported merge puzzle for university students and office workers.
-**Swipe & Chain** (main game since Dec 17; Loai: "by far better" than the first, tap-to-place game, which was removed
-the same day and lives only in git history before commit "Remove the classic tap-to-place game").
-- Core loop (`src/engine/swipe.ts`): 4×4 board. Every swipe slides all tiles as far as they go; two equal numbers that
-  collide merge into the next number (once per swipe). Chain reaction (our twist): a tile that just merged and touches
-  equal numbers takes them in too, wave after wave; points `v²·5·link`. Game over when no swipe moves anything.
-- **Waves (Dec 18; rebalanced Dec 20 by the balance study, see DECISIONS.md; Loai: "a rush that builds up, goes fast,
-  then calms down, like Piano Tiles", then "not easy boring, not hard always reach the same place"):** waves of 47
-  swipes: Calm 12 (no clock) → Build-up 10 (a beat starts, 2.2 s → 1.3 s) → RUSH 20 (beat 0.9 s, ×0.9 each wave, min
-  0.3 s; points ×2) → Breather 5 (no clock; level up). Miss the beat and the next tile DROPS in at the top row,
-  nearest the middle (`drop`, `dropSpot`; shown by a dashed marker); AT MOST ONE drop per swipe (`state.dropped`; the
-  beat waits for the next swipe). Drops are saved in the free run as "x". Beat bar under the HUD, phase banners, rush
-  glow, music moods (src/ui/music.ts: calm/build/fever/breather). The beat pauses when the tab is hidden or a card is open.
-- **Levels:** at each breather the level goes up and new tiles step up by one, with NO top level (1-2-3 → 2-3-4 → …);
-  a new level starts a fresh bag. Free-game bag: five 1s, four 2s, three 3s (shifted by the level). Tiles left below
-  the lowest value in force are STONES (grey, cracked): a stone breaks when a merge happens right
-  next to it; two equal stones can still merge. Depends only on the swipe count. HUD: "Level 2 · next in 14 ·
-  record". Personal record tile (all-time) celebrated in game; corner tip (2048's trick) in help for games 1–5,
-  in How to play and on the game-over card. Tiles above 10 have gradient colours (src/ui/tiles.ts). The Daily uses
-  PLAIN_RULES (no levels, no waves, no clock, bag six 1s/four 2s/two 3s), so it is unchanged. Saved free games carry
-  FREE_RULES_VERSION; bump it whenever SWIPE_RULES change.
-- **Balance lab** (`scripts/balance/`): engine.h (C port, verified by check.c against gen-check.ts output: must be 0
-  mismatches), lab.c (simulated players with think time), search.py (rule search vs targets), final.sh (before/after).
-  Use it before changing waves, beat, levels, bag or drops.
-- Fair dealer: tiles come from a shuffled bag that always holds the same tiles (Daily six 1s, four 2s, two 3s; free
-  game five/four/three; seeded RNG only). The next
-  tile is shown, and it enters by a fixed rule: on the edge you swiped away from, at the empty square nearest that
-  edge's middle. A small copy of it peeks in at each edge beside the square it would enter on that swipe; while
-  dragging, that one grows and the others fade.
-- Screens (`src/main.ts`, `src/styles.css`, `index.html`): Home (Play = free game, saved as its swipes and resumable ·
-  Daily card · How to play · Sound · day-streak chip) → game screen (Home, New game, Sound) → cards (game over, Daily
-  intro, Daily result with Share, How to play).
-- **Daily** (`src/engine/swipe-daily.ts`): date-seeded, same game for everyone, 40 swipes, "score as much as you can".
-  3 star lines shown up front, from a fixed bot that sees only what a player sees (board + next tile; assumes a 1 after
-  that): 3★ = 85% / 92% / 100% of its score (Mon–Tue / Wed–Fri / weekend), 2★ = 75%, 1★ = 50% of the 3★ line.
-  One counted try (retries would only memorise the deck); saved as its swipes, resumable. Spoiler-free share text.
-- Hook: the Daily + Wordle-style share text. Money: rewarded ads later (player's choice), then capped interstitials and
-  "remove ads". Positioning: **"Fair dealer."** After the Oct 2026 Block Blast teardown (pieces rigged around ad
-  value), honesty is our selling point.
-- **Online (Dec 17, Loai chose Supabase, guest + optional saved account). Boards are all about the Daily (Loai, 23:13:
-  mixing Daily and free-game boards confused): Today = today's Daily score, This week = total of the week's Dailies
-  (Mon–Sun of the player's Daily day), All time = total of every Daily. Free game: personal best only, no board.** Nothing goes online until a player picks a nickname; then a guest (anonymous) account is
-  made. Finished runs are sent as seed/day + swipes; the server function replays them with the game's own engine
-  (`src/engine/verify.ts`, copied into the function at deploy) and stores the real score. Daily: first finished try
-  only, day must be open in some time zone. Public: nickname + scores only. Runs queue offline (localStorage).
-  "Save my account" (Google / email) is the next step and needs Loai's setup in Supabase.
-  Boards are read with the SQL function daily_leaderboard(board, p_day) (the old leaderboard() is left unused).
-  Loai's Supabase project: ref zybndkyumrxhpyxwlrvo (org "Chain Grid", eu-west-1), named in `online.config.json`
-  (URL + publishable key, both public by design). Claude manages it through the Supabase connector (apply_migration,
-  deploy_edge_function "game" with verify_jwt false and files index.ts + engine/*.ts). The GitHub "server" job is a
-  second route that runs only if a SUPABASE_ACCESS_TOKEN secret exists. The workspace can't reach supabase.co:
-  test online features in a browser.
-- Next after online: extras like undo, studied first with bots. Loai dropped levels/Journey, hearts and chests for now.
-- Keep it simple: Loai found trophies/double streaks confusing. Add new UI only when it earns its space.
-- Not original as a mechanic (2048-style swipe-merge, Threes; merge games everywhere). Our edge is the chain twist,
-  the Daily + share, fairness, feel, and a distinctive theme (still to do). Never copy another game's look.
+A quick (3–6 minute), fair, ad-supported merge puzzle for university students and office workers.
+**Swipe & Chain** (`src/engine/swipe.ts`): 4×4 board. Every swipe slides all tiles as far as they go; two equal numbers
+that meet merge into the next number. Chain (our twist): a tile that just merged and touches equal numbers takes them in
+too, link after link; points `v²·5·link`. Game over when no swipe moves anything.
+- **Free game** (rules chosen Dec 25 with the balance lab; `SWIPE_RULES`): waves of 43 swipes: Calm 14 → Build-up 8 (a
+  beat starts, 2.6 → 1.6 s) → RUSH 16 (beat 1.1 s, 10% faster each wave, min 0.3 s; points ×2; an extra tile every 4th
+  swipe) → Breather 5 (level up). Miss the beat and the next tile drops in at the top row, nearest the middle (`drop`,
+  `dropSpot`), at most one per swipe; if the board is full, the game is lost. Levels never stop: new tiles step up by
+  one at each breather; tiles below the lowest value in force are STONES, and only a CHAIN right beside one breaks it.
+- **Daily** (`src/engine/swipe-daily.ts`, `DAILY_RULES`; new rules Dec 25): the same tiles for everyone, one try, no clock.
+  Play until stuck; extra tiles drop in on a fixed schedule (from swipe 31 every 5th, then every 3rd, 2nd, and from 121
+  every swipe). Fixed star lines 10,000 / 18,000 / 28,000. A run left unfinished counts as it stands when the day ends.
+- **Fair dealer:** one bag for both games, always six 1s, four 2s, two 3s (shifted by the level), seeded RNG only. The next
+  tile is shown (and the extra one, when it comes on the coming swipe); it enters on the edge you swiped away from, at
+  the empty square nearest that edge's middle; small copies around the board show where.
+- **Look (Dec 25, Loai: "make it look less like an AI"): a patterned cement-tile floor**, as in old Beirut houses. Every
+  number has its own pattern, drawn in code (`src/ui/tiles.ts`). The wall (page colour) follows the pressure:
+  `body[data-wall]` calm / build / rush / breather, and d1–d3 in the Daily. Type: Lalezar (numbers, headings) and Readex
+  Pro (text), both with Arabic for a later Arabic version, self-hosted. Flat paint, ink and mortar around the tiles: no
+  gradients, glows, pills, emojis, dots between words or all-caps labels. The home picture is the player's own floor:
+  every number they have made is a laid tile.
+- **Rewards = tile sets** (`TILE_SETS` in `src/engine/progress.ts`): colours only, earned by record tiles (9, 13, 18) and
+  days in a row (3, 7, 30), shown in advance, never random, never sold, never taken back. Plus a crown beside last week's
+  top three. Loai finds trophies and double streaks confusing: keep it at this.
+- **Accounts** (`src/online.ts`): play without one; pick a name = guest (anonymous Supabase user); add a password = the
+  account opens anywhere. No email is asked for (Supabase's built-in mail only reaches the project team), so a lost
+  password can't be reset. Behind the scenes the login email is `<user id>@players.invalid`. "Continue with Google" shows
+  up by itself once Google is switched on in Supabase (needs Loai; the code path is untested until then). Names are
+  unique (case, spaces, _ and - don't count). Progress is joined across devices with `mergeProgress`.
+- **Leaderboard = the Daily only** (Loai, Dec 17): Today, This week (Mon–Sun), All time; SQL function `daily_board`.
+  Free game: personal best only. Scores come from the server replaying every swipe. `profiles.hidden` keeps test players
+  off the boards.
+- **Statistics:** each finished game sends anonymous numbers (table `game_stats`: mode, rules version, score, swipes, top
+  tile, drops, seconds, how many games that device has finished, days since its first). No ids. Stated in privacy.html.
+- Money later: rewarded ads (player's choice), then capped interstitials and "remove ads". After the Oct 2026 Block Blast
+  teardown (pieces rigged around ad value), honesty is our selling point.
+- Not original as a mechanic (2048-style merge, Threes). Our edge: the chain twist, the Daily, fairness, the floor look.
+  Never copy another game's look.
 
 ## Non-negotiable principles
 1. **The dealer is fair.** Tiles come only from the published bag + the seeded RNG, and enter only by the published
@@ -88,37 +70,41 @@ the same day and lives only in git history before commit "Remove the classic tap
 
 ## Architecture
 ```
-src/engine/   pure game logic: rng.ts (seeded mulberry32), swipe.ts (rules, chains, bag, entry rule),
-              swipe-daily.ts (date seed, 40 swipes, bot star lines, stars, streak, share text),
-              verify.ts (strict replay of a run for the server, day/week rules, nickname rules)
-src/ui/       browser-only helpers: effects (sound, particles, haptics), tiles (colours), icons, analytics,
-              ads (AdProvider, for later), music (kept for a later sound pass)
-src/main.ts   screens, animations, input (swipe / arrows / WASD), saved runs (localStorage cg-swipe-*)
-src/online.ts guest sign-in, nickname, sending runs (queued), leaderboards; loads @supabase/supabase-js lazily
-supabase/     migrations/*.sql (tables, RLS, leaderboard()), functions/game (server function), config.toml
-              Deployed by the "server" job in .github/workflows/deploy.yml with the SUPABASE_ACCESS_TOKEN secret
-              (Loai's; never in chat or the repo). scripts/sync-server-engine.mjs copies the engine into functions/game/engine (committed; a test checks it matches).
-src/styles.css
-scripts/      swipe-sim.ts (bots play many games per rule set), balance/ (C balance lab, see above)
-tests/        Vitest unit tests for the engine
-tools/        dashboard/build-data.ts (data for Loai's dashboard artifact)
-index.html    the game · swipe.html forwards old prototype links to ./
+src/engine/   pure rules, shared with the server: rng, swipe (rules, chains, bag, waves, extras), swipe-daily (seed, stars,
+              streak, share text), progress (records, days, tile sets, joining devices), verify (replaying a run),
+              accounts (names, passwords)
+src/          main.ts (start-up) · game.ts (board, beat, input) · home.ts · panels.ts (everything in the sheet) ·
+              store.ts (localStorage: cg-progress, cg-swipe-free, cg-settings, cg-account ...) · online.ts
+src/ui/       tiles (patterns), sheet (<dialog>), effects (sounds, chips), music (adaptive, maqsum drum), icons
+supabase/     migrations/*.sql (each safe to run twice) · functions/game: core.ts (what it does) + index.ts (connects it
+              to Supabase) + engine/ (copied by scripts/sync-server-engine.mjs; a test checks it matches)
+scripts/      balance/ (the lab) · live-check.mjs + daily-run.ts (after every release) · sync-server-engine.mjs
+tests/        Vitest; server.test.ts runs core.ts and the real migrations on a local Postgres (PGlite, tools/dev-db.ts)
+tools/        dev-server.ts (stand-in for Supabase, port 5400) · look/ (icon and share picture) · dashboard/
+index.html · privacy.html · swipe.html (forwards old links) · public/sw.js (offline play)
 ```
-- Analytics go through `track()` (`src/ui/analytics.ts`), console only in dev. Wire to a real service before launch.
+- **Balance lab** (`scripts/balance/`, C): engine.h must match the real engine: `npx vite-node scripts/balance/gen-check.ts
+  3000`, build and run check.c, 0 mismatches. lab.c (four player types with think time), daily.c (does the Daily reward
+  skill?), mash.c (does blind mashing pay? must stay well under a casual player), search.py, final.sh. Use it before
+  changing waves, beat, levels, bag, drops or extras. Bump FREE_RULES_VERSION / DAILY_VERSION when rules change.
+- **Supabase** project zybndkyumrxhpyxwlrvo (org "Chain Grid", eu-west-1), public URL and key in online.config.json. Claude
+  deploys through the Supabase connector: apply_migration; deploy_edge_function "game", verify_jwt false, with index.ts,
+  core.ts, accounts.ts and rng.ts as text and the other engine files by sha256 reference. Deploy the function whenever
+  src/engine changes. The workspace can't reach supabase.co: test locally with tools/dev-server.ts; the "live" job in
+  GitHub Actions checks the real thing after each release with a throwaway player.
 
 ## Commands
 - `npm run dev` local dev server · `npm run check` type-check + tests · `npm run build` production build
-- `npm run sim` balance simulator: bots play many games; use it before changing the bag, board size, chains or scoring
+- `npx vite-node tools/dev-server.ts` local stand-in for Supabase
 - `npm run dashboard` rebuilds the dashboard data files (then upload them to the dashboard artifact)
-- Deploy: push to `main` → GitHub Actions runs checks, builds and publishes to GitHub Pages:
-  https://loaidarsa.github.io/chain-grid/
+- Deploy: push to `main` → GitHub Actions runs checks, publishes https://loaidarsa.github.io/chain-grid/, then "live" checks it
 
 ## How Claude works on this repo
 1. Read `ROADMAP.md` to see the current milestone; pick the next unchecked item.
 2. Engine change → write/adjust tests first, then code. `npm run check` must pass before every commit.
 3. UI change → run the build and look at it (Playwright screenshot at 1280px and 390px, or Chrome).
 4. Small, descriptive commits straight to `main` (solo project). Never commit secrets.
-5. After deploy, open the live link in Chrome and play a round to verify.
+5. After deploy, check that the "live" job is green; if a browser is available, also play a round on the live link.
 6. Record product/tech decisions in `DECISIONS.md`; tick items and add new ones in `ROADMAP.md`.
 7. Tell Loai what changed in 2–3 plain sentences plus the live link.
 

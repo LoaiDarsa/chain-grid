@@ -5,3 +5,4 @@ dist/
 .env*
 tools/control-panel/index.html
 tools/dashboard/out/
+__pycache__/

@@ -18,7 +18,8 @@ typedef struct {
   int chains;
   int levelEvery;      /* 0 = no levels */
   int levelMax;
-  int smash;           /* stones break next to merges */
+  int smash;           /* stones break next to merges: 1 = any merge, 2 = only merges in a chain */
+  int rushExtra;       /* free game: one extra tile after every k-th rush swipe (0 = none) */
   int waves;           /* 0 = no waves */
   int wlen, wbuild, wrush, wbreather;
   double rushPoints;
@@ -152,6 +153,7 @@ static inline int anyMove(const int8_t *c) {
 
 typedef struct { int64_t points; int merges; int chainWaves; int longest; int stonesBroken; int levelUp; } Info;
 
+static int dropS(S *s, const Rules *r);
 /* returns 0 if nothing moves; writes the new state into o (o may not alias s) */
 static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   if (s->over || !canSwipeCells(s->c, d)) return 0;
@@ -215,7 +217,7 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   int broken = 0;
   if (r->smash) {
     int floorV = 1 + levelAt(r, s->moves);
-    for (int h = 0; h < nh; h++) {
+    for (int h = r->smash == 2 ? nmerges : 0; h < nh; h++) {
       int at = hits[h];
       for (int q = 0; q < NBN[at]; q++) {
         int j = NB[at][q];
@@ -240,6 +242,7 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   o->score = s->score + points;
   o->moves = swipeNo;
   o->over = !anyMove(cells);
+  if (r->rushExtra && !o->over && phaseAt(r, swipeNo, 0) == 2 && ((swipeNo - 1) % r->wlen - r->wrush + 1) % r->rushExtra == 0) dropS(o, r);
   if (inf) { inf->points = points; inf->merges = nmerges; inf->chainWaves = waves; inf->longest = longest; inf->stonesBroken = broken; inf->levelUp = levelUp; }
   return 1;
 }
@@ -262,7 +265,7 @@ static int dropS(S *s, const Rules *r) {
   return 1;
 }
 
-/* The free game's rules until Dec 20 (the study's baseline). */
+/* The free game's rules from Dec 18 to 20 (the first study's baseline). */
 static Rules liveRules(void) {
   Rules r;
   memset(&r, 0, sizeof r);
@@ -274,13 +277,12 @@ static Rules liveRules(void) {
   r.levelAtBreather = 1;
   return r;
 }
-/* The free game since the Dec 20 balance study (src/engine/swipe.ts SWIPE_RULES). Play it with maxDrops=1. */
+/* The free game since the Dec 25 study (src/engine/swipe.ts SWIPE_RULES). Play it with maxDrops=1. */
 static Rules newRules(void) {
   Rules r = liveRules();
-  r.bag[0] = 5; r.bag[1] = 4; r.bag[2] = 3;
-  r.levelEvery = 47; r.levelMax = 1000;
-  r.wlen = 47; r.wbuild = 12; r.wrush = 22; r.wbreather = 42;
-  r.rushBeat = 900; r.faster = 0.9; r.fastest = 300;
+  r.levelEvery = 43; r.levelMax = 1000; r.smash = 2;
+  r.wlen = 43; r.wbuild = 14; r.wrush = 22; r.wbreather = 38; r.rushExtra = 4;
+  r.buildFrom = 2600; r.buildTo = 1600; r.rushBeat = 1100; r.faster = 0.9; r.fastest = 300;
   return r;
 }
 #endif

@@ -2,7 +2,7 @@
 // rules. Deno needs file extensions on imports, so "./swipe" becomes "./swipe.ts". Run before deploying the function.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const FILES = ["rng.ts", "swipe.ts", "swipe-daily.ts", "verify.ts"];
+const FILES = ["rng.ts", "swipe.ts", "swipe-daily.ts", "verify.ts", "progress.ts", "accounts.ts"];
 const out = new URL("../supabase/functions/game/engine/", import.meta.url);
 mkdirSync(out, { recursive: true });
 for (const f of FILES) {
