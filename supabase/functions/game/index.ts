@@ -25,15 +25,16 @@ function serverKey(): string {
 }
 
 const MAX_BODY = 200_000; // the biggest honest message (years of progress) is about half of this
-/** Reads the message, but never more than MAX_BODY of it, whatever length it claims to have. Null if it is no good. */
+/** Reads the message, but keeps no more than MAX_BODY of it, whatever length it claims to have. Null if it is no good.
+ *  What is too much is read and thrown away: stopping halfway leaves the function hanging for minutes (seen Dec 26). */
 async function readBody(req: Request): Promise<Record<string, unknown> | "too big" | null> {
   const parts: Uint8Array[] = [];
   let size = 0;
   for await (const p of req.body ?? []) {
     size += p.length;
-    if (size > MAX_BODY) return "too big";
-    parts.push(p);
+    if (size <= MAX_BODY) parts.push(p);
   }
+  if (size > MAX_BODY) return "too big";
   try {
     const body = JSON.parse(await new Blob(parts as BlobPart[]).text());
     return body && typeof body === "object" && !Array.isArray(body) ? body : null;

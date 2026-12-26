@@ -85,8 +85,9 @@ try {
       step(`${who} can't call ${f}`, Boolean(r.error), JSON.stringify(r.data));
     }
   }
+  const began = Date.now();
   const big = await fetch(`${url}/functions/v1/game`, { method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: JSON.stringify({ action: "stats", x: "x".repeat(300_000) }) });
-  step("a huge message is refused", big.status === 413, big.status);
+  step("a huge message is refused, quickly", big.status === 413 && Date.now() - began < 15_000, `${big.status} after ${Date.now() - began} ms`);
   const odd = await fetch(`${url}/functions/v1/game`, { method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: "null" });
   step("a broken message is refused politely", odd.status === 400, odd.status);
   const claim = await stranger.auth.signUp({ email: `${randomBytes(8).toString("hex")}@players.invalid`, password: second });
