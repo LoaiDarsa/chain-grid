@@ -28,6 +28,12 @@ typedef struct {
   int wlen, wbuild, wrush, wbreather;
   double rushPoints;
   double buildFrom, buildTo, rushBeat, faster, fastest;
+  int growCalm, growRush, growWaves; /* each wave's calm and rush are this many swipes longer than the last, for the first growWaves waves */
+  /* gifts (Dec 26), earned by long chains, never by dice */
+  int giftChain;       /* a chain this long in a rush earns the normal gift, once per rush (0 = none) */
+  int giftKind;        /* what it does: 1 = breaks every rock, 2 = takes away one tile, 3 = takes away the smallest number, 4 = 1, or 3 if there are no rocks */
+  int bombChain;       /* a chain this long earns the bomb, once per game (0 = none) */
+  int bombKind;        /* 1 = clears the board (the next tile drops in), 2 = all but the biggest tile */
   int levelAtBreather; /* 1 = level goes up at the first breather swipe (the live rule) */
 } Rules;
 
@@ -43,6 +49,8 @@ typedef struct {
   int moves;
   int top;
   int over;
+  int8_t gift, giftGot, bomb, bombGot; /* held now; earned in this rush / this game */
+  int16_t giftUsed, bombUsed, giftEarned;
 } S;
 
 static inline double rnd(uint32_t *st) {
@@ -53,7 +61,18 @@ static inline double rnd(uint32_t *st) {
   return (double)(t ^ (t >> 14)) / 4294967296.0;
 }
 
+/* growing waves: a table of every swipe's wave, phase and place inside the phase */
+#define MAXSW 9000
+static int16_t WV[MAXSW]; static int8_t PH[MAXSW]; static int16_t PO[MAXSW];
+static void prep(const Rules *r) {
+  int n = 1;
+  for (int w = 0; n < MAXSW; w++) {
+    int g = w < r->growWaves ? w : r->growWaves, len[4] = {r->wbuild + g * r->growCalm, r->wrush - r->wbuild, r->wbreather - r->wrush + g * r->growRush, r->wlen - r->wbreather};
+    for (int ph = 0; ph < 4; ph++) for (int k = 0; k < len[ph] && n < MAXSW; k++, n++) { WV[n] = (int16_t)w; PH[n] = (int8_t)ph; PO[n] = (int16_t)k; }
+  }
+}
 static inline int levelAt(const Rules *r, int swipeNo) {
+  if (r->growWaves) { if (swipeNo < 1) return 0; int v = WV[swipeNo] + (PH[swipeNo] == 3); return v > r->levelMax ? r->levelMax : v; }
   if (!r->levelEvery) return 0;
   int offset = (r->waves && r->levelAtBreather) ? r->wlen - r->wbreather - 1 : 0;
   int v = (swipeNo + offset) / r->levelEvery; /* swipeNo+offset >= 0 */
@@ -65,6 +84,7 @@ static inline int levelAt(const Rules *r, int swipeNo) {
 /* phase: 0 calm, 1 build, 2 rush, 3 breather */
 static inline int phaseAt(const Rules *r, int swipeNo, int *wave) {
   if (!r->waves) { if (wave) *wave = 0; return 0; }
+  if (r->growWaves) { if (wave) *wave = WV[swipeNo]; return PH[swipeNo]; }
   int pos = (swipeNo - 1) % r->wlen;
   if (wave) *wave = (swipeNo - 1) / r->wlen;
   if (pos < r->wbuild) return 0;
@@ -79,7 +99,7 @@ static inline double beatAt(const Rules *r, int swipeNo) {
   int ph = phaseAt(r, swipeNo, &wave);
   if (ph == 1) {
     int den = r->wrush - r->wbuild - 1; if (den < 1) den = 1;
-    double t = (double)(((swipeNo - 1) % r->wlen) - r->wbuild) / den;
+    double t = (double)(r->growWaves ? PO[swipeNo] : ((swipeNo - 1) % r->wlen) - r->wbuild) / den;
     return round(r->buildFrom + (r->buildTo - r->buildFrom) * t);
   }
   if (ph == 2) {
@@ -104,7 +124,9 @@ static inline void deal(S *s, const Rules *r, int step) {
   s->next = s->deck[s->di++];
 }
 
+static Rules PREP; /* the rules the wave table was made for */
 static void newGame(S *s, const Rules *r, uint32_t seed) {
+  if (r->growWaves && memcmp(&PREP, r, sizeof PREP)) { memcpy(&PREP, r, sizeof PREP); prep(r); }
   memset(s, 0, sizeof *s);
   s->rng = seed;
   static const int spots[6] = {N + 1, N * (N - 2) + N - 2, N - 1, N * (N - 1), 2 * N + 1, NN - 1};
@@ -161,6 +183,39 @@ static inline int anyMove(const int8_t *c) {
 typedef struct { int64_t points; int merges; int chainWaves; int longest; int stonesBroken; int levelUp; } Info;
 
 static int dropS(S *s, const Rules *r);
+static inline int dropSpot(const int8_t *c);
+static int useGift(S *s, const Rules *r) {
+  int floorV = 1 + levelAt(r, s->moves), gone = 0, low = 99, kind = r->giftKind;
+  if (!s->gift) return 0;
+  for (int i = 0; i < NN; i++) if (s->c[i] && s->c[i] < low) low = s->c[i];
+  if (kind == 4) kind = low < floorV ? 1 : 3;
+  if (kind == 1) { for (int i = 0; i < NN; i++) if (s->c[i] && s->c[i] < floorV) { s->c[i] = 0; gone++; } }
+  if (kind == 3) { for (int i = 0; i < NN; i++) if (s->c[i] == low && low < s->top) { s->c[i] = 0; gone++; } }
+  if (kind == 2) { /* the tile whose removal opens the most merges, the smallest if equal */
+    int best = -1; double bv = -1e9;
+    for (int i = 0; i < NN; i++) if (s->c[i]) {
+      int t = s->c[i], pr2 = 0; s->c[i] = 0;
+      for (int d = 0; d < 4; d++) for (int a = 0; a < N; a++) { int prev = 0; for (int b = 0; b < N; b++) { int x = s->c[LINES[d][a][b]]; if (!x) continue; if (x == prev && x >= floorV) pr2++; prev = x; } }
+      double v = pr2 * 10 - t; s->c[i] = (int8_t)t; if (v > bv) { bv = v; best = i; }
+    }
+    if (best >= 0) { s->c[best] = 0; gone = 1; }
+  }
+  if (gone) { s->gift = 0; s->giftUsed++; }
+  return gone;
+}
+static int useBomb(S *s, const Rules *r) {
+  if (!s->bomb) return 0;
+  int bi = 0; for (int i = 0; i < NN; i++) if (s->c[i] > s->c[bi]) bi = i;
+  int keep = s->c[bi]; memset(s->c, 0, NN); if (r->bombKind == 2) s->c[bi] = (int8_t)keep;
+  s->bomb = 0; s->bombUsed++;
+  if (r->bombKind == 1) { s->over = 0; dropS(s, r); }
+  return 1;
+}
+/* about to lose: the game waits for the player to use a gift in hand (here: the hammer first, if there are rocks) */
+static void saveS(S *s, const Rules *r) {
+  if (useGift(s, r) && anyMove(s->c)) { s->over = 0; return; }
+  if (useBomb(s, r)) s->over = 0;
+}
 /* returns 0 if nothing moves; writes the new state into o (o may not alias s) */
 static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   if (s->over || !canSwipeCells(s->c, d)) return 0;
@@ -259,8 +314,12 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   o->top = top;
   o->score = s->score + points;
   o->moves = swipeNo;
+  if (r->bombChain && longest >= r->bombChain && !s->bombGot) o->bomb = o->bombGot = 1;
+  else if (r->giftChain && longest >= r->giftChain && !s->giftGot && phaseAt(r, swipeNo, 0) == 2) { o->gift = o->giftGot = 1; o->giftEarned++; }
+  if (phaseAt(r, swipeNo, 0) == 3) o->giftGot = 0;
   o->over = !anyMove(cells);
-  if (r->rushExtra && !o->over && phaseAt(r, swipeNo, 0) == 2 && ((swipeNo - 1) % r->wlen - r->wrush + 1) % r->rushExtra == 0) dropS(o, r);
+  if (r->rushExtra && dropSpot(cells) >= 0 && phaseAt(r, swipeNo, 0) == 2 && ((r->growWaves ? PO[swipeNo] : (swipeNo - 1) % r->wlen - r->wrush) + 1) % r->rushExtra == 0) dropS(o, r);
+  if (o->over && (o->gift || o->bomb)) saveS(o, r);
   if (inf) { inf->points = points; inf->merges = nmerges; inf->chainWaves = waves; inf->longest = longest; inf->stonesBroken = broken; inf->levelUp = levelUp; }
   return 1;
 }
@@ -275,12 +334,14 @@ static inline int dropSpot(const int8_t *c) {
 static int dropS(S *s, const Rules *r) {
   if (s->over) return 0;
   int at = dropSpot(s->c);
+  if (at < 0 && (s->gift || s->bomb)) { saveS(s, r); at = dropSpot(s->c); }
   if (at < 0) return 0;
   s->c[at] = (int8_t)s->next;
   if (s->next > s->top) s->top = s->next;
   deal(s, r, levelAt(r, s->moves + 1));
   s->over = !anyMove(s->c);
-  return 1;
+  if (s->over && (s->gift || s->bomb)) saveS(s, r);
+  return !s->over;
 }
 
 /* The free game's rules from Dec 18 to 20 (the first study's baseline). */
@@ -295,12 +356,13 @@ static Rules liveRules(void) {
   r.levelAtBreather = 1;
   return r;
 }
-/* The free game since the Dec 25 study, with the rocks of Dec 26 (src/engine/swipe.ts SWIPE_RULES). Play it with maxDrops=1. */
+/* The free game since Dec 26: rocks, growing waves, gifts (src/engine/swipe.ts SWIPE_RULES). Play it with maxDrops=1. */
 static Rules newRules(void) {
   Rules r = liveRules();
   r.levelEvery = 43; r.levelMax = 1000; r.smash = 5; r.rockCap = 3;
-  r.wlen = 43; r.wbuild = 14; r.wrush = 22; r.wbreather = 38; r.rushExtra = 4;
-  r.buildFrom = 2600; r.buildTo = 1600; r.rushBeat = 1100; r.faster = 0.9; r.fastest = 300;
+  r.wlen = 43; r.wbuild = 14; r.wrush = 22; r.wbreather = 38; r.rushExtra = 5;
+  r.growCalm = 3; r.growRush = 2; r.growWaves = 4; r.giftChain = 4; r.giftKind = 1; r.bombChain = 5; r.bombKind = 2;
+  r.buildFrom = 2600; r.buildTo = 1600; r.rushBeat = 1100; r.faster = 0.88; r.fastest = 300;
   return r;
 }
 #endif

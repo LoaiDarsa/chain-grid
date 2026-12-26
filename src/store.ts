@@ -1,8 +1,8 @@
 /** Everything the game remembers on this device (localStorage): progress, the free game in play, settings. */
-import type { Dir } from "./engine/swipe";
+import type { Dir, Gift } from "./engine/swipe";
 import { cleanProgress, emptyProgress, openSets, type DayRecord, type Progress } from "./engine/progress";
 import { dailyNumber, DAILY_VERSION } from "./engine/swipe-daily";
-import { decodeSwipes, encodeSwipes, type Action } from "./engine/verify";
+import { decodeSwipes, encodeSwipes } from "./engine/verify";
 
 export function read<T>(key: string): T | null {
   try {
@@ -76,8 +76,8 @@ export function closeOldDays() {
 // ---- the free game in play ----
 export interface FreeRun {
   seed: number;
-  /** What happened, in order: swipes, and "x" for a tile that dropped on the beat. */
-  dirs: Action[];
+  /** What happened, in order: swipes, "x" for a tile that dropped on the beat, and gifts that were used. */
+  dirs: (Dir | "x" | Gift)[];
   /** The rules it was started under (FREE_RULES_VERSION). */
   v: number;
   /** Seconds played. */

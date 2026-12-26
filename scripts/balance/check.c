@@ -8,7 +8,7 @@ static Rules ruleset(int k) {
   /* 1 = the Daily: plain rules plus the extra tiles (applied below) */
   if (k == 1) { memset(&r, 0, sizeof r); r.bag[0] = 6; r.bag[1] = 4; r.bag[2] = 2; r.nbag = 3; r.start = 3; r.chains = 1; }
   if (k == 2) {
-    r = liveRules(); r.smash = 5; r.rockCap = 2;
+    r = liveRules(); r.smash = 5; r.rockCap = 2; r.giftChain = 2; r.giftKind = 1; r.bombChain = 3; r.bombKind = 2;
     r.bag[0] = 5; r.bag[1] = 4; r.bag[2] = 2; r.bag[3] = 1; r.nbag = 4;
     r.levelEvery = 40; r.levelMax = 3;
     r.wlen = 40; r.wbuild = 10; r.wrush = 22; r.wbreather = 36; r.rushPoints = 3;
@@ -43,6 +43,8 @@ int main(void) {
     int a, mv, ov; long long sc; char cs[128], nx[8];
     sscanf(line, "%d %lld %d %d %127s %7s", &a, &sc, &mv, &ov, cs, nx);
     if (a == 4) dropS(&s, &r);
+    else if (a == 5) useGift(&s, &r);
+    else if (a == 6) useBomb(&s, &r);
     else { if (!swipeS(&s, &r, a, &o, 0)) { if (bad++ < 5) printf("no move game %ld\n", games); continue; } s = o; if (rules == 1 && !s.over && dailyExtra(s.moves)) dropS(&s, &r); }
     snprintf(want, sizeof want, "%s %s", cs, nx);
     cellsStr(&s, got);

@@ -74,7 +74,8 @@ function play(bot: Bot, seed: number, rules = SWIPE_RULES, limit = 1500) {
 const GAMES = 1000;
 execSync("gcc -O3 -march=native -o /tmp/cg-lab scripts/balance/lab.c -lm");
 const w = SWIPE_RULES.waves!;
-const rules = `wlen=${w.length} wbuild=${w.build} wrush=${w.rush} wbreather=${w.breather} buildFrom=${w.buildFrom} buildTo=${w.buildTo} rushBeat=${w.rushBeat} faster=${w.faster} fastest=${w.fastest} levelMax=${SWIPE_RULES.levelMax} bag=${SWIPE_RULES.bag.join(",")} smash=5 rockCap=${SWIPE_RULES.rocks!.max} rushExtra=${w.extraEvery} maxDrops=1`;
+const g = SWIPE_RULES.gifts!;
+const rules = `len=${w.calm},${w.build},${w.rush},${w.breather} grow=${w.grow!.calm},${w.grow!.rush},${w.grow!.waves} giftChain=${g.hammer} giftKind=1 bombChain=${g.bomb} bombKind=2 tap=3 buildFrom=${w.buildFrom} buildTo=${w.buildTo} rushBeat=${w.rushBeat} faster=${w.faster} fastest=${w.fastest} levelMax=1000 bag=${SWIPE_RULES.bag.join(",")} smash=5 rockCap=${SWIPE_RULES.rocks!.max} rushExtra=${w.extraEvery} maxDrops=1`;
 const lab = execSync(`/tmp/cg-lab games=${GAMES} csv=1 ${rules}`, { encoding: "utf8" }).trim().split("\n").map((l) => l.split(","));
 const share = (bot: Bot) => {
   const g = Array.from({ length: 100 }, (_, i) => play(bot, 1000 + i, SWIPE_RULES, 150)), n = g.reduce((a, x) => a + x.swipes, 0);

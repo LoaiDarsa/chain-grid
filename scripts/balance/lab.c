@@ -26,6 +26,8 @@ static Player PLAYERS[5] = {
   {"spammer", 2, 0, 1.2, 0.8, 1.2, 5.0, 1.0, 0.3, 400, 0.5, 0.02, 0.95, 0.38, 0.30},
 };
 
+static int TAP = 0;     /* gift: tapped as soon as this many rocks lie on the board (0 = only when it goes off by itself) */
+static double HUNT = 0; /* how much a player wants long chains for the gifts (0 = doesn't aim for them) */
 static double QUAL = 1.0; /* choice-noise multiplier for every player (model check) */
 /* player randomness, separate from the game's dealer */
 static uint64_t prs = 88172645463325252ull;
@@ -84,7 +86,9 @@ static double moveValue(const S *s, const Rules *r, const Player *p, int d) {
   if (!swipeS(s, r, d, &a, &ia)) return -1e18;
   double ptsA = ia.points;
   if (r->waves && phaseAt(r, s->moves + 1, 0) == 2) ptsA /= r->rushPoints;
-  if (p->depth == 1 || a.over) return leaf(&a, r, p, ptsA);
+  double hunt = 0;
+  if (HUNT > 0) hunt = HUNT * ((a.gift > s->gift) + 3 * (a.bomb > s->bomb));
+  if (p->depth == 1 || a.over) return leaf(&a, r, p, ptsA) + hunt;
   int floorV = 1 + levelAt(r, a.moves + 1);
   double total = 0, wsum = 0;
   for (int k = 0; k < (p->expect ? r->nbag : 1); k++) {
@@ -94,13 +98,13 @@ static double moveValue(const S *s, const Rules *r, const Player *p, int d) {
     double best = -1e18;
     for (int d2 = 0; d2 < 4; d2++) {
       if (!swipeS(&peek, r, d2, &b, &ib)) continue;
-      double v = leaf(&b, r, p, ib.points * 0.5);
+      double v = leaf(&b, r, p, ib.points * 0.5) + (HUNT > 0 ? 0.7 * HUNT * ((b.gift > a.gift) + 3 * (b.bomb > a.bomb)) : 0);
       if (v > best) best = v;
     }
     if (best < -1e17) best = -p->overPen;
     total += w * best; wsum += w;
   }
-  return 0.3 * ptsA / (5.0 * (floorV + 1) * (floorV + 1)) * p->wPts + total / wsum;
+  return hunt + 0.3 * ptsA / (5.0 * (floorV + 1) * (floorV + 1)) * p->wPts + total / wsum;
 }
 
 static int choose(const S *s, const Rules *r, const Player *p, double pressure) {
@@ -120,6 +124,9 @@ static int choose(const S *s, const Rules *r, const Player *p, double pressure) 
 typedef struct {
   int swipes, top, wave, phase, drops, rushBeats, rushDrops, buildDrops, buildBeats, level;
   double secs; int64_t score; int longestChain;
+  double phs[4]; int phn[4], waves[4]; /* waves: how many of each phase were started */ /* seconds and swipes spent in each phase */
+  int gifts, giftUsed, bomb, bombUsed;
+  int rushes, rushChain[12], rushLinks[40]; /* rushes played to the end; how many had a chain of k or longer; k or more chain links in all */
 } Result;
 
 static double SPEED = 1.0;
@@ -132,9 +139,11 @@ static Result play(const Rules *r, const Player *p, uint32_t seed) {
   Result res; memset(&res, 0, sizeof res);
   double form = exp(0.10 * gauss()); /* how sharp the player is today */
   double Tn = p->Tn * SPEED * form, Tmin = p->Tmin * SPEED * form;
+  int curLong = 1, curLinks = 0;
   const double head = 0.12; /* thinking already started while the last swipe animated */
   while (!s.over && s.moves < 6000) {
     int swipeNo = s.moves + 1;
+    const int phNow = phaseAt(r, swipeNo, 0); const double secs0 = res.secs;
     double beat = beatAt(r, swipeNo);
     double m = Tn, pressure = 1;
     if (beat > 0) {
@@ -162,6 +171,10 @@ static Result play(const Rules *r, const Player *p, uint32_t seed) {
       }
       if (s.over) break;
     }
+    if (TAP && s.gift) {
+      int rocks = 0, fl = 1 + levelAt(r, s.moves); for (int i = 0; i < NN; i++) rocks += s.c[i] && s.c[i] < fl;
+      if (rocks >= TAP && useGift(&s, r)) { res.secs += 0.5; if (!anyMove(s.c)) { dropS(&s, r); if (s.over) break; } }
+    }
     int d;
     if (spam) { static const int pref[4] = {DOWN, LEFT, RIGHT, UP}; d = -1; for (int k = 0; k < 4; k++) if (canSwipeCells(s.c, pref[k])) { d = pref[k]; break; } }
     else d = choose(&s, r, p, pressure);
@@ -171,7 +184,19 @@ static Result play(const Rules *r, const Player *p, uint32_t seed) {
     s = o;
     res.secs += 0.22 + 0.12 * inf.chainWaves + (inf.levelUp ? 0.5 : 0);
     if (inf.longest > res.longestChain) res.longestChain = inf.longest;
+    res.phs[phNow] += res.secs - secs0; res.phn[phNow]++; if (swipeNo == 1 || phaseAt(r, swipeNo - 1, 0) != phNow) res.waves[phNow]++;
+    if (phNow == 2) {
+      if (inf.longest > curLong) curLong = inf.longest;
+      curLinks += inf.chainWaves;
+      if (phaseAt(r, swipeNo + 1, 0) != 2) {
+        res.rushes++;
+        for (int k = 2; k < 12; k++) if (curLong >= k) res.rushChain[k]++;
+        for (int k = 1; k < 40; k++) if (curLinks >= k) res.rushLinks[k]++;
+        curLong = 1; curLinks = 0;
+      }
+    }
   }
+  res.gifts = s.giftEarned; res.giftUsed = s.giftUsed; res.bomb = s.bombGot; res.bombUsed = s.bombUsed;
   res.swipes = s.moves; res.top = s.top; res.score = s.score;
   int wave = 0;
   res.phase = phaseAt(r, s.moves < 1 ? 1 : s.moves, &wave);
@@ -208,6 +233,15 @@ static int parseRule(Rules *r, const char *kv) {
   else if (!strcmp(k, "rockCap")) r->rockCap = (int)x;
   else if (!strcmp(k, "rockMerge")) r->rockMerge = (int)x;
   else if (!strcmp(k, "rushExtra")) r->rushExtra = (int)x;
+  else if (!strcmp(k, "grow")) sscanf(v, "%d,%d,%d", &r->growCalm, &r->growRush, &r->growWaves);
+  else if (!strcmp(k, "giftChain")) r->giftChain = (int)x;
+  else if (!strcmp(k, "giftKind")) r->giftKind = (int)x;
+  else if (!strcmp(k, "bombChain")) r->bombChain = (int)x;
+  else if (!strcmp(k, "bombKind")) r->bombKind = (int)x;
+  else if (!strcmp(k, "len")) { /* calm,build-up,rush,breather in swipes */
+    int a = 14, b = 8, c = 16, d = 5; sscanf(v, "%d,%d,%d,%d", &a, &b, &c, &d);
+    r->wbuild = a; r->wrush = a + b; r->wbreather = a + b + c; r->wlen = r->levelEvery = a + b + c + d;
+  }
   else if (!strcmp(k, "start")) r->start = (int)x;
   else return 0;
   return 1;
@@ -224,6 +258,8 @@ int main(int argc, char **argv) {
     else if (!strncmp(argv[i], "seed=", 5)) seed0 = (uint32_t)atol(argv[i] + 5);
     else if (!strncmp(argv[i], "csv=", 4)) csv = atoi(argv[i] + 4);
     else if (!strncmp(argv[i], "only=", 5)) only = atoi(argv[i] + 5);
+    else if (!strncmp(argv[i], "tap=", 4)) TAP = atoi(argv[i] + 4);
+    else if (!strncmp(argv[i], "hunt=", 5)) HUNT = atof(argv[i] + 5);
     else if (!strncmp(argv[i], "qual=", 5)) QUAL = atof(argv[i] + 5);
     else if (!strncmp(argv[i], "maxDrops=", 9)) MAXDROPS = atoi(argv[i] + 9);
     else if (!parseRule(&r, argv[i])) { fprintf(stderr, "unknown %s\n", argv[i]); return 2; }

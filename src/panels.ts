@@ -64,6 +64,10 @@ export function howTo() {
       <h3>Free game</h3>
       <div><span class="pic phases"><i class="calm">Calm</i><i class="build">Build-up</i><i class="rush">Rush ×2</i></span><p>The game comes in waves. When a bar runs, swipe before it empties or a tile drops in. A rush pays double, but brings extra tiles. Then you get a breather.</p></div>
       <div><span class="pic">${rock(3)}${rock(2)}${rock(1)}</span><p>After each rush the new tiles get bigger, and smaller ones left behind turn to <b>rock</b>. The number is how many hits a rock needs. Every merge right beside it is one hit.</p></div>
+      <h3>Gifts, in the free game</h3>
+      <div><span class="pic"><span class="gift hammer has"><span>${icon("hammer")}</span></span></span><p>A <b>×4 chain</b> in a rush wins a hammer. It breaks every rock. You can win one in each rush.</p></div>
+      <div><span class="pic"><span class="gift bomb has"><span>${icon("bomb")}</span></span></span><p>Your first <b>×5 chain</b> wins the bomb. It clears all but your biggest tile. Very rare, and only once per game.</p></div>
+      <p>Tap a gift whenever you like. If you get stuck with one in hand, the game waits for you to use it.</p>
       <h3>Daily</h3>
       <div><span class="pic">${stars(3, 20)}</span><p>One try a day, the same tiles for everyone, no clock. From swipe 31, extra tiles drop in more and more often. Last as long as you can.</p></div>
       <h3>One tip</h3>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bagAt, beatAt, canSwipe, DIRS, drop, dropSpot, extraAt, floorAt, levelAt, levelTiles, phaseAt, PLAIN_RULES, newSwipeGame, swipe, swipesToNextLevel, swipePoints, SWIPE_RULES, tileAfterNext, type SwipeState, type Tile } from "../src/engine/swipe";
+import { bagAt, beatAt, canSwipe, DIRS, drop, dropSpot, extraAt, floorAt, giftWorks, levelAt, levelTiles, needsGift, newSwipeGame, phaseAt, PLAIN_RULES, swipe, swipePoints, SWIPE_RULES, tileAfterNext, useGift, type SwipeState, type Tile } from "../src/engine/swipe";
 
 /** A state with a given 4×4 picture: digits are tiles, "." empty. Next tile 1, an empty deck refilled from the bag. */
 function stateOf(rows: string[], next = 1, chains = true): SwipeState {
@@ -137,12 +137,17 @@ describe("fair dealer (no rigging)", () => {
 
 describe("levels (Dec 18)", () => {
   const rotate = (s: SwipeState, k: number) => DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d));
-  const MAX = SWIPE_RULES.levelMax!;
+  /** The first breather swipe of wave w (0-based): there the level goes up. */
+  const up = (w: number) => {
+    let k = 1;
+    while (levelAt(SWIPE_RULES, k) <= w) k++;
+    return k;
+  };
 
   describe("rocks (Loai, Dec 26): the number is the hits left", () => {
     // level 5 is in force: new tiles are 5, 6, 7; anything smaller is rock
     const at5 = (cells: number[], extra: Partial<SwipeState> = {}): SwipeState => ({
-      ...newSwipeGame(1), moves: 39 + 43 * 3 + 6, next: 5, nextId: 99, score: 0, cells: cells.map((v, i) => (v ? { id: i + 1, v } : null)), ...extra,
+      ...newSwipeGame(1), moves: up(3) + 6, next: 5, nextId: 99, score: 0, cells: cells.map((v, i) => (v ? { id: i + 1, v } : null)), ...extra,
     });
     const values = (s: SwipeState) => s.cells.map((c) => c?.v ?? 0);
 
@@ -181,7 +186,7 @@ describe("levels (Dec 18)", () => {
 
     it("a leftover needs as many hits as its number, but never more than 3", () => {
       // the swipe that brings level 8: leftovers of 7 become rocks
-      const s = at5([7, 0, 0, 9, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0], { moves: 38 + 43 * 6, next: 8 });
+      const s = at5([7, 0, 0, 9, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0], { moves: up(6) - 1, next: 8 });
       const r = swipe(s, "right")!;
       expect(r.levelUp).toBe(7);
       expect(values(r.state).filter((v) => v && v < 8).sort()).toEqual([2, 3]);
@@ -192,7 +197,7 @@ describe("levels (Dec 18)", () => {
       let hits = 0, broken = 0;
       for (let seed = 1; seed <= 60; seed++) {
         let s = newSwipeGame(seed);
-        for (let k = 0; !s.over && k < 300; k++) {
+        for (let k = 0; !s.over && !needsGift(s) && k < 300; k++) {
           const r = swipe(s, DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d))!)!;
           const floor = floorAt(SWIPE_RULES, s.moves);
           for (const m of r.merges) expect(m.v).toBeGreaterThan(floor);
@@ -234,27 +239,32 @@ describe("levels (Dec 18)", () => {
     expect(levelUps).toBeGreaterThan(0);
   });
 
-  it("counts down to the next level, and levels never stop (no ceiling, Dec 20)", () => {
-    const s = newSwipeGame(1);
-    expect(swipesToNextLevel(s)).toBe(39); // the first breather starts on swipe 39
-    expect(swipesToNextLevel({ ...s, moves: 38 })).toBe(1);
-    expect(swipesToNextLevel({ ...s, moves: 39 })).toBe(43);
-    expect(swipesToNextLevel({ ...s, moves: 4000 })).not.toBeNull();
-    expect(MAX).toBeGreaterThanOrEqual(1000);
+  it("levels never stop (no ceiling, Dec 20), and depend on the swipe count alone", () => {
+    expect([0, 1, 2].map(up)).toEqual([39, 87, 140]); // the waves get 48, then 53 swipes long
+    expect(up(60)).toBeGreaterThan(up(59));
     expect(levelTiles(SWIPE_RULES, 0)).toEqual([1, 2, 3]);
     expect(levelTiles(SWIPE_RULES, 10)).toEqual([11, 12, 13]);
     expect(floorAt(SWIPE_RULES, 0)).toBe(1);
     expect(floorAt(SWIPE_RULES, 39)).toBe(2);
-    expect(floorAt(SWIPE_RULES, 39 + 43 * 9)).toBe(11);
+    expect(floorAt(SWIPE_RULES, up(9))).toBe(11);
   });
 });
 
 describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
-  it("phases follow the swipe count: 14 calm, 8 build-up, 16 rush, 5 breather, then again", () => {
+  it("phases follow the swipe count: 14 calm, 8 build-up, 16 rush, 5 breather, then again, longer", () => {
     const ph = (k: number) => phaseAt(SWIPE_RULES, k).phase;
     expect([1, 14, 15, 22, 23, 38, 39, 43, 44].map(ph)).toEqual(["calm", "calm", "build", "build", "rush", "rush", "breather", "breather", "calm"]);
     expect(phaseAt(SWIPE_RULES, 44).wave).toBe(1);
     expect(phaseAt(SWIPE_RULES, 23).left).toBe(16);
+    // each wave: 3 more calm and 2 more rush swipes, until the fifth
+    const lengths: Record<string, number>[] = [];
+    for (let k = 1; k <= 500; k++) {
+      const { phase, wave, at, left } = phaseAt(SWIPE_RULES, k);
+      (lengths[wave] ??= {})[phase] = at + left;
+    }
+    expect(lengths.slice(0, 7).map((l) => l.calm)).toEqual([14, 17, 20, 23, 26, 26, 26]);
+    expect(lengths.slice(0, 7).map((l) => l.rush)).toEqual([16, 18, 20, 22, 24, 24, 24]);
+    expect(lengths.slice(0, 7).every((l) => l.build === 8 && l.breather === 5)).toBe(true);
   });
 
   it("the beat speeds up through the build-up, is fastest in the rush, faster each wave, and stops in calm and breather", () => {
@@ -265,8 +275,9 @@ describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
     expect(b(22)).toBe(1600);
     expect(b(18)!).toBeLessThan(2600);
     expect(b(23)).toBe(1100);
-    expect(b(43 + 23)).toBe(990); // 10% faster each wave
-    expect(b(43 * 20 + 23)).toBe(300); // never below the fastest beat
+    expect(phaseAt(SWIPE_RULES, 43 + 26).phase).toBe("rush");
+    expect(b(43 + 26)).toBe(968); // 12% faster each wave
+    expect(Math.min(...Array.from({ length: 1500 }, (_, k) => b(k + 1) ?? 9999))).toBe(300); // never below the fastest beat
     expect(beatAt(PLAIN_RULES, 30)).toBeNull();
   });
 
@@ -279,9 +290,9 @@ describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
     expect(rush.points).toBe(calm.points * 2);
   });
 
-  it("a rush brings an extra tile after every fourth swipe, by the count alone", () => {
+  it("a rush brings an extra tile after every fifth swipe, by the count alone", () => {
     const at = Array.from({ length: 86 }, (_, i) => i + 1).filter((k) => extraAt(SWIPE_RULES, k));
-    expect(at).toEqual([26, 30, 34, 38, 69, 73, 77, 81]);
+    expect(at).toEqual([27, 32, 37, 73, 78, 83]);
     let s = newSwipeGame(77), seen = 0;
     for (let k = 0; !s.over && k < 60; k++) {
       const r = swipe(s, DIRS.map((_, i) => DIRS[(i + k) % 4]).find((x) => canSwipe(s, x))!)!;
@@ -306,7 +317,7 @@ describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
     const g = newSwipeGame(9);
     const d = drop(g)!;
     expect(d.state.moves).toBe(g.moves);
-    expect(d.state.cells[d.spawn.at]).toEqual({ id: g.nextId, v: g.next });
+    expect(d.state.cells[d.spawn!.at]).toEqual({ id: g.nextId, v: g.next });
     expect(d.state.cells.filter(Boolean).length).toBe(g.cells.filter(Boolean).length + 1);
   });
 
@@ -329,8 +340,9 @@ describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
         if (withDrops && k % 3 === 2 && !s.dropped) {
           const d = drop(s);
           if (!d) break;
-          out.push(d.spawn.v);
+          if (d.spawn) out.push(d.spawn.v);
           s = d.state;
+          if (needsGift(s)) break;
           continue;
         }
         const dir = DIRS.map((_, i) => DIRS[(i + k) % 4]).find((x) => canSwipe(s, x));
@@ -346,5 +358,88 @@ describe("waves: calm, build-up, rush, breather (Dec 18)", () => {
     const len = Math.min(a.length, b.length);
     expect(len).toBeGreaterThan(20);
     expect(b.slice(0, len)).toEqual(a.slice(0, len));
+  });
+});
+
+describe("gifts (Loai, Dec 26): earned by long chains, never by dice", () => {
+  const RUSH = 24, CALM = 4; // swipe counts after which the coming swipe is in the first rush / the first calm
+  const board = (cells: number[], extra: Partial<SwipeState> = {}): SwipeState => ({
+    ...newSwipeGame(1), next: 1, nextId: 99, cells: cells.map((v, i) => (v ? { id: i + 1, v } : null)), ...extra,
+  });
+  // 1+1 = 2, then the 2, the 3 and (for a chain of 5) the 4 and 5 around that square join in
+  const chain4 = [1, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+  /** Plays random boards and returns the first swipe whose chain has exactly `links` links. */
+  function find(links: number, moves: number): [SwipeState, (typeof DIRS)[number]] {
+    let seed = 1;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8) / 0x7fffff;
+    for (;;) {
+      const s = board(Array.from({ length: 16 }, () => (rnd() < 0.2 ? 0 : 1 + Math.floor(rnd() * 6))), { moves });
+      for (const d of DIRS) if ((swipe(s, d)?.chains.length ?? 0) + 1 === links) return [s, d];
+    }
+  }
+
+  it("a chain of 4 in a rush wins a hammer, once per rush; outside a rush, or with 3 links, nothing", () => {
+    expect(swipe(board(chain4, { moves: RUSH }), "left")!.won).toBeNull(); // a chain of 2
+    const [s, d] = find(4, RUSH);
+    expect(phaseAt(s.rules, s.moves + 1).phase).toBe("rush");
+    const r = swipe(s, d)!;
+    expect(r.won).toBe("hammer");
+    expect(r.state.hammer).toBe(true);
+    expect(swipe({ ...s, hammerWon: true }, d)!.won).toBeNull();
+    expect(swipe({ ...s, moves: CALM }, d)!.won).toBeNull();
+    const [s3, d3] = find(3, RUSH);
+    expect(swipe(s3, d3)!.won).toBeNull();
+    // the breather makes the next rush's hammer possible again
+    const rest = swipe(board(chain4, { moves: 38, hammerWon: true }), "left")!.state;
+    expect(rest.hammerWon).toBe(false);
+  });
+
+  it("the first chain of 5 wins the bomb, at any time, once per game", () => {
+    const [s, d] = find(5, CALM);
+    const r = swipe(s, d)!;
+    expect(r.won).toBe("bomb");
+    expect(r.state.bomb).toBe(true);
+    expect(swipe({ ...s, bombWon: true }, d)!.won).toBeNull();
+  });
+
+  it("the hammer breaks every rock and nothing else; without rocks it stays in hand", () => {
+    const s = board([1, 5, 2, 0, 3, 6, 0, 0, 0, 0, 1, 0, 0, 0, 0, 4], { moves: 38 + 200, hammer: true }); // level 5 or so
+    const floor = floorAt(SWIPE_RULES, s.moves);
+    const r = useGift(s, "hammer")!;
+    expect(r.gone.length).toBe(s.cells.filter((t) => t && t.v < floor).length);
+    expect(r.state.cells.every((t) => !t || t.v >= floor)).toBe(true);
+    expect([r.state.hammer, r.state.moves, r.state.score]).toEqual([false, s.moves, s.score]);
+    expect(useGift(board(chain4, { hammer: true }), "hammer")).toBeNull();
+    expect(useGift(s, "bomb")).toBeNull(); // not in hand
+  });
+
+  it("the bomb leaves only the biggest tile, and never changes which tiles come next", () => {
+    const s = board([1, 5, 2, 0, 3, 6, 0, 0, 0, 0, 1, 0, 6, 0, 0, 4], { bomb: true });
+    const r = useGift(s, "bomb")!;
+    expect(r.state.cells.map((t, i) => (t ? [i, t.v] : null)).filter(Boolean)).toEqual([[5, 6]]);
+    expect([r.state.next, r.state.rng, r.state.deck]).toEqual([s.next, s.rng, s.deck]);
+    expect(DIRS.some((d) => canSwipe(r.state, d))).toBe(true);
+  });
+
+  it("with a gift that helps, a stuck board waits instead of ending; a tile without room waits too", () => {
+    const full = [5, 6, 5, 6, 6, 5, 6, 5, 5, 6, 5, 6, 6, 5, 6, 7];
+    const s = board(full, { bomb: true });
+    expect(needsGift(s)).toBe(true);
+    expect(drop(board(full))).toBeNull(); // no gift: lost
+    const d = drop(s)!;
+    expect([d.spawn, d.state.full, d.state.over]).toEqual([null, true, false]);
+    expect(swipe(d.state, "left")).toBeNull();
+    const r = useGift(d.state, "bomb")!;
+    expect(r.spawn!.v).toBe(s.next); // the waiting tile drops in
+    expect([r.state.full, r.state.dropped]).toEqual([false, true]);
+    // a hammer without rocks can't help
+    expect(giftWorks(board(full, { hammer: true }), "hammer")).toBe(false);
+    expect(drop(board(full, { hammer: true }))).toBeNull();
+  });
+
+  it("the Daily has no gifts", () => {
+    const [s, d] = find(5, RUSH);
+    expect(swipe({ ...s, rules: PLAIN_RULES }, d)!.won).toBeNull();
   });
 });

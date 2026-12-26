@@ -22,6 +22,8 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 - [x] Balance study (C lab + simulated players): endless levels, one drop per swipe, waves of 47, bag 5/4/3
 - [x] Daily made a game of skill (play until stuck, extra tiles); free game: mashing no longer pays (Dec 25)
 - [x] Rocks with a number: the hits they need (Loai's rule, Dec 26)
+- [x] Two gifts won by long chains (hammer, bomb) and waves that grow longer (Dec 26)
+- [ ] Count gifts in the anonymous statistics, to compare with the lab
 - [x] Finished games send anonymous numbers (game_stats)
 - [ ] After ~200 real games: compare game_stats with the balance lab
 - [x] Accounts: name + password, progress follows the player, sign out, change password, delete

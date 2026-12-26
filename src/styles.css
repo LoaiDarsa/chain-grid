@@ -186,7 +186,34 @@ button.card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--card-
 @keyframes float { from { transform: translate(-50%, -130%) scale(.8); } 15% { transform: translate(-50%, -150%); } 70% { opacity: 1; } to { transform: translate(-50%, -210%); opacity: 0; } }
 
 .coach { margin: 8px auto 0; min-height: 2.9em; max-width: 40ch; font-size: 15px; text-align: center; color: var(--muted); }
-.foot { display: flex; justify-content: center; margin-top: auto; padding-top: 6px; }
+.foot { display: flex; justify-content: center; align-items: center; margin-top: auto; padding-top: 6px; }
+/* Gifts: a quiet outline that says how to win one; in colour once you have it */
+.gift { flex: 1; display: grid; justify-items: center; gap: 4px; min-width: 76px; padding: 2px 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.2 var(--text); }
+.gift[hidden] { display: none; }
+.gift span { display: grid; place-items: center; width: 50px; height: 46px; border-radius: 15px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.gift .ico { width: 27px; height: 27px; opacity: .6; }
+.gift.used { opacity: .5; }
+.gift.has { color: var(--fg); font-weight: 600; }
+.gift.has .ico { opacity: 1; }
+.gift.has span { transform: translateY(-2px); }
+.gift.hammer.has span { background: #ffb52e; color: #1b2230; box-shadow: 0 4px 0 #cf8a10; }
+.gift.bomb.has span { background: #dc3f36; color: #fff; box-shadow: 0 4px 0 #a92b24; }
+.gift.won span { animation: won .5s cubic-bezier(.3, 1.6, .5, 1); }
+.gift.now span { animation: now .7s ease-in-out infinite alternate; }
+@keyframes won { from { transform: scale(.6); } 55% { transform: scale(1.35); } }
+@keyframes now { to { transform: translateY(-7px) scale(1.12); } }
+.gift:active span { transform: translateY(1px); }
+/* A gift on its way to its button, and at work on the board */
+.flying { position: fixed; z-index: 30; display: grid; place-items: center; width: 50px; height: 46px; margin: -23px 0 0 -25px; border-radius: 15px; pointer-events: none; transition: left .45s cubic-bezier(.5, 0, .4, 1), top .45s cubic-bezier(.5, 0, .4, 1); }
+.flying.hammer { background: #ffb52e; color: #1b2230; }
+.flying.bomb { background: #dc3f36; color: #fff; }
+.tool { position: absolute; z-index: 7; left: 50%; top: 50%; width: 34%; margin: -17% 0 0 -17%; pointer-events: none; }
+.tool .ico { display: block; width: 100%; height: auto; }
+.tool.hammer { color: #1b2230; transform-origin: 20% 85%; animation: swing .42s cubic-bezier(.6, 0, .9, .6) both; }
+.tool.bomb { color: #dc3f36; animation: fuse .6s ease-in both; }
+.tool .ico { padding: 14%; border-radius: 30%; background: #fff; box-shadow: 0 6px 22px rgb(10 18 34 / .35); }
+@keyframes swing { from { transform: rotate(0) scale(.7); opacity: 0; } 45% { transform: rotate(-32deg); opacity: 1; } to { transform: rotate(26deg); } }
+@keyframes fuse { from { transform: scale(.4); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 45% { transform: scale(.92); } 65% { transform: scale(1.06); } 80% { transform: scale(.94); } to { transform: scale(1.35); } }
 
 /* A phone held sideways: the board takes the full height, everything else sits beside it. */
 @media (orientation: landscape) and (max-height: 560px) {
@@ -196,6 +223,7 @@ button.card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--card-
   .game > .stage { grid-column: 2; grid-row: 1 / -1; margin: 0; padding: 20px; }
   .coach { margin-top: 16px; }
   .foot { justify-content: start; }
+  .gift { flex: 0 0 76px; }
   .home { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; max-width: 860px; column-gap: 32px; }
   .bar { grid-column: 1 / -1; }
   .menu { align-content: center; }

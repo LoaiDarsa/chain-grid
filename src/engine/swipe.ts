@@ -9,14 +9,14 @@
  *  - Fair dealer: the next tile is shown. Tiles come from a shuffled bag (every bag holds the same tiles). The new
  *    tile enters on the edge you swiped away from, at the empty square nearest that edge's middle (a fixed rule,
  *    never aimed at the player).
- *  - Balance (Dec 20 to 26): endless levels, one drop per missed beat, waves of 43, extra tiles in the rush; chosen with the
- *    balance lab in scripts/balance.
- *  - Levels (Dec 18, Loai: "everyone stops at the same score", then "too easy, keep it hard"): every `levelEvery`
- *    swipes the level goes up and new tiles step up by one (1-2-3, then 2-3-4 ...), up to `levelMax` steps. Tiles
- *    left below the lowest value in force turn to ROCK. Levels depend only on the swipe count: the same for everyone.
+ *  - Waves: calm, build-up, RUSH, breather, each wave a little longer than the last. The level goes up at each breather and
+ *    new tiles step up by one (1-2-3, then 2-3-4 ...), without end. Smaller tiles left behind turn to ROCK. Waves and
+ *    levels depend only on the swipe count: the same for everyone. All numbers come from the lab in scripts/balance.
  *  - Rocks (Dec 26, Loai's rule): the number on a rock is how many hits it still needs, 3 at most. Every merge right
  *    beside it is one hit, and so is every further merge of a chain; at 0 it breaks. Rocks slide but never merge.
- *  - Game over when no swipe moves anything.
+ *  - Gifts (Dec 26, Loai's idea): earned by long chains, never by dice. A hammer breaks every rock; the rare bomb clears
+ *    all but the biggest tile.
+ *  - Game over when no swipe moves anything and no gift in hand helps.
  * Pure: no DOM, no Math.random; the deck is shuffled with the seeded RNG only.
  */
 import { nextRandom, type RngState } from "./rng";
@@ -37,23 +37,22 @@ export interface SwipeRules {
   start: number;
   /** Chain reactions on (our twist) or off (plain swipe-merge). */
   chains: boolean;
-  /** Swipes per level (no levels if left out). */
-  levelEvery?: number;
-  /** Highest level step (level 0 deals the bag as written). */
+  /** Highest level step (no limit if left out). Levels come with waves. */
   levelMax?: number;
   /** Tiles left below the lowest value in force turn to rock, needing as many hits as their number, at most `max`.
    *  Left out: they stay ordinary tiles. */
   rocks?: { max: number };
-  /** Waves (Dec 18, Loai: "a rush that builds up, goes fast for a while, then calms down", like Piano Tiles).
-   *  Each wave is `length` swipes: calm until position `build`, build-up until `rush`, RUSH until `breather`, then a
-   *  breather to the end. Positions are 0-based within the wave and depend only on the swipe count. With waves, the
-   *  level goes up at the start of each breather (so levelEvery should equal `length`). In the build-up and the rush a
-   *  beat runs (in the game screen): miss it and a tile drops in by itself (see `drop`). Rush points are multiplied. */
+  /** Waves (Dec 18, Loai: "a rush that builds up, goes fast for a while, then calms down", like Piano Tiles): swipes of
+   *  calm, build-up, rush and breather, over and over, counted only in swipes. The level goes up at the start of each
+   *  breather. In the build-up and the rush a beat runs (in the game screen): miss it and a tile drops in by itself (see
+   *  `drop`). Rush points are multiplied. */
   waves?: {
-    length: number;
+    calm: number;
     build: number;
     rush: number;
     breather: number;
+    /** Each wave's calm and rush are this many swipes longer than the last one's, for the first `waves` waves. */
+    grow?: { calm: number; rush: number; waves: number };
     /** Points multiplier during the rush. */
     rushPoints: number;
     /** One extra tile drops in after every this many rush swipes (0 or left out = none). */
@@ -66,6 +65,9 @@ export interface SwipeRules {
     faster: number;
     fastest: number;
   };
+  /** Gifts for long chains: a chain of `hammer` links or more in a rush (once per rush) and the first chain of `bomb`
+   *  links or more (once per game). One of each can be held. */
+  gifts?: { hammer: number; bomb: number };
   /** Extra tiles (the Daily, Dec 25): pressure that rises on a fixed schedule, with no clock. Swipes are counted in
    *  stages of `stage`; in stage k one extra tile drops in (at `dropSpot`) after every `every[k]`-th swipe (0 = none).
    *  The last entry goes on for ever. The same for everyone; it never looks at the board, except that a full board
@@ -73,23 +75,25 @@ export interface SwipeRules {
   extras?: { stage: number; every: number[] };
 }
 
-// The free game (balance study Dec 25, see DECISIONS.md and scripts/balance/): waves of 43 swipes (calm 14, build-up 8,
-// rush 16 with points x2 and an extra tile every 4 swipes, breather 5). The level goes up at each breather and never
-// stops, so there is no ceiling. The rush beat starts at 1.1 s and gets 10% faster each wave, down to 0.3 s. At most one
-// tile drops per missed beat. Rocks need 3 hits at most: without a limit, late rocks (7, 8, 9 hits ...) are a wall and an
-// expert ends at level 12 instead of 18. Blind mashing scores 0.76 times what a casual player does (1.4 before Dec 25).
+// The free game (studies of Dec 25 and 26, see DECISIONS.md and scripts/balance/). First wave: calm 14, build-up 8, rush 16
+// (points x2 and an extra tile every 5 swipes), breather 5; by the fifth wave the calm is 26 and the rush 24. The rush beat
+// starts at 1.1 s and gets 12% faster each wave, down to 0.3 s. At most one tile drops per missed beat. Rocks need 3 hits at
+// most: without a limit, late rocks are a wall. A chain of 4 in a rush happens in about a quarter of the rushes; a chain of 5
+// in 3 to 6% of a beginner's or regular player's games and 11 to 19% of a strong player's.
 export const SWIPE_RULES: SwipeRules = {
   size: 4,
   bag: [6, 4, 2],
   start: 3,
   chains: true,
-  levelEvery: 43,
-  levelMax: 1000,
   rocks: { max: 3 },
-  waves: { length: 43, build: 14, rush: 22, breather: 38, rushPoints: 2, extraEvery: 4, buildFrom: 2600, buildTo: 1600, rushBeat: 1100, faster: 0.9, fastest: 300 },
+  gifts: { hammer: 4, bomb: 5 },
+  waves: {
+    calm: 14, build: 8, rush: 16, breather: 5, grow: { calm: 3, rush: 2, waves: 4 },
+    rushPoints: 2, extraEvery: 5, buildFrom: 2600, buildTo: 1600, rushBeat: 1100, faster: 0.88, fastest: 300,
+  },
 };
 /** Bumped whenever SWIPE_RULES change, so a free game saved under old rules is not replayed with new ones. */
-export const FREE_RULES_VERSION = 4;
+export const FREE_RULES_VERSION = 5;
 /** The plain rules (no levels, no waves): the Daily uses these, so its 40 calm swipes never change. */
 export const PLAIN_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true };
 /** The Daily since Dec 25 (study: scripts/balance/daily.c). No clock and no levels: play until you're stuck, while
@@ -102,8 +106,8 @@ export function extraAt(rules: SwipeRules, swipeNo: number): boolean {
   const x = rules.extras, w = rules.waves;
   if (swipeNo < 1) return false;
   if (w?.extraEvery) {
-    const pos = (swipeNo - 1) % w.length;
-    return pos >= w.rush && pos < w.breather && (pos - w.rush + 1) % w.extraEvery === 0;
+    const { phase, at } = phaseAt(rules, swipeNo);
+    return phase === "rush" && (at + 1) % w.extraEvery === 0;
   }
   if (!x) return false;
   const every = extraEvery(rules, swipeNo);
@@ -122,44 +126,38 @@ export function swipesToExtra(state: SwipeState): number | null {
 }
 
 export type Phase = "calm" | "build" | "rush" | "breather";
-/** The phase of swipe number `swipeNo` (1 = first swipe), its wave (0-based) and how many swipes of it are left. */
-export function phaseAt(rules: SwipeRules, swipeNo: number): { phase: Phase; wave: number; left: number } {
+const PHASES: Phase[] = ["calm", "build", "rush", "breather"];
+/** The phase of swipe number `swipeNo` (1 = first swipe), its wave (0-based), the swipe's place in the phase (0 = its
+ *  first) and how many swipes of the phase are left, this one included. */
+export function phaseAt(rules: SwipeRules, swipeNo: number): { phase: Phase; wave: number; at: number; left: number } {
   const w = rules.waves;
-  if (!w) return { phase: "calm", wave: 0, left: Infinity };
-  const pos = (swipeNo - 1) % w.length;
-  const wave = Math.floor((swipeNo - 1) / w.length);
-  if (pos < w.build) return { phase: "calm", wave, left: w.build - pos };
-  if (pos < w.rush) return { phase: "build", wave, left: w.rush - pos };
-  if (pos < w.breather) return { phase: "rush", wave, left: w.breather - pos };
-  return { phase: "breather", wave, left: w.length - pos };
+  if (!w) return { phase: "calm", wave: 0, at: swipeNo - 1, left: Infinity };
+  let pos = Math.max(0, swipeNo - 1);
+  for (let wave = 0; ; wave++) {
+    const g = Math.min(wave, w.grow?.waves ?? 0);
+    const long = { calm: w.calm + g * (w.grow?.calm ?? 0), build: w.build, rush: w.rush + g * (w.grow?.rush ?? 0), breather: w.breather };
+    for (const phase of PHASES) {
+      if (pos < long[phase]) return { phase, wave, at: pos, left: long[phase] - pos };
+      pos -= long[phase];
+    }
+  }
 }
 /** The beat (ms) for swipe number `swipeNo`, or null when there is no clock (calm, breather, no waves). */
 export function beatAt(rules: SwipeRules, swipeNo: number): number | null {
   const w = rules.waves;
   if (!w) return null;
-  const { phase, wave } = phaseAt(rules, swipeNo);
-  if (phase === "build") {
-    const t = ((swipeNo - 1) % w.length - w.build) / Math.max(1, w.rush - w.build - 1);
-    return Math.round(w.buildFrom + (w.buildTo - w.buildFrom) * t);
-  }
+  const { phase, wave, at } = phaseAt(rules, swipeNo);
+  if (phase === "build") return Math.round(w.buildFrom + (w.buildTo - w.buildFrom) * (at / Math.max(1, w.build - 1)));
   if (phase === "rush") return Math.max(w.fastest, Math.round(w.rushBeat * Math.pow(w.faster, wave)));
   return null;
 }
 
-/** The level step in force for the tile that enters on swipe number `swipeNo` (1 = first swipe). */
+/** The level step in force for the tile that enters on swipe number `swipeNo` (1 = first swipe): one up at the first
+ *  swipe of each breather. */
 export function levelAt(rules: SwipeRules, swipeNo: number): number {
-  if (!rules.levelEvery) return 0;
-  // with waves the level goes up at the first swipe of each breather
-  const offset = rules.waves ? rules.waves.length - rules.waves.breather - 1 : 0;
-  return Math.min(rules.levelMax ?? 0, Math.max(0, Math.floor((swipeNo + offset) / rules.levelEvery)));
-}
-/** Swipes until the next level, or null at the top level (or with no levels). */
-export function swipesToNextLevel(state: SwipeState): number | null {
-  const r = state.rules;
-  const now = levelAt(r, state.moves);
-  if (!r.levelEvery || now >= (r.levelMax ?? 0)) return null;
-  for (let k = 1; k <= r.levelEvery; k++) if (levelAt(r, state.moves + k) > now) return k;
-  return null;
+  if (!rules.waves || swipeNo < 1) return 0;
+  const { phase, wave } = phaseAt(rules, swipeNo);
+  return Math.min(rules.levelMax ?? Infinity, wave + (phase === "breather" ? 1 : 0));
 }
 /** Every tile in one bag at a level step, in a fixed order (the bag is shuffled when dealt): each step adds 1. */
 export function bagAt(rules: SwipeRules, step: number): number[] {
@@ -190,6 +188,13 @@ export interface SwipeState {
   /** Biggest number made so far. */
   top: number;
   over: boolean;
+  /** Gifts in hand, and whether this rush's hammer and this game's bomb have been won already. */
+  hammer?: boolean;
+  bomb?: boolean;
+  hammerWon?: boolean;
+  bombWon?: boolean;
+  /** The beat ran out on a full board: a gift must make room before the next swipe. */
+  full?: boolean;
   /** A tile already dropped on the beat since the last swipe (at most one drop per swipe). */
   dropped?: boolean;
 }
@@ -207,6 +212,8 @@ export interface SwipeResult {
   extra: { id: number; at: number; v: number } | null;
   /** Every hit on a rock, in order: `left` hits remain (0 = it broke), `link` 1 = a plain merge, 2+ = that link of a chain. */
   rockHits: { id: number; at: number; left: number; link: number }[];
+  /** The gift won with this swipe's chain, if any. */
+  won: Gift | null;
   /** The new level step if the level went up on this swipe. */
   levelUp: number | null;
   points: number;
@@ -294,7 +301,7 @@ export function canSwipe(state: SwipeState, dir: Dir): boolean {
 
 /** Swipe in a direction. Returns null if nothing would move. */
 export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
-  if (state.over || !canSwipe(state, dir)) return null;
+  if (state.over || state.full || !canSwipe(state, dir)) return null;
   const n = state.rules.size;
   const cells: (Tile | null)[] = Array(n * n).fill(null);
   const slides: SwipeResult["slides"] = [];
@@ -394,9 +401,15 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
   if (nextStep !== step) deck = [];
   let next: number;
   [next, rng, deck] = deal({ rng, deck }, state.rules, nextStep);
-  // Rush: every point of this swipe counts more.
-  if (state.rules.waves && phaseAt(state.rules, swipeNo).phase === "rush") points *= state.rules.waves.rushPoints;
   const top = Math.max(state.top, ...cells.map((c) => c?.v ?? 0));
+  const { phase } = phaseAt(state.rules, swipeNo);
+  // Rush: every point of this swipe counts more.
+  if (state.rules.waves && phase === "rush") points *= state.rules.waves.rushPoints;
+  // Gifts, for long chains only: the first of `bomb` links or more in the game, and one of `hammer` or more per rush.
+  const g = state.rules.gifts, longest = chains.length ? chains.length + 1 : 1;
+  let won: Gift | null = null;
+  if (g && longest >= g.bomb && !state.bombWon) won = "bomb";
+  else if (g && longest >= g.hammer && !state.hammerWon && phase === "rush") won = "hammer";
   let after: SwipeState = {
     ...state,
     cells,
@@ -407,21 +420,60 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
     score: state.score + points,
     moves: swipeNo,
     top,
+    hammer: state.hammer || won === "hammer",
+    bomb: state.bomb || won === "bomb",
+    hammerWon: phase !== "breather" && (state.hammerWon || won === "hammer"),
+    bombWon: state.bombWon || won === "bomb",
     over: false,
     dropped: false,
   };
-  after.over = stuck(after);
+  after.over = lost(after);
   let extra: SwipeResult["extra"] = null;
-  if (!after.over && extraAt(state.rules, swipeNo)) {
+  if (dropSpot(after) >= 0 && extraAt(state.rules, swipeNo)) {
     const d = drop(after);
-    if (d) {
+    if (d?.spawn) {
       extra = d.spawn;
       after = { ...d.state, dropped: false };
     }
   }
-  return { state: after, slides, merges, chains, spawn, extra, rockHits, levelUp, points };
+  return { state: after, slides, merges, chains, spawn, extra, rockHits, won, levelUp, points };
 }
 const stuck = (s: SwipeState) => !DIRS.some((d) => canSwipe(s, d));
+const lost = (s: SwipeState) => stuck(s) && !GIFTS.some((g) => giftWorks(s, g));
+
+// ---------- Gifts ----------
+
+export type Gift = "hammer" | "bomb";
+export const GIFTS: Gift[] = ["hammer", "bomb"];
+/** Is this gift in hand, and would it do anything now? (A hammer needs a rock, a bomb more than one tile.) */
+export function giftWorks(state: SwipeState, g: Gift): boolean {
+  if (state.over || !state[g]) return false;
+  const rock = rockBelow(state.rules, state.moves), on = state.cells.filter((t) => t !== null);
+  return g === "hammer" ? on.some((t) => t.v < rock) : on.length > 1;
+}
+/** Nothing can move (or a tile has no room), but a gift in hand can still save the game. */
+export const needsGift = (state: SwipeState) => !state.over && (!!state.full || stuck(state));
+
+export interface GiftResult {
+  state: SwipeState;
+  /** The tiles it took off the board. */
+  gone: { id: number; at: number }[];
+  /** The tile that was waiting for room and now drops in, if any. */
+  spawn: DropResult["spawn"];
+}
+/** Use a gift. The hammer breaks every rock; the bomb clears everything but the biggest tile. No points, no swipe spent,
+ *  and nothing about the coming tiles changes. */
+export function useGift(state: SwipeState, g: Gift): GiftResult | null {
+  if (!giftWorks(state, g)) return null;
+  const rock = rockBelow(state.rules, state.moves);
+  const biggest = Math.max(...state.cells.map((t) => t?.v ?? 0));
+  const keep = state.cells.findIndex((t) => t?.v === biggest);
+  const stays = (t: Tile, at: number) => (g === "hammer" ? t.v >= rock : at === keep);
+  const gone = state.cells.flatMap((t, at) => (t && !stays(t, at) ? [{ id: t.id, at }] : []));
+  const after: SwipeState = { ...state, cells: state.cells.map((t, at) => (t && stays(t, at) ? t : null)), [g]: false, full: false };
+  const d = state.full ? drop(after) : null;
+  return { state: d?.state ?? after, gone, spawn: d?.spawn ?? null };
+}
 
 /** The tile dealt after `state.next` (shown when an extra tile is about to drop, so nothing comes as a surprise). */
 export function tileAfterNext(state: SwipeState): number {
@@ -446,21 +498,23 @@ export function dropSpot(state: SwipeState): number {
 
 export interface DropResult {
   state: SwipeState;
-  spawn: { id: number; at: number; v: number };
+  /** Null when the board is full but a gift in hand can make room: the tile then waits (`state.full`). */
+  spawn: { id: number; at: number; v: number } | null;
 }
 /** The beat ran out before a swipe: the next tile drops in at `dropSpot` without anything sliding. The swipe count
  *  does not change; the next tile is dealt from the same bag as always. At most one tile drops per swipe (Dec 20
- *  balance study: being slow costs one tile, never a pile of them); null if one already dropped or the board is full. */
+ *  balance study: being slow costs one tile, never a pile of them); null if one already dropped, or if the
+ *  board is full and no gift can help (the game is lost). */
 export function drop(state: SwipeState): DropResult | null {
-  if (state.over || state.dropped) return null;
+  if (state.over || state.dropped || state.full) return null;
   const at = dropSpot(state);
-  if (at < 0) return null;
+  if (at < 0) return GIFTS.some((g) => giftWorks(state, g)) ? { state: { ...state, full: true }, spawn: null } : null;
   const cells = state.cells.slice();
   const spawn = { id: state.nextId, at, v: state.next };
   cells[at] = { id: spawn.id, v: spawn.v };
   const step = levelAt(state.rules, state.moves + 1);
   const [next, rng, deck] = deal({ rng: state.rng, deck: state.deck }, state.rules, step);
   const after: SwipeState = { ...state, cells, rng, deck, next, nextId: state.nextId + 1, top: Math.max(state.top, spawn.v), dropped: true };
-  after.over = stuck(after);
+  after.over = lost(after);
   return { state: after, spawn };
 }

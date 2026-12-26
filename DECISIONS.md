@@ -2,6 +2,27 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-26: Two gifts and longer waves (Loai's ideas, tested first)
+All numbers: scripts/balance/gifts.c, 2,500 games per player type (beginner / regular / skilled / expert).
+- **Longer calm and rush.** Loai suggested about +10 s and +5 s. Adding that to every wave (24 and 21 swipes) made the game worse:
+  9% of beginners lost before their first level up (2% before), usual levels fell from 4 / 7 to 3 / 5, and blind mashing
+  scored as much as a beginner (1.01×). Instead each wave is longer than the last: calm 14, 17, 20, 23, 26; rush 16, 18, 20, 22,
+  24. The first rush and level come as early as before, and from the fifth wave on he has his +10 s and +5 s. An extra tile now
+  comes every 5th rush swipe (was 4th) and the beat speeds up by 12% per wave (was 10%).
+- **Gifts are earned, not drawn.** Loai suggested a 5% chance. A dice roll breaks our own rule (features follow rules), and a gift
+  nobody can aim for teaches nothing. Chains turned out to be the natural measure: a ×4 chain happens in 23 to 27% of a
+  beginner's or regular player's rushes, a ×5 chain in 3 to 6% of their games: the 5% he had in mind, without dice. Players who
+  hunt for chains get the bomb in up to 27% of games; that is skill, and it stays once per game.
+- **What they do.** Hammer: breaks every rock (it answers the rocks, so it is understood at once). Tried and dropped: removing
+  one tile or the smallest number, both of which made strong players' games 22 to 50% longer. Bomb: clears all but the biggest
+  tile; clearing that one too made no difference to the balance and felt like a punishment.
+- **Never lost with a useful gift in hand:** the game waits for the tap. Letting it go off by itself also helped blind mashing.
+- **Result, before → after:** 3.8 / 6.1 / 10.9 / 13.0 → 4.3 / 6.9 / 12.0 / 16.0 minutes; usual level 4 / 7 / 14 / 19 → 4 / 6 / 11 / 17
+  (the waves are longer); usual top tile 10 / 13 / 19 / 24 → 10 / 13 / 18 / 22; mashing 0.79 → 0.87× a beginner. The order holds
+  with players who choose better or worse than assumed.
+- Not in the Daily: everyone there has the same tiles, and gifts would change what the star lines mean. Rules version 5.
+- Revisit when real games show how often gifts are won (the statistics don't count them yet).
+
 ## 2026-12-26: Rocks: the number is the hits they need (Loai's idea)
 - Loai did not understand how stones broke ("only a chain beside one"). His rule: a rock shows how many hits it needs; every
   merge right beside it is one hit, and every link of a chain is another. It is live as he described it.

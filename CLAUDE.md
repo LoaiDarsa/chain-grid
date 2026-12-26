@@ -4,7 +4,8 @@ Read this first in every session. It is the shared brain of the project.
 
 ## Who does what
 - **Claude is the only developer.** Claude plans, codes, tests, deploys and keeps these docs current.
-- **Loai (repo owner, LoaiDarsa) is the product owner.** He plays builds and approves direction.
+- **Loai (repo owner, LoaiDarsa) is the product owner.** He plays builds and approves direction. He wants his ideas tested
+  and doubted, not just agreed to (Dec 26): the numbers he gives are examples; test, then use what the game needs.
   He is new to coding, so explain changes in plain language, show results (live link, screenshots),
   and ask him only for decisions that are his: product direction, money, accounts, anything public or irreversible.
 
@@ -23,13 +24,18 @@ A quick (3–6 minute), fair, ad-supported merge puzzle for university students 
 **Swipe & Chain** (`src/engine/swipe.ts`): 4×4 board. Every swipe slides all tiles as far as they go; two equal numbers
 that meet merge into the next number. Chain (our twist): a tile that just merged and touches equal numbers takes them in
 too, link after link; points `v²·5·link`. Game over when no swipe moves anything.
-- **Free game** (rules chosen Dec 25 with the balance lab; `SWIPE_RULES`): waves of 43 swipes: Calm 14 → Build-up 8 (a
-  beat starts, 2.6 → 1.6 s) → RUSH 16 (beat 1.1 s, 10% faster each wave, min 0.3 s; points ×2; an extra tile every 4th
-  swipe) → Breather 5 (level up). Miss the beat and the next tile drops in at the top row, nearest the middle (`drop`,
-  `dropSpot`), at most one per swipe; if the board is full, the game is lost. Levels never stop: new tiles step up by
-  one at each breather; smaller tiles left behind become ROCKS (Loai's rule, Dec 26;
-  `rockHits`): the number is the hits left, 3 at most; every merge right beside a rock is one hit, and in a chain every link
-  is one more. Rocks slide but never merge.
+- **Free game** (rules chosen Dec 26 with the balance lab; `SWIPE_RULES`): waves of Calm 14 → Build-up 8 (a beat starts,
+  2.6 → 1.6 s) → RUSH 16 (beat 1.1 s, 12% faster each wave, min 0.3 s; points ×2; an extra tile every 5th swipe) →
+  Breather 5 (level up). Each wave has 3 more calm and 2 more rush swipes than the last, until the fifth (26 and 24). Miss
+  the beat and the next tile drops in at the top row, nearest the middle (`drop`, `dropSpot`), at most one per swipe; if the
+  board is full, the game is lost. Levels never stop: new tiles step up by one at each breather; smaller tiles left behind
+  become ROCKS (Loai's rule; `rockHits`): the number is the hits left, 3 at most; every merge right beside a rock is one hit,
+  and in a chain every link is one more. Rocks slide but never merge.
+- **Gifts** (Loai's idea, Dec 26; `useGift`, free game only): won by long chains, never by dice. HAMMER: a ×4 chain in a rush
+  (once per rush, about 1 rush in 4), breaks every rock. BOMB: the first ×5 chain (once per game; 3–6% of a beginner's or
+  regular player's games, 11–19% of a strong one's; ×5 is the longest chain possible), clears all but the biggest tile. The
+  player taps them; stuck with a helpful gift in hand, the game waits instead of ending (`needsGift`). No points, no effect
+  on the coming tiles. Practice board to try both: `?try=gifts` (nothing is saved).
 - **Daily** (`src/engine/swipe-daily.ts`, `DAILY_RULES`; new rules Dec 25): the same tiles for everyone, one try, no clock.
   Play until stuck; extra tiles drop in on a fixed schedule (from swipe 31 every 5th, then every 3rd, 2nd, and from 121
   every swipe). Fixed star lines 10,000 / 18,000 / 28,000. A run left unfinished counts as it stands when the day ends.
@@ -88,7 +94,8 @@ tools/        dev-server.ts (stand-in for Supabase, port 5400) · look/ (icon an
 index.html · privacy.html · swipe.html (forwards old links) · public/sw.js (offline play)
 ```
 - **Balance lab** (`scripts/balance/`, C): engine.h must match the real engine: `npx vite-node scripts/balance/gen-check.ts
-  3000`, build and run check.c, 0 mismatches. lab.c (four player types with think time), levels.c (how far each gets), daily.c (does the Daily reward
+  3000`, build and run check.c, 0 mismatches. lab.c (four player types with think time), gifts.c (phase lengths, gifts,
+  levels: the most complete picture), levels.c (how far each gets), feel.c (how often long chains happen), daily.c (does the Daily reward
   skill?), mash.c (does blind mashing pay? must stay well under a casual player), search.py, final.sh. Use it before
   changing waves, beat, levels, bag, drops or extras. Bump FREE_RULES_VERSION / DAILY_VERSION when rules change.
 - **Supabase** project zybndkyumrxhpyxwlrvo (org "Chain Grid", eu-west-1), public URL and key in online.config.json. Claude

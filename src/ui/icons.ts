@@ -12,6 +12,8 @@ const PATHS = {
   tiles: line('<rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2"/><rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2"/><rect x="3.5" y="13.3" width="7.2" height="7.2" rx="2"/><rect x="13.3" y="13.3" width="7.2" height="7.2" rx="2"/>'),
   help: line('<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.5c-.9.5-1.3 1-1.3 2M12 16.8v.1"/>'),
   calendar: line('<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v3.5M16 3v3.5"/>'),
+  hammer: line('<path d="M4.6 20.2l7.6-7.9"/><rect x="8.9" y="5.6" width="12" height="6.6" rx="2" transform="rotate(45 14.9 8.9)"/>'),
+  bomb: line('<circle cx="10" cy="14.2" r="6.9"/><path d="M15 9.2l2-2c.3-1.9 1.6-2.7 3.6-2.3M6.8 13.4a3.6 3.6 0 0 1 2.5-2.8"/>'),
   next: line('<path d="M9.5 6l6 6-6 6"/>'),
 } as const;
 export type IconName = keyof typeof PATHS;

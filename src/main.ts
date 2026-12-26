@@ -3,7 +3,7 @@ import "@fontsource-variable/rubik/index.css";
 import "./styles.css";
 import { finishGoogle, onlineReady, syncNow } from "./online";
 import { closeOldDays, settings } from "./store";
-import { playFree, setupInput, whenFirstRock, whenOver } from "./game";
+import { playFree, playTrial, setupInput, whenFirstRock, whenOver } from "./game";
 import { showHome } from "./home";
 import { askName, ended, goHome, howTo, newSets, openAccount, openBoards, openDaily, openSettings, openTileSets, pause, rocksIntro } from "./panels";
 import { icon, type IconName } from "./ui/icons";
@@ -52,6 +52,10 @@ if (history.state?.game) history.replaceState(null, "");
 closeOldDays();
 newSets(); // what is open already is not news
 showHome();
+if (new URLSearchParams(location.search).get("try") === "gifts") {
+  history.replaceState(null, "", location.pathname);
+  playTrial();
+}
 void (async () => {
   if (!onlineReady) return;
   const back = await finishGoogle().catch(() => "failed" as const);

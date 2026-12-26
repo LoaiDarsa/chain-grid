@@ -7,13 +7,13 @@
  */
 import { randomSeed } from "./engine/rng";
 import {
-  beatAt, canSwipe, DIRS, drop, dropSpot, extraEvery, FREE_RULES_VERSION, levelAt, levelTiles, newSwipeGame, phaseAt, swipe,
-  rockBelow, swipesToExtra, tileAfterNext, type Dir, type Phase, type SwipeResult, type SwipeState,
+  beatAt, canSwipe, DIRS, drop, dropSpot, extraEvery, FREE_RULES_VERSION, GIFTS, giftWorks, levelAt, levelTiles, needsGift, newSwipeGame, phaseAt,
+  rockBelow, swipe, swipesToExtra, tileAfterNext, useGift, type Dir, type Gift, type Phase, type GiftResult, type SwipeResult, type SwipeState,
 } from "./engine/swipe";
 import { chainLength, DAILY_VERSION, dailyNumber, dailyStars, dateOfDaily, replayDaily, STAR_LINES } from "./engine/swipe-daily";
 import { chime, crack, drum, fanfare, mergeSound, Particles, sleep, slideSound, still, thud, tick, vibrate } from "./ui/effects";
 import { setMood } from "./ui/music";
-import { stars } from "./ui/icons";
+import { icon, stars } from "./ui/icons";
 import { sheetOpen } from "./ui/sheet";
 import { tileBits, tileLook, tileStyle } from "./ui/tiles";
 import { dayDirs, dayRecord, loadFree, markSeen, progress, putDay, saveFree, saveProgress, seenCount, settings, type FreeRun } from "./store";
@@ -44,12 +44,15 @@ export const whenFirstRock = (f: () => void) => void (onFirstRock = f);
 let mode: Mode = "free";
 let state: SwipeState;
 let busy = false;
-let pending: Dir | null = null;
+let pending: Dir | Gift | null = null;
 /** Goes up whenever a game is opened or left, so animations still running know they are no longer wanted. */
 let visit = 0;
 const tiles = new Map<number, HTMLDivElement>();
 
 let free: FreeRun = { seed: 1, dirs: [], v: FREE_RULES_VERSION, t: 0, b: 0 };
+/** Practice (?try=gifts): a board with rocks and both gifts in hand. Nothing about it is saved or counted. */
+let trial = false;
+const keepFree = (r: FreeRun | null) => void (trial || saveFree(r));
 let day = 0; // fixed when the Daily opens, so a run that crosses midnight stays on its day
 let dayMoves: Dir[] = [];
 let bestChain = 1;
@@ -161,6 +164,7 @@ function hud() {
   restart(next, "land");
   updatePeeks();
   markRocks();
+  showGifts();
   const after = $("after");
   const left = swipesToExtra(state);
   after.hidden = left !== 1;
@@ -205,8 +209,16 @@ function coach() {
   } else {
     const ph = phaseAt(state.rules, state.moves + 1).phase;
     const rocks = state.cells.some((t) => t && t.v < rockBelow(state.rules, state.moves));
-    if (ph === "build") [key, text] = ["build", "Swipe before the bar runs out, or a tile drops in at the marked square."];
-    else if (ph === "rush") [key, text] = ["rush", "Points count double, and every fourth swipe brings an extra tile."];
+    const news = (k: string) => k === hint || seenCount(k) < 3;
+    if (needsGift(state)) {
+      const g = GIFTS.filter((x) => giftWorks(state, x));
+      $("coach").textContent = `Stuck! Tap your ${g.join(" or your ")}.`;
+      return void (hint = "stuck");
+    }
+    if (state.bomb && news("bomb")) [key, text] = ["bomb", "You won the bomb! Tap it when you need it: only your biggest tile stays."];
+    else if (state.hammer && news("hammer")) [key, text] = ["hammer", "You won a hammer. Tap it when you want to break every rock."];
+    else if (ph === "build") [key, text] = ["build", "Swipe before the bar runs out, or a tile drops in at the marked square."];
+    else if (ph === "rush") [key, text] = ["rush", "Points count double, but extra tiles drop in. A ×4 chain wins a hammer."];
     else if (rocks) [key, text] = ["rock", "The number on a rock is the hits it needs. Every merge right beside it is one."];
     else if (n === 0 && state.moves < 5) [key, text] = ["how1", "Swipe to slide every tile. Equal numbers that meet become the next number."];
     else if (n === 0 && state.moves < 12) [key, text] = ["how2", "A new number touching its equal merges again. That is a chain, and it pays more."];
@@ -235,7 +247,7 @@ export function stopBeat() {
 /** Starts the beat for the coming swipe, if this part of the wave has one. `grace` adds time (after a pause). */
 function armBeat(grace = 0) {
   stopBeat();
-  if (mode !== "free" || finished() || !playing() || state.dropped) return;
+  if (mode !== "free" || finished() || !playing() || state.dropped || needsGift(state)) return;
   const ms = beatAt(state.rules, state.moves + 1);
   if (ms === null) return;
   const total = ms + grace;
@@ -267,11 +279,12 @@ async function onBeat() {
     state = { ...state, over: true };
     return finish(true, 0);
   }
-  busy = true;
   state = d.state;
   clockOn();
   if (state.over) record();
-  else saveFree(free);
+  else keepFree(free);
+  if (!d.spawn) return hud(), stuck(); // no room, but a gift can make some: the tile waits
+  busy = true;
   makeTile(d.spawn.id, d.spawn.v, d.spawn.at).classList.add("enter-from-up", "dropped");
   thud();
   vibrate(8);
@@ -280,6 +293,7 @@ async function onBeat() {
   if (here !== visit) return;
   if (state.over) return finish(false, 400);
   busy = false;
+  if (needsGift(state)) return stuck();
   nextPending();
   // no new beat until the next swipe (at most one drop per swipe)
 }
@@ -314,6 +328,7 @@ function show() {
   hint = "";
   drawBoard();
   hud();
+  if (needsGift(state)) stuck();
   armBeat(900);
 }
 export function leave() {
@@ -331,12 +346,13 @@ export function savedFree(): FreeRun | null {
 }
 export function playFree(fresh = false) {
   mode = "free";
+  trial = false;
   const saved = fresh ? null : savedFree();
   free = saved ?? freshFree();
   state = newSwipeGame(free.seed);
   for (let i = 0; i < free.dirs.length; i++) {
     const a = free.dirs[i];
-    const r = a === "x" ? drop(state) : swipe(state, a);
+    const r = a === "x" ? drop(state) : a === "hammer" || a === "bomb" ? useGift(state, a) : swipe(state, a);
     if (!r) {
       free.dirs.length = i;
       break;
@@ -347,11 +363,20 @@ export function playFree(fresh = false) {
     free = freshFree();
     state = newSwipeGame(free.seed);
   }
-  saveFree(free);
+  keepFree(free);
+  show();
+}
+export function playTrial() {
+  mode = "free";
+  trial = true;
+  free = freshFree();
+  const cells = [9, 1, 8, 3, 2, 7, 3, 6, 1, 0, 2, 5, 0, 0, 6, 0].map((v, i) => (v ? { id: 900 + i, v } : null));
+  state = { ...newSwipeGame(free.seed), cells, moves: 141, next: 5, deck: [], top: 9, hammer: true, bomb: true, bombWon: true };
   show();
 }
 export function playDaily() {
   mode = "daily";
+  trial = false;
   day = dailyNumber(new Date());
   const rec = dayRecord(day);
   dayMoves = dayDirs(rec);
@@ -365,20 +390,21 @@ export function playDaily() {
 // ---- playing a swipe ----
 /** Stores where the game stands. Called before any animation, so closing the game at any moment loses nothing. */
 function record() {
+  if (trial) return;
   const b = progress.best;
   if (mode === "free") {
     b.score = Math.max(b.score, state.score);
     b.top = Math.max(b.top, state.top);
     if (state.over) {
       b.games++;
-      saveFree(null);
+      keepFree(null);
       saveProgress();
       void sendStats({
         mode, rules: FREE_RULES_VERSION, score: state.score, swipes: state.moves, top: state.top,
         drops: free.dirs.filter((a) => a === "x").length, seconds: Math.round(free.t),
       });
     } else {
-      saveFree(free);
+      keepFree(free);
       saveProgress(true);
     }
   } else {
@@ -464,6 +490,7 @@ async function play(r: SwipeResult, dir: Dir) {
     if (link >= 4) drum();
     hitRocks(r, link);
   }
+  if (r.won) winGift(r.won, r.chains.at(-1)![0].at);
   // 4. the new tile enters from the edge you swiped away from; then an extra tile, from above
   if (r.spawn.at >= 0) makeTile(r.spawn.id, r.spawn.v, r.spawn.at).classList.add(`enter-from-${OPPOSITE[dir]}`);
   if (r.extra) {
@@ -506,13 +533,127 @@ async function play(r: SwipeResult, dir: Dir) {
     return onFirstRock();
   }
   busy = false;
+  if (needsGift(state)) return stuck();
   if (!nextPending()) armBeat();
 }
 function nextPending(): boolean {
   if (!pending) return false;
-  const d = pending;
+  const a = pending;
   pending = null;
-  return go(d);
+  return a === "hammer" || a === "bomb" ? tapGift(a) : go(a);
+}
+
+// ---- gifts: a hammer (a ×4 chain in a rush) and the bomb (the first ×5 chain) ----
+const giftBtn = (g: Gift) => $(`${g}Btn`);
+const GIFT_NAME: Record<Gift, string> = { hammer: "Hammer", bomb: "Bomb" };
+const GIFT_HOW: Record<Gift, string> = {
+  hammer: "Make a ×4 chain in a rush to win a hammer. It breaks every rock.",
+  bomb: "Very rare: make a ×5 chain to win the bomb. It clears all but your biggest tile, once per game.",
+};
+function showGifts() {
+  for (const g of GIFTS) {
+    const b = giftBtn(g), has = !!state[g];
+    b.hidden = mode !== "free";
+    b.classList.toggle("has", has);
+    b.classList.toggle("now", needsGift(state) && giftWorks(state, g));
+    b.classList.toggle("used", g === "bomb" && !has && !!state.bombWon);
+    b.querySelector("small")!.textContent = has ? GIFT_NAME[g] : b.classList.contains("used") ? "Used" : `Chain ×${state.rules.gifts?.[g] ?? 0}`;
+    b.setAttribute("aria-label", has ? `Use your ${g}` : GIFT_HOW[g]);
+  }
+}
+/** The gift flies from the chain that won it to its button. */
+function winGift(g: Gift, at: number) {
+  const b = giftBtn(g), to = b.firstElementChild!.getBoundingClientRect(), box = board.getBoundingClientRect(), p = center(at);
+  const arrive = () => restart(b, "won");
+  if (still()) arrive();
+  else {
+    const el = document.createElement("div");
+    el.className = `flying ${g}`;
+    el.innerHTML = icon(g, 27);
+    el.style.left = `${box.left + p.x}px`;
+    el.style.top = `${box.top + p.y}px`;
+    document.body.append(el);
+    void el.offsetWidth;
+    el.style.left = `${to.left + to.width / 2}px`;
+    el.style.top = `${to.top + to.height / 2}px`;
+    setTimeout(() => (el.remove(), arrive()), 460);
+  }
+  vibrate([20, 40, 20]);
+  if (g === "bomb") {
+    fanfare();
+    sign("The bomb!", "×5 is the longest chain there is");
+    fx.rain(["#dc3f36", "#ffb52e", "#1b2230"], 90);
+  } else chime();
+}
+/** No swipe is left, but a gift in hand helps: the clock stops and the game waits for the tap. */
+function stuck() {
+  stopBeat();
+  pending = null;
+  sign("Stuck!", `Tap your ${GIFTS.filter((g) => giftWorks(state, g)).join(" or your ")}`);
+  thud();
+  vibrate([30, 40, 30]);
+}
+function tapGift(g: Gift): boolean {
+  if (!playing() || mode !== "free" || finished()) return false;
+  if (!state[g]) {
+    $("coach").textContent = g === "bomb" && state.bombWon ? "One bomb per game, and you have used it." : GIFT_HOW[g];
+    return false;
+  }
+  if (busy) {
+    pending = g;
+    return false;
+  }
+  const r = useGift(state, g);
+  if (!r) {
+    $("coach").textContent = "No rocks to break right now. Keep it for later.";
+    return false;
+  }
+  stopBeat();
+  void giveGift(g, r);
+  return true;
+}
+async function giveGift(g: Gift, r: GiftResult) {
+  const here = visit;
+  busy = true;
+  state = r.state;
+  free.dirs.push(g);
+  clockOn();
+  record();
+  showGifts();
+  peeks.forEach((el) => (el.hidden = true));
+  const tool = document.createElement("div");
+  tool.className = `tool ${g}`;
+  tool.innerHTML = icon(g);
+  if (!still()) {
+    board.append(tool);
+    if (g === "bomb") [0, 150, 300, 420, 510].forEach((t) => setTimeout(tick, t));
+    await sleep(g === "bomb" ? 600 : 400);
+    tool.remove();
+    if (here !== visit) return;
+    restart(board, "shake");
+  }
+  vibrate(g === "bomb" ? [60, 30, 90] : 40);
+  drum();
+  crack();
+  for (const { id, at } of r.gone) {
+    const el = tiles.get(id), p = center(at);
+    fx.burst(p.x, p.y, g === "bomb" ? ["#dc3f36", "#ffb52e", "#fff3d6"] : ROCK_BITS, g === "bomb" ? 16 : 20, g === "bomb" ? 1.8 : 1.3);
+    if (!el) continue;
+    el.classList.add("broken");
+    setTimeout(() => el.remove(), 220);
+    tiles.delete(id);
+  }
+  await sleep(260);
+  if (here !== visit) return;
+  if (r.spawn) {
+    makeTile(r.spawn.id, r.spawn.v, r.spawn.at).classList.add("enter-from-up", "dropped");
+    thud();
+  }
+  hud();
+  if (state.over) return finish(false, 600);
+  busy = false;
+  if (needsGift(state)) return stuck();
+  if (!nextPending()) armBeat(500);
 }
 
 async function finish(noRoom: boolean, wait: number) {
@@ -525,7 +666,7 @@ async function finish(noRoom: boolean, wait: number) {
     mode, state, noRoom, day,
     level: levelAt(state.rules, state.moves) + 1,
     seconds: Math.round(mode === "free" ? free.t : daySeconds),
-    newBest: mode === "free" && state.score > free.b && state.score > 0,
+    newBest: mode === "free" && !trial && state.score > free.b && state.score > 0,
   };
   thud();
   await sleep(wait || 300);
@@ -604,7 +745,7 @@ function float(x: number, y: number, text: string) {
 function go(dir: Dir): boolean {
   if (finished()) return false;
   if (busy) {
-    pending = dir; // remember one swipe, so fast players never lose one
+    if (!needsGift(state)) pending = dir; // remember one swipe, so fast players never lose one
     return false;
   }
   const r = swipe(state, dir);
@@ -621,7 +762,9 @@ const KEYS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft:
 let start: { x: number; y: number; id: number } | null = null;
 const FAR = 26; // px a finger has to travel to count as a swipe
 export function setupInput() {
+  for (const g of GIFTS) giftBtn(g).addEventListener("click", () => tapGift(g));
   addEventListener("keydown", (e) => {
+    if (playing() && !e.repeat && (e.code === "KeyH" || e.code === "KeyB") && !e.ctrlKey && !e.metaKey) return void tapGift(e.code === "KeyH" ? "hammer" : "bomb");
     const d = KEYS[e.code];
     if (!d || !playing() || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
