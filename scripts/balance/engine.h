@@ -18,7 +18,11 @@ typedef struct {
   int chains;
   int levelEvery;      /* 0 = no levels */
   int levelMax;
-  int smash;           /* stones break next to merges: 1 = any merge, 2 = only merges in a chain */
+  int smash;           /* stones break next to merges: 1 = any merge, 2 = only merges in a chain, 3 = any merge but it takes two hits,
+                          4 = no stones: at a level up, tiles that are too small grow to the new smallest number, 0 = nothing happens,
+                          5 = Loai's rocks (Dec 26): the number is the hits left; every merge beside a rock takes one off */
+  int rockCap;         /* smash 5: the most hits a new rock can need (0 = its own number) */
+  int rockMerge;       /* smash 5: 1 = two equal rocks still merge */
   int rushExtra;       /* free game: one extra tile after every k-th rush swipe (0 = none) */
   int waves;           /* 0 = no waves */
   int wlen, wbuild, wrush, wbreather;
@@ -28,7 +32,9 @@ typedef struct {
 } Rules;
 
 typedef struct {
-  int8_t c[NN];
+  int8_t c[NN];        /* must stay first: canSwipeCells reads `rock` through it */
+  int8_t rock;         /* tiles below this number are rocks that don't merge (0 = all tiles merge) */
+  int8_t hurt[NN];     /* smash 3: a stone that was hit once */
   uint32_t rng;
   int8_t deck[64];
   int dn, di;   /* deck length, read position */
@@ -135,12 +141,13 @@ static void initTables(void) {
 }
 
 static inline int canSwipeCells(const int8_t *c, int d) {
+  const int rock = ((const S *)(const void *)c)->rock;
   for (int a = 0; a < N; a++) {
     int seenEmpty = 0, prev = 0;
     for (int b = 0; b < N; b++) {
       int t = c[LINES[d][a][b]];
       if (!t) { seenEmpty = 1; prev = 0; continue; }
-      if (seenEmpty || t == prev) return 1;
+      if (seenEmpty || (t == prev && t >= rock)) return 1;
       prev = t;
     }
   }
@@ -159,7 +166,7 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   if (s->over || !canSwipeCells(s->c, d)) return 0;
   *o = *s;
   int8_t *cells = o->c;
-  memset(cells, 0, NN);
+  memset(cells, 0, NN); memset(o->hurt, 0, NN);
   int64_t points = 0;
   int fresh[NN], nf = 0, isFresh[NN] = {0};
   int nmerges = 0, hits[NN * 2], nh = 0;
@@ -169,9 +176,9 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
       int at = LINES[d][a][b];
       int t = s->c[at];
       if (!t) continue;
-      if (lastOk && lastV == t) {
+      if (lastOk && lastV == t && t >= s->rock) {
         int v = t + 1, into = LINES[d][a][w - 1];
-        cells[into] = (int8_t)v;
+        cells[into] = (int8_t)v; o->hurt[into] = 0;
         points += (int64_t)v * v * 5;
         if (!isFresh[into]) { isFresh[into] = 1; fresh[nf++] = into; }
         hits[nh++] = into; nmerges++;
@@ -179,7 +186,7 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
         continue;
       }
       int to = LINES[d][a][w++];
-      cells[to] = (int8_t)t;
+      cells[to] = (int8_t)t; o->hurt[to] = s->hurt[at];
       lastOk = 1; lastV = t;
     }
   }
@@ -196,7 +203,7 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
         int t = cells[at];
         if (!t || used[at]) continue;
         int same[4], ns = 0;
-        for (int q = 0; q < NBN[at]; q++) { int j = NB[at][q]; if (cells[j] && cells[j] == t && !used[j]) same[ns++] = j; }
+        for (int q = 0; q < NBN[at]; q++) { int j = NB[at][q]; if (cells[j] && cells[j] == t && t >= s->rock && !used[j]) same[ns++] = j; }
         if (!ns) continue;
         int v = t + 1;
         for (int q = 0; q < ns; q++) { cells[same[q]] = 0; used[same[q]] = 1; }
@@ -215,13 +222,23 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   int step = levelAt(r, swipeNo);
   int levelUp = step > levelAt(r, s->moves);
   int broken = 0;
-  if (r->smash) {
+  if (r->smash == 4 && levelUp) {
+    for (int i = 0; i < NN; i++) if (cells[i] && cells[i] < 1 + step) { cells[i] = (int8_t)(1 + step); broken++; }
+  } else if (r->smash == 5) {
+    int floorV = 1 + levelAt(r, s->moves);
+    for (int h = 0; h < nh; h++) for (int q = 0; q < NBN[hits[h]]; q++) {
+      int j = NB[hits[h]][q], t = cells[j];
+      if (t && t < floorV) { points += (int64_t)t * t * 5; cells[j] = (int8_t)(t - 1); if (t == 1) broken++; }
+    }
+    if (levelUp && r->rockCap) for (int i = 0; i < NN; i++) if (cells[i] > r->rockCap && cells[i] < 1 + step) cells[i] = (int8_t)r->rockCap;
+  } else if (r->smash) {
     int floorV = 1 + levelAt(r, s->moves);
     for (int h = r->smash == 2 ? nmerges : 0; h < nh; h++) {
       int at = hits[h];
       for (int q = 0; q < NBN[at]; q++) {
         int j = NB[at][q];
         int t = cells[j];
+        if (t && t < floorV && r->smash == 3 && !o->hurt[j]) { o->hurt[j] = 1; continue; }
         if (t && t < floorV) { points += (int64_t)t * t * 5; cells[j] = 0; broken++; }
       }
     }
@@ -236,6 +253,7 @@ static int swipeS(const S *s, const Rules *r, int d, S *o, Info *inf) {
   if (nextStep != step) { o->dn = 0; o->di = 0; }
   deal(o, r, nextStep);
   if (r->waves && phaseAt(r, swipeNo, 0) == 2) points = (int64_t)llround((double)points * r->rushPoints);
+  o->rock = (int8_t)(r->smash == 5 && !r->rockMerge ? 1 + step : 0);
   int top = s->top;
   for (int i = 0; i < NN; i++) if (cells[i] > top) top = cells[i];
   o->top = top;
@@ -277,10 +295,10 @@ static Rules liveRules(void) {
   r.levelAtBreather = 1;
   return r;
 }
-/* The free game since the Dec 25 study (src/engine/swipe.ts SWIPE_RULES). Play it with maxDrops=1. */
+/* The free game since the Dec 25 study, with the rocks of Dec 26 (src/engine/swipe.ts SWIPE_RULES). Play it with maxDrops=1. */
 static Rules newRules(void) {
   Rules r = liveRules();
-  r.levelEvery = 43; r.levelMax = 1000; r.smash = 2;
+  r.levelEvery = 43; r.levelMax = 1000; r.smash = 5; r.rockCap = 3;
   r.wlen = 43; r.wbuild = 14; r.wrush = 22; r.wbreather = 38; r.rushExtra = 4;
   r.buildFrom = 2600; r.buildTo = 1600; r.rushBeat = 1100; r.faster = 0.9; r.fastest = 300;
   return r;

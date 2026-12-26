@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-26: Rocks: the number is the hits they need (Loai's idea)
+- Loai did not understand how stones broke ("only a chain beside one"). His rule: a rock shows how many hits it needs; every
+  merge right beside it is one hit, and every link of a chain is another. It is live as he described it.
+- Two things came out of the lab (scripts/balance, 1,000 games per player type). A limit of 3 hits: without it, a rock left
+  from a high level needs 10 or more, and the usual level of an expert falls from 20 to 12 (Loai agrees: "too big and
+  stupid"). And rocks never merge with each other, because a merge that made a rock need MORE hits made no sense.
+- Game lengths and top tiles stay the same (3.8 / 6.4 / 11.1 minutes, tiles 10 / 13 / 19). Mashing scores 0.76× a casual
+  player (0.63× before): still a losing strategy.
+- Free rules version 4; unfinished free games start again. The Daily has no levels, so no rocks.
+
 ## 2026-12-26: The tile-floor look is out; a clean, familiar look instead
 - Loai: "UI is terrible. This is extremely weird. You walked completely opposite of AI based UI. Not that much."
 - Back to the structure he had called "perfect till now" (centred title, big Play, Daily card, three buttons, score card),

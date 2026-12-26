@@ -7,8 +7,8 @@
  */
 import { randomSeed } from "./engine/rng";
 import {
-  beatAt, canSwipe, DIRS, drop, dropSpot, extraEvery, floorAt, FREE_RULES_VERSION, levelAt, levelTiles, newSwipeGame, phaseAt, swipe,
-  swipesToExtra, tileAfterNext, type Dir, type Phase, type SwipeResult, type SwipeState,
+  beatAt, canSwipe, DIRS, drop, dropSpot, extraEvery, FREE_RULES_VERSION, levelAt, levelTiles, newSwipeGame, phaseAt, swipe,
+  rockBelow, swipesToExtra, tileAfterNext, type Dir, type Phase, type SwipeResult, type SwipeState,
 } from "./engine/swipe";
 import { chainLength, DAILY_VERSION, dailyNumber, dailyStars, dateOfDaily, replayDaily, STAR_LINES } from "./engine/swipe-daily";
 import { chime, crack, drum, fanfare, mergeSound, Particles, sleep, slideSound, still, thud, tick, vibrate } from "./ui/effects";
@@ -38,6 +38,8 @@ export interface Ending {
 }
 let onEnd: (e: Ending) => void = () => undefined;
 export const whenOver = (f: (e: Ending) => void) => void (onEnd = f);
+let onFirstRock: () => void = () => undefined;
+export const whenFirstRock = (f: () => void) => void (onFirstRock = f);
 
 let mode: Mode = "free";
 let state: SwipeState;
@@ -108,7 +110,7 @@ export function drawBoard() {
   board.querySelectorAll(".tile, .sign, .float").forEach((el) => el.remove());
   tiles.clear();
   state.cells.forEach((t, at) => t && makeTile(t.id, t.v, at));
-  markStones();
+  markRocks();
 }
 
 // ---- where the next tile will enter: a small copy waits outside the board beside that square, for each direction ----
@@ -158,7 +160,7 @@ function hud() {
   paint(next, state.next);
   restart(next, "land");
   updatePeeks();
-  markStones();
+  markRocks();
   const after = $("after");
   const left = swipesToExtra(state);
   after.hidden = left !== 1;
@@ -202,10 +204,10 @@ function coach() {
     else if (state.moves < 45) [key, text] = ["d2", "The small tile beside Next is the extra one. It lands at the top, nearest the middle."];
   } else {
     const ph = phaseAt(state.rules, state.moves + 1).phase;
-    const hasStones = state.cells.some((t) => t && t.v < floorAt(state.rules, state.moves));
+    const rocks = state.cells.some((t) => t && t.v < rockBelow(state.rules, state.moves));
     if (ph === "build") [key, text] = ["build", "Swipe before the bar runs out, or a tile drops in at the marked square."];
     else if (ph === "rush") [key, text] = ["rush", "Points count double, and every fourth swipe brings an extra tile."];
-    else if (hasStones) [key, text] = ["stone", "Cracked tiles are stones. A chain right beside one breaks it."];
+    else if (rocks) [key, text] = ["rock", "The number on a rock is the hits it needs. Every merge right beside it is one."];
     else if (n === 0 && state.moves < 5) [key, text] = ["how1", "Swipe to slide every tile. Equal numbers that meet become the next number."];
     else if (n === 0 && state.moves < 12) [key, text] = ["how2", "A new number touching its equal merges again. That is a chain, and it pays more."];
     else if (n < 5) [key, text] = ["corner", "Keep your biggest tile in a corner, with the next biggest beside it."];
@@ -427,6 +429,7 @@ async function play(r: SwipeResult, dir: Dir) {
     mergeSound(Math.min(3, r.merges.length));
     vibrate(10);
   } else slideSound();
+  hitRocks(r, 1);
   // 3. chains, link by link, each a step higher
   for (const wave of r.chains) {
     await sleep(60);
@@ -459,22 +462,9 @@ async function play(r: SwipeResult, dir: Dir) {
       vibrate([20, 30, 40]);
     }
     if (link >= 4) drum();
+    hitRocks(r, link);
   }
-  // 4. stones beside a merge break
-  for (const c of r.cleared) {
-    const el = tiles.get(c.id);
-    if (!el) continue;
-    el.classList.add("broken");
-    const p = center(c.at);
-    fx.burst(p.x, p.y, ["#9aa3b0", "#7d8794", "#c3cad3"], 12, 0.9);
-    setTimeout(() => el.remove(), 220);
-    tiles.delete(c.id);
-  }
-  if (r.cleared.length) {
-    crack();
-    vibrate(12);
-  }
-  // 5. the new tile enters from the edge you swiped away from; then an extra tile, from above
+  // 4. the new tile enters from the edge you swiped away from; then an extra tile, from above
   if (r.spawn.at >= 0) makeTile(r.spawn.id, r.spawn.v, r.spawn.at).classList.add(`enter-from-${OPPOSITE[dir]}`);
   if (r.extra) {
     makeTile(r.extra.id, r.extra.v, r.extra.at).classList.add("enter-from-up", "dropped");
@@ -482,7 +472,7 @@ async function play(r: SwipeResult, dir: Dir) {
   }
   if (r.points) countUp(r.points);
   hud();
-  // 6. good news
+  // 5. good news
   if (r.levelUp !== null) {
     sign(`Level ${r.levelUp + 1}`, `New tiles ${levelTiles(state.rules, r.levelUp).map(chip).join("")}`);
     chime();
@@ -506,6 +496,14 @@ async function play(r: SwipeResult, dir: Dir) {
       drum();
       vibrate(30);
     }
+  }
+  if (seenCount("first-rock") === 0 && state.cells.some((t) => t && t.v < rockBelow(state.rules, state.moves))) {
+    markSeen("first-rock");
+    await sleep(1200); // let the level sign finish
+    if (here !== visit) return;
+    pending = null;
+    busy = false;
+    return onFirstRock();
   }
   busy = false;
   if (!nextPending()) armBeat();
@@ -538,11 +536,42 @@ async function finish(noRoom: boolean, wait: number) {
 }
 
 // ---- things that appear over the board ----
-/** Tiles below the lowest value in force are stones: grey and cracked (two equal stones can still merge). */
-function markStones() {
-  const floor = floorAt(state.rules, state.moves);
-  for (const t of state.cells) if (t) tiles.get(t.id)?.classList.toggle("stone", t.v < floor);
+/** Shows which tiles are rocks, and how many hits each still needs. */
+function markRocks() {
+  const rock = rockBelow(state.rules, state.moves);
+  for (const t of state.cells) {
+    const el = t && tiles.get(t.id);
+    if (!el) continue;
+    if (t.v < rock) showRock(el, t.v);
+    else el.classList.remove("stone");
+  }
 }
+function showRock(el: HTMLElement, hits: number) {
+  el.classList.add("stone");
+  el.dataset.hits = String(hits);
+  el.textContent = String(hits);
+}
+/** The hits one round of merges gives to the rocks beside them: link 1 = the plain merges, 2 and up = that chain link. */
+function hitRocks(r: SwipeResult, link: number) {
+  for (const h of r.rockHits) {
+    const el = h.link === link && tiles.get(h.id);
+    if (!el) continue;
+    const p = center(h.at);
+    if (h.left) {
+      showRock(el, h.left);
+      restart(el, "hit");
+      fx.burst(p.x, p.y, ROCK_BITS, 6, 0.6);
+    } else {
+      el.classList.add("broken");
+      fx.burst(p.x, p.y, ROCK_BITS, 18, 1.1);
+      setTimeout(() => el.remove(), 220);
+      tiles.delete(h.id);
+    }
+    crack();
+    vibrate(h.left ? 8 : 16);
+  }
+}
+const ROCK_BITS = ["#7a8494", "#5d6675", "#b4bcc9"];
 /** A band across the board, gone in a second; it never blocks a swipe. */
 function sign(title: string, sub: string) {
   board.querySelector(".sign")?.remove();

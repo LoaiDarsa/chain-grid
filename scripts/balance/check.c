@@ -8,7 +8,7 @@ static Rules ruleset(int k) {
   /* 1 = the Daily: plain rules plus the extra tiles (applied below) */
   if (k == 1) { memset(&r, 0, sizeof r); r.bag[0] = 6; r.bag[1] = 4; r.bag[2] = 2; r.nbag = 3; r.start = 3; r.chains = 1; }
   if (k == 2) {
-    r = liveRules();
+    r = liveRules(); r.smash = 5; r.rockCap = 2;
     r.bag[0] = 5; r.bag[1] = 4; r.bag[2] = 2; r.bag[3] = 1; r.nbag = 4;
     r.levelEvery = 40; r.levelMax = 3;
     r.wlen = 40; r.wbuild = 10; r.wrush = 22; r.wbreather = 36; r.rushPoints = 3;

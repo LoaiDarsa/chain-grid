@@ -8,7 +8,7 @@ export const RULESETS: SwipeRules[] = [
   SWIPE_RULES,
   DAILY_RULES,
   {
-    size: 4, bag: [5, 4, 2, 1], start: 3, chains: true, levelEvery: 40, levelMax: 3, levelClear: "smash",
+    size: 4, bag: [5, 4, 2, 1], start: 3, chains: true, levelEvery: 40, levelMax: 3, rocks: { max: 2 },
     waves: { length: 40, build: 10, rush: 22, breather: 36, rushPoints: 3, buildFrom: 1800, buildTo: 1100, rushBeat: 900, faster: 0.8, fastest: 450 },
   },
 ];

@@ -205,6 +205,8 @@ static int parseRule(Rules *r, const char *kv) {
   else if (!strcmp(k, "rushBeat")) r->rushBeat = x;
   else if (!strcmp(k, "faster")) r->faster = x;
   else if (!strcmp(k, "fastest")) r->fastest = x;
+  else if (!strcmp(k, "rockCap")) r->rockCap = (int)x;
+  else if (!strcmp(k, "rockMerge")) r->rockMerge = (int)x;
   else if (!strcmp(k, "rushExtra")) r->rushExtra = (int)x;
   else if (!strcmp(k, "start")) r->start = (int)x;
   else return 0;

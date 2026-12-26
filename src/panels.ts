@@ -35,6 +35,23 @@ const el = (tag: string, cls = "", text = "") => {
 };
 const place = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
+const rock = (hits: number) => `<span class="chip stone" data-hits="${hits}">${hits}</span>`;
+
+// ---- the first rock a player ever gets ----
+export function rocksIntro() {
+  sheet({
+    title: "Watch out, rocks!",
+    body: `<p>Small tiles that are left behind when you level up turn to rock. The number is how many hits a rock needs, and it is never more than 3.</p>
+      <div class="how">
+        <div><span class="pic">${chip(4)}${chip(4)}${rock(2)}</span><p>A merge right beside a rock is <b>one hit</b>: this 2 becomes a 1.</p></div>
+        <div><span class="pic">${chip(4)}${chip(4)}${chip(5)}${rock(2)}</span><p>In a chain, <b>every merge is a hit</b>: a ×2 chain breaks this 2 at once.</p></div>
+      </div>
+      <p class="fine">Rocks slide along with the other tiles, but they never merge.</p>`,
+    buttons: [{ label: "Got it", kind: "main", onClick: back }],
+    onDismiss: back,
+  });
+}
+
 // ---- how to play ----
 export function howTo() {
   if (inGame() && !isOver()) hold();
@@ -46,7 +63,7 @@ export function howTo() {
       <div><span class="pic">${chip(1)}</span><p>The small tiles around the board show where the <b>next tile</b> will come in for each swipe.</p></div>
       <h3>Free game</h3>
       <div><span class="pic phases"><i class="calm">Calm</i><i class="build">Build-up</i><i class="rush">Rush ×2</i></span><p>The game comes in waves. When a bar runs, swipe before it empties or a tile drops in. A rush pays double, but brings extra tiles. Then you get a breather.</p></div>
-      <div><span class="pic"><span class="chip stone">1</span></span><p>After each rush the new tiles get bigger, and smaller ones left behind turn to <b>stone</b>. Only a chain right beside a stone breaks it.</p></div>
+      <div><span class="pic">${rock(3)}${rock(2)}${rock(1)}</span><p>After each rush the new tiles get bigger, and smaller ones left behind turn to <b>rock</b>. The number is how many hits a rock needs. Every merge right beside it is one hit.</p></div>
       <h3>Daily</h3>
       <div><span class="pic">${stars(3, 20)}</span><p>One try a day, the same tiles for everyone, no clock. From swipe 31, extra tiles drop in more and more often. Last as long as you can.</p></div>
       <h3>One tip</h3>

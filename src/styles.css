@@ -78,10 +78,16 @@ button.card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--card-
 .tile.long { font-size: 8cqmin; }
 .tile.still { position: relative; transition: none; }
 .chip { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 4px; margin: 0 1px; border-radius: 8px; background: var(--tile); font: 700 15px/1 var(--text); vertical-align: middle; }
+/* Rocks: grey and uneven, with more cracks the fewer hits they still need */
 .tile.stone, .chip.stone {
-  --tile: light-dark(#aab2be, #5a6473) !important; --lip: light-dark(#8d96a4, #434c59) !important; --ring: transparent !important; color: light-dark(#5a6473, #a9b3c1) !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23000' stroke-opacity='.3' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M62 6L54 22L66 30M8 62L24 66L30 80L42 84M92 56L80 62L82 76'/%3E%3C/svg%3E");
+  --tile: #737d8d !important; --lip: #555e6c !important; --ring: transparent !important; color: #fff !important;
+  background-size: 100% 100%; border-radius: 32% 20% 28% 22% / 24% 30% 20% 30%;
 }
+.stone[data-hits="3"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%231b2230' stroke-opacity='.5' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M70 4L63 17L71 26'/%3E%3C/svg%3E"); }
+.stone[data-hits="2"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%231b2230' stroke-opacity='.5' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M70 4L63 17L71 26M4 60L18 63L24 76L36 82M95 70L83 73L80 88'/%3E%3C/svg%3E"); }
+.stone[data-hits="1"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%231b2230' stroke-opacity='.5' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M70 4L63 17L71 26M4 60L18 63L24 76L36 82M95 70L83 73L80 88M71 26L84 32L96 28M8 22L22 27L28 14M36 82L46 97M18 63L14 46M80 88L66 96M63 17L48 12'/%3E%3C/svg%3E"); }
+.tile.hit { animation: hit .24s ease-out; }
+@keyframes hit { 20% { transform: translate(-5%, 2%) rotate(-3deg); } 50% { transform: translate(5%, -1%) rotate(3deg); } 75% { transform: translate(-3%, 0); } }
 
 /* ---- home ---- */
 .home { min-height: 100dvh; max-width: 460px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
@@ -229,7 +235,7 @@ button.card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--card-
 .how .fine { margin-top: 16px; font-size: 14px; }
 .pic { display: flex; align-items: center; justify-content: center; min-height: 30px; }
 .pic > i:not([class]) { width: 0; border: 5px solid transparent; border-left-color: var(--on-muted); margin: 0 -2px 0 5px; }
-.phases { flex-direction: column; gap: 4px; }
+..phases { flex-direction: column; gap: 4px; }
 .phases i { padding: 2px 11px; border-radius: 12px; font-size: 13px; font-weight: 600; font-style: normal; color: #fff; }
 .phases .calm { background: #17866c; } .phases .build { background: #ffb52e; color: #3b2500; } .phases .rush { background: #e0443c; }
 

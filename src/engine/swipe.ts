@@ -9,12 +9,13 @@
  *  - Fair dealer: the next tile is shown. Tiles come from a shuffled bag (every bag holds the same tiles). The new
  *    tile enters on the edge you swiped away from, at the empty square nearest that edge's middle (a fixed rule,
  *    never aimed at the player).
- *  - Balance (Dec 20 and 25): endless levels, one drop per missed beat, waves of 43, extra tiles in the rush, stones that
- *    only a chain breaks; chosen with the balance lab in scripts/balance.
+ *  - Balance (Dec 20 to 26): endless levels, one drop per missed beat, waves of 43, extra tiles in the rush; chosen with the
+ *    balance lab in scripts/balance.
  *  - Levels (Dec 18, Loai: "everyone stops at the same score", then "too easy, keep it hard"): every `levelEvery`
  *    swipes the level goes up and new tiles step up by one (1-2-3, then 2-3-4 ...), up to `levelMax` steps. Tiles
- *    left below the lowest value in force become STONES: a stone breaks (for a few points) when a merge happens right
- *    next to it, and two equal stones can still merge. Levels depend only on the swipe count: the same for everyone.
+ *    left below the lowest value in force turn to ROCK. Levels depend only on the swipe count: the same for everyone.
+ *  - Rocks (Dec 26, Loai's rule): the number on a rock is how many hits it still needs, 3 at most. Every merge right
+ *    beside it is one hit, and so is every further merge of a chain; at 0 it breaks. Rocks slide but never merge.
  *  - Game over when no swipe moves anything.
  * Pure: no DOM, no Math.random; the deck is shuffled with the seeded RNG only.
  */
@@ -40,9 +41,9 @@ export interface SwipeRules {
   levelEvery?: number;
   /** Highest level step (level 0 deals the bag as written). */
   levelMax?: number;
-  /** Tiles left below the lowest value in force: "smash" (default) = stones that break when a merge happens next to
-   *  them; "chain" (the free game since Dec 25) = only a merge in a chain breaks them; "now" = clear at once when the level goes up (Dec 18 first try: too easy); "never" = they just stay. */
-  levelClear?: "smash" | "chain" | "now" | "never";
+  /** Tiles left below the lowest value in force turn to rock, needing as many hits as their number, at most `max`.
+   *  Left out: they stay ordinary tiles. */
+  rocks?: { max: number };
   /** Waves (Dec 18, Loai: "a rush that builds up, goes fast for a while, then calms down", like Piano Tiles).
    *  Each wave is `length` swipes: calm until position `build`, build-up until `rush`, RUSH until `breather`, then a
    *  breather to the end. Positions are 0-based within the wave and depend only on the swipe count. With waves, the
@@ -75,8 +76,8 @@ export interface SwipeRules {
 // The free game (balance study Dec 25, see DECISIONS.md and scripts/balance/): waves of 43 swipes (calm 14, build-up 8,
 // rush 16 with points x2 and an extra tile every 4 swipes, breather 5). The level goes up at each breather and never
 // stops, so there is no ceiling. The rush beat starts at 1.1 s and gets 10% faster each wave, down to 0.3 s. At most one
-// tile drops per missed beat. Stones break only when a chain happens beside them. Before this, blind mashing scored 1.4
-// times what a casual player did; now it is 0.6 times.
+// tile drops per missed beat. Rocks need 3 hits at most: without a limit, late rocks (7, 8, 9 hits ...) are a wall and an
+// expert ends at level 12 instead of 18. Blind mashing scores 0.76 times what a casual player does (1.4 before Dec 25).
 export const SWIPE_RULES: SwipeRules = {
   size: 4,
   bag: [6, 4, 2],
@@ -84,11 +85,11 @@ export const SWIPE_RULES: SwipeRules = {
   chains: true,
   levelEvery: 43,
   levelMax: 1000,
-  levelClear: "chain",
+  rocks: { max: 3 },
   waves: { length: 43, build: 14, rush: 22, breather: 38, rushPoints: 2, extraEvery: 4, buildFrom: 2600, buildTo: 1600, rushBeat: 1100, faster: 0.9, fastest: 300 },
 };
 /** Bumped whenever SWIPE_RULES change, so a free game saved under old rules is not replayed with new ones. */
-export const FREE_RULES_VERSION = 3;
+export const FREE_RULES_VERSION = 4;
 /** The plain rules (no levels, no waves): the Daily uses these, so its 40 calm swipes never change. */
 export const PLAIN_RULES: SwipeRules = { size: 4, bag: [6, 4, 2], start: 3, chains: true };
 /** The Daily since Dec 25 (study: scripts/balance/daily.c). No clock and no levels: play until you're stuck, while
@@ -168,8 +169,10 @@ export function bagAt(rules: SwipeRules, step: number): number[] {
   });
   return out;
 }
-/** The lowest tile value in force after `moves` swipes; anything below it on the board is a stone. */
+/** The lowest tile value in force after `moves` swipes; anything below it on the board is a rock (rules.rocks). */
 export const floorAt = (rules: SwipeRules, moves: number) => 1 + levelAt(rules, moves);
+/** Tiles below this number are rocks after `moves` swipes (0 = there are no rocks). */
+export const rockBelow = (rules: SwipeRules, moves: number) => (rules.rocks ? floorAt(rules, moves) : 0);
 /** The different tile values the bag deals at a level step. */
 export const levelTiles = (rules: SwipeRules, step: number) => [...new Set(bagAt(rules, step))].sort((a, b) => a - b);
 
@@ -202,8 +205,8 @@ export interface SwipeResult {
   spawn: { id: number; at: number; v: number };
   /** The extra tile that dropped in after the swipe (rules.extras), if any. */
   extra: { id: number; at: number; v: number } | null;
-  /** Stones that broke on this swipe (or, with levelClear "now", leftovers cleared by a level-up). */
-  cleared: { id: number; at: number; v: number }[];
+  /** Every hit on a rock, in order: `left` hits remain (0 = it broke), `link` 1 = a plain merge, 2+ = that link of a chain. */
+  rockHits: { id: number; at: number; left: number; link: number }[];
   /** The new level step if the level went up on this swipe. */
   levelUp: number | null;
   points: number;
@@ -271,6 +274,7 @@ export const swipePoints = (v: number, link: number) => v * v * 5 * link;
 
 export function canSwipe(state: SwipeState, dir: Dir): boolean {
   const n = state.rules.size;
+  const rock = rockBelow(state.rules, state.moves);
   for (const line of lines(n, dir)) {
     let seenEmpty = false;
     let prev = 0;
@@ -281,7 +285,7 @@ export function canSwipe(state: SwipeState, dir: Dir): boolean {
         prev = 0;
         continue;
       }
-      if (seenEmpty || t.v === prev) return true;
+      if (seenEmpty || (t.v === prev && t.v >= rock)) return true;
       prev = t.v;
     }
   }
@@ -296,6 +300,7 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
   const slides: SwipeResult["slides"] = [];
   const merges: SwipeResult["merges"] = [];
   let points = 0;
+  const rock = rockBelow(state.rules, state.moves); // tiles below this are rocks: they slide, but never merge
   const fresh = new Set<number>(); // tiles made by a merge this swipe (they can start chains)
   for (const line of lines(n, dir)) {
     let w = 0; // where the next tile lands
@@ -303,7 +308,7 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
     for (const at of line) {
       const t = state.cells[at];
       if (!t) continue;
-      if (last && last.v === t.v) {
+      if (last && last.v === t.v && t.v >= rock) {
         const v = t.v + 1;
         const into = line[w - 1];
         cells[into] = { id: last.id, v };
@@ -352,35 +357,23 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
       link++;
     }
   }
-  // Level up: tiles below the new lowest value can never merge again, so they clear for points.
+  // Rocks: every merge right beside one takes a hit off it, chain links included.
+  const rockHits: SwipeResult["rockHits"] = [];
+  for (const m of [...merges.map(({ at }) => ({ at, link: 1 })), ...chains.flat()])
+    for (const j of neighbors(m.at, n)) {
+      const t = cells[j];
+      if (!t || t.v >= rock) continue;
+      points += swipePoints(t.v, 1);
+      cells[j] = t.v > 1 ? { ...t, v: t.v - 1 } : null;
+      rockHits.push({ id: t.id, at: j, left: t.v - 1, link: m.link });
+    }
+  // Level up: tiles below the new lowest number turn to rock.
   const swipeNo = state.moves + 1;
   const step = levelAt(state.rules, swipeNo);
   const levelUp = step > levelAt(state.rules, state.moves) ? step : null;
-  const cleared: SwipeResult["cleared"] = [];
-  // Stones (levelClear "smash"): a tile below the lowest value in force breaks when a merge happens next to it.
-  const clear = state.rules.levelClear ?? "smash";
-  if (clear === "smash" || clear === "chain") {
-    const floor = floorAt(state.rules, state.moves);
-    const hits = new Set<number>([...(clear === "smash" ? merges.map((m) => m.at) : []), ...chains.flat().map((c) => c.at)]);
-    for (const at of hits)
-      for (const j of neighbors(at, n)) {
-        const t = cells[j];
-        if (t && t.v < floor) {
-          cleared.push({ id: t.id, at: j, v: t.v });
-          points += swipePoints(t.v, 1);
-          cells[j] = null;
-        }
-      }
-  }
-  if (levelUp !== null && state.rules.levelClear === "now") {
-    for (let i = 0; i < cells.length; i++) {
-      const t = cells[i];
-      if (t && t.v < 1 + step) {
-        cleared.push({ id: t.id, at: i, v: t.v });
-        points += swipePoints(t.v, 1);
-        cells[i] = null;
-      }
-    }
+  if (levelUp !== null && state.rules.rocks) {
+    const { max } = state.rules.rocks;
+    for (let i = 0; i < cells.length; i++) if (cells[i] && cells[i]!.v < 1 + step && cells[i]!.v > max) cells[i] = { ...cells[i]!, v: max };
   }
   // The new tile enters on the edge you swiped away from, at the empty square nearest that edge's middle.
   const far = lines(n, dir).map((line) => line[n - 1]);
@@ -426,7 +419,7 @@ export function swipe(state: SwipeState, dir: Dir): SwipeResult | null {
       after = { ...d.state, dropped: false };
     }
   }
-  return { state: after, slides, merges, chains, spawn, extra, cleared, levelUp, points };
+  return { state: after, slides, merges, chains, spawn, extra, rockHits, levelUp, points };
 }
 const stuck = (s: SwipeState) => !DIRS.some((d) => canSwipe(s, d));
 

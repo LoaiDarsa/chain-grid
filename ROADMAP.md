@@ -21,6 +21,7 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 - [x] Waves with a beat (calm → build-up → RUSH ×2 → breather), timed drops, levels at each breather
 - [x] Balance study (C lab + simulated players): endless levels, one drop per swipe, waves of 47, bag 5/4/3
 - [x] Daily made a game of skill (play until stuck, extra tiles); free game: mashing no longer pays (Dec 25)
+- [x] Rocks with a number: the hits they need (Loai's rule, Dec 26)
 - [x] Finished games send anonymous numbers (game_stats)
 - [ ] After ~200 real games: compare game_stats with the balance lab
 - [x] Accounts: name + password, progress follows the player, sign out, change password, delete

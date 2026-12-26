@@ -27,7 +27,9 @@ too, link after link; points `v²·5·link`. Game over when no swipe moves anyth
   beat starts, 2.6 → 1.6 s) → RUSH 16 (beat 1.1 s, 10% faster each wave, min 0.3 s; points ×2; an extra tile every 4th
   swipe) → Breather 5 (level up). Miss the beat and the next tile drops in at the top row, nearest the middle (`drop`,
   `dropSpot`), at most one per swipe; if the board is full, the game is lost. Levels never stop: new tiles step up by
-  one at each breather; tiles below the lowest value in force are STONES, and only a CHAIN right beside one breaks it.
+  one at each breather; smaller tiles left behind become ROCKS (Loai's rule, Dec 26;
+  `rockHits`): the number is the hits left, 3 at most; every merge right beside a rock is one hit, and in a chain every link
+  is one more. Rocks slide but never merge.
 - **Daily** (`src/engine/swipe-daily.ts`, `DAILY_RULES`; new rules Dec 25): the same tiles for everyone, one try, no clock.
   Play until stuck; extra tiles drop in on a fixed schedule (from swipe 31 every 5th, then every 3rd, 2nd, and from 121
   every swipe). Fixed star lines 10,000 / 18,000 / 28,000. A run left unfinished counts as it stands when the day ends.
@@ -86,13 +88,13 @@ tools/        dev-server.ts (stand-in for Supabase, port 5400) · look/ (icon an
 index.html · privacy.html · swipe.html (forwards old links) · public/sw.js (offline play)
 ```
 - **Balance lab** (`scripts/balance/`, C): engine.h must match the real engine: `npx vite-node scripts/balance/gen-check.ts
-  3000`, build and run check.c, 0 mismatches. lab.c (four player types with think time), daily.c (does the Daily reward
+  3000`, build and run check.c, 0 mismatches. lab.c (four player types with think time), levels.c (how far each gets), daily.c (does the Daily reward
   skill?), mash.c (does blind mashing pay? must stay well under a casual player), search.py, final.sh. Use it before
   changing waves, beat, levels, bag, drops or extras. Bump FREE_RULES_VERSION / DAILY_VERSION when rules change.
 - **Supabase** project zybndkyumrxhpyxwlrvo (org "Chain Grid", eu-west-1), public URL and key in online.config.json. Claude
   deploys through the Supabase connector: apply_migration; deploy_edge_function "game", verify_jwt false, with index.ts,
   core.ts, accounts.ts and rng.ts as text and the other engine files by sha256 reference. Deploy the function whenever
-  src/engine changes. The workspace can't reach supabase.co: test locally with tools/dev-server.ts; the "live" job in
+  the Daily's rules or anything it uses change (the free game is not checked by the server). The workspace can't reach supabase.co: test locally with tools/dev-server.ts; the "live" job in
   GitHub Actions checks the real thing after each release with a throwaway player.
 
 ## Commands

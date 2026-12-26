@@ -139,8 +139,80 @@ describe("levels (Dec 18)", () => {
   const rotate = (s: SwipeState, k: number) => DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d));
   const MAX = SWIPE_RULES.levelMax!;
 
-  it("the level goes up at each breather; new tiles step up; leftovers become stones that only a chain beside them breaks", () => {
-    let levelUps = 0, broken = 0;
+  describe("rocks (Loai, Dec 26): the number is the hits left", () => {
+    // level 5 is in force: new tiles are 5, 6, 7; anything smaller is rock
+    const at5 = (cells: number[], extra: Partial<SwipeState> = {}): SwipeState => ({
+      ...newSwipeGame(1), moves: 39 + 43 * 3 + 6, next: 5, nextId: 99, score: 0, cells: cells.map((v, i) => (v ? { id: i + 1, v } : null)), ...extra,
+    });
+    const values = (s: SwipeState) => s.cells.map((c) => c?.v ?? 0);
+
+    it("a plain merge right beside a rock is one hit: 3 becomes 2, and 1 breaks", () => {
+      expect(floorAt(SWIPE_RULES, at5([]).moves)).toBe(5);
+      const r = swipe(at5([5, 5, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "left")!;
+      // the two 5s become a 6 at the left; the 3 slid in beside it, the 1 is below it
+      expect(r.rockHits).toEqual([{ id: 5, at: 4, left: 0, link: 1 }, { id: 3, at: 1, left: 2, link: 1 }]);
+      expect(values(r.state).slice(0, 2)).toEqual([6, 2]);
+      expect(values(r.state)[4]).toBe(0);
+    });
+
+    it("every merge of a chain is another hit", () => {
+      const r = swipe(at5([5, 5, 3, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "left")!;
+      expect(r.chains.flat()).toHaveLength(1); // 5+5 = 6, and that 6 takes in the 6 below: chain of 2
+      expect(r.rockHits.map((h) => [h.left, h.link])).toEqual([[2, 1], [1, 2]]);
+      expect(values(r.state).slice(0, 2)).toEqual([7, 1]);
+      const longer = swipe(at5([5, 5, 2, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "left")!;
+      expect(longer.rockHits.map((h) => h.left)).toEqual([1, 0]); // a 2 breaks at once
+      expect(values(longer.state)[1]).toBe(0);
+    });
+
+    it("diagonal doesn't count, and neither does a merge further away", () => {
+      const r = swipe(at5([5, 5, 0, 0, 7, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "left")!;
+      expect(r.merges).toHaveLength(1);
+      expect(r.rockHits).toEqual([]);
+    });
+
+    it("rocks slide but never merge, not even with an equal rock, and a board of rocks alone is stuck", () => {
+      const r = swipe(at5([0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "left")!;
+      expect(r.merges).toEqual([]);
+      expect(values(r.state).slice(0, 2)).toEqual([2, 2]);
+      const full = at5([1, 1, 2, 2, 3, 3, 1, 1, 2, 2, 3, 3, 1, 1, 2, 2]);
+      for (const d of DIRS) expect(canSwipe(full, d)).toBe(false);
+    });
+
+    it("a leftover needs as many hits as its number, but never more than 3", () => {
+      // the swipe that brings level 8: leftovers of 7 become rocks
+      const s = at5([7, 0, 0, 9, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0], { moves: 38 + 43 * 6, next: 8 });
+      const r = swipe(s, "right")!;
+      expect(r.levelUp).toBe(7);
+      expect(values(r.state).filter((v) => v && v < 8).sort()).toEqual([2, 3]);
+    });
+
+    it("in real games: only merges right beside a rock hit it, one hit each", () => {
+      const near = (a: number, b: number) => Math.abs(a - b) === 4 || (Math.abs(a - b) === 1 && Math.floor(a / 4) === Math.floor(b / 4));
+      let hits = 0, broken = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        let s = newSwipeGame(seed);
+        for (let k = 0; !s.over && k < 300; k++) {
+          const r = swipe(s, DIRS.map((_, i) => DIRS[(i + k) % 4]).find((d) => canSwipe(s, d))!)!;
+          const floor = floorAt(SWIPE_RULES, s.moves);
+          for (const m of r.merges) expect(m.v).toBeGreaterThan(floor);
+          const spots = [...r.merges.map((m) => ({ at: m.at, link: 1 })), ...r.chains.flat()];
+          for (const h of r.rockHits) {
+            expect(h.left).toBeLessThan(3);
+            expect(spots.some((m) => m.link === h.link && near(m.at, h.at))).toBe(true);
+            hits++;
+            if (!h.left) broken++;
+          }
+          s = r.state;
+        }
+      }
+      expect(hits).toBeGreaterThan(50);
+      expect(broken).toBeGreaterThan(20);
+    });
+  });
+
+  it("the level goes up at each breather; new tiles step up; leftovers turn to rock", () => {
+    let levelUps = 0;
     for (const seed of [3, 11, 29, 47, 101, 202, 303]) {
       let s = newSwipeGame(seed);
       for (let k = 0; !s.over && k < 400; k++) {
@@ -156,19 +228,10 @@ describe("levels (Dec 18)", () => {
           expect(phaseAt(SWIPE_RULES, r.state.moves).phase).toBe("breather");
           levelUps++;
         }
-        const spots = r.chains.flat().map((c) => c.at);
-        const n = SWIPE_RULES.size;
-        const near = (a: number, b: number) => Math.abs(a - b) === n || (Math.abs(a - b) === 1 && Math.floor(a / n) === Math.floor(b / n));
-        for (const c of r.cleared) {
-          expect(c.v).toBeLessThan(floorAt(SWIPE_RULES, s.moves));
-          expect(spots.some((at) => near(at, c.at))).toBe(true);
-          broken++;
-        }
         s = r.state;
       }
     }
     expect(levelUps).toBeGreaterThan(0);
-    expect(broken).toBeGreaterThan(0);
   });
 
   it("counts down to the next level, and levels never stop (no ceiling, Dec 20)", () => {
