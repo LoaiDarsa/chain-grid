@@ -235,7 +235,8 @@ button.card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--card-
 .how .fine { margin-top: 16px; font-size: 14px; }
 .pic { display: flex; align-items: center; justify-content: center; min-height: 30px; }
 .pic > i:not([class]) { width: 0; border: 5px solid transparent; border-left-color: var(--on-muted); margin: 0 -2px 0 5px; }
-..phases { flex-direction: column; gap: 4px; }
+.pic:has(:nth-child(4)) .chip { width: 26px; height: 26px; font-size: 13px; }
+.phases { flex-direction: column; gap: 4px; }
 .phases i { padding: 2px 11px; border-radius: 12px; font-size: 13px; font-weight: 600; font-style: normal; color: #fff; }
 .phases .calm { background: #17866c; } .phases .build { background: #ffb52e; color: #3b2500; } .phases .rush { background: #e0443c; }
 
