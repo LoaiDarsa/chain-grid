@@ -20,6 +20,7 @@ const step = (name, good, detail = "") => {
 const html = await (await fetch(page, { cache: "no-store" })).text();
 const script = html.match(/src="([^"]*assets\/main-[^"]+\.js)"/)?.[1];
 step("the page loads and names its script", Boolean(script), html.slice(0, 200));
+step("the page only allows its own code", /Content-Security-Policy[^>]*script-src &?#?\w*;?'?self/.test(html), html.slice(0, 400));
 for (const f of [script, "/chain-grid/sw.js", "/chain-grid/privacy.html", "/chain-grid/share.png", "/chain-grid/manifest.webmanifest"]) {
   const r = await fetch(new URL(f, page));
   step(`${f} is there`, r.ok, r.status);
@@ -35,13 +36,23 @@ const call = async (sb, body) => {
 };
 const name = `check ${randomBytes(4).toString("hex")}`;
 const secret = randomBytes(12).toString("hex"), second = randomBytes(12).toString("hex");
-const phone = make(), laptop = make();
+const phone = make(), laptop = make(), stranger = make();
 const joined = await phone.auth.signInAnonymously();
 step("a guest can start", !joined.error, joined.error?.message);
 let owner = phone;
 try {
   const named = await call(phone, { action: "nickname", nickname: name });
   step("the name is saved", named.nickname === name, JSON.stringify(named));
+  const twin = make();
+  await twin.auth.signInAnonymously();
+  const copy = await call(twin, { action: "nickname", nickname: `${name.replace(/a/g, "\u00e1")}\ufe0f` });
+  const copy2 = await call(twin, { action: "nickname", nickname: name.toUpperCase().replace(/K/, "\u212a") });
+  await call(twin, { action: "delete" });
+  step("nobody can take a look-alike name", copy.failed && copy2.failed, JSON.stringify({ copy, copy2 }));
+  const guestLogin = await call(stranger, { action: "login", nickname: name });
+  step("a guest's login says nothing about the guest", guestLogin.email === "nobody@players.invalid", JSON.stringify(guestLogin));
+  const known = await call(phone, { action: "account", nickname: name, password: "sunshine1" });
+  step("a leaked password is refused", known.failed && /leak/.test(known.error), JSON.stringify(known));
   const saved = await call(phone, { action: "account", nickname: name, password: secret });
   step("a password is added", Boolean(saved.email), JSON.stringify(saved));
 
@@ -62,10 +73,25 @@ try {
   step("a real Daily gets its real score", sent.score === score, JSON.stringify({ sent, score }));
   const { data: rows, error } = await laptop.rpc("daily_board", { board: "daily", p_day: day, p_limit: 50 });
   step("the leaderboard shows it", !error && rows.some((r) => r.is_me && Number(r.score) === score), error?.message);
-  const changed = await laptop.auth.updateUser({ password: second });
+  const changed = await laptop.auth.updateUser({ password: second, current_password: secret });
   step("the password can be changed", !changed.error, changed.error?.message);
-  const table = await laptop.from("profiles").select("*");
-  step("players can't read the tables", Boolean(table.error), JSON.stringify(table.data));
+  for (const [who, sb] of [["a visitor", stranger], ["a player", laptop]]) {
+    for (const t of ["profiles", "runs", "game_stats", "turns"]) {
+      const seen = await sb.from(t).select("*").limit(1), put = await sb.from(t).insert({});
+      step(`${who} can't read or write ${t}`, Boolean(seen.error && put.error), JSON.stringify([seen.data, put.data]));
+    }
+    for (const f of ["take_turn", "leaderboard", "daily_leaderboard"]) {
+      const r = await sb.rpc(f, f === "take_turn" ? { p_key: "x", p_max: 1, p_seconds: 1 } : { board: "all", p_day: day, p_limit: 1 });
+      step(`${who} can't call ${f}`, Boolean(r.error), JSON.stringify(r.data));
+    }
+  }
+  const big = await fetch(`${url}/functions/v1/game`, { method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: JSON.stringify({ action: "stats", x: "x".repeat(300_000) }) });
+  step("a huge message is refused", big.status === 413, big.status);
+  const odd = await fetch(`${url}/functions/v1/game`, { method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: "null" });
+  step("a broken message is refused politely", odd.status === 400, odd.status);
+  const claim = await stranger.auth.signUp({ email: `${randomBytes(8).toString("hex")}@players.invalid`, password: second });
+  step("nobody can sign up with a made-up address", !claim.data?.session, JSON.stringify(claim.data));
+  console.log("     (sign-up answered:", claim.error?.code ?? `user ${claim.data?.user?.id}`, ")");
 } finally {
   const gone = await call(owner, { action: "delete" });
   step("the player is deleted again", gone.ok === true, JSON.stringify(gone));

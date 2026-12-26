@@ -1,8 +1,29 @@
 import { defineConfig } from "vitest/config";
+import type { Plugin } from "vite";
+import online from "./online.config.json";
+
+/** The published pages tell the browser what they may load: only their own files, and only the game's own server may be
+ *  talked to. Code from anywhere else, or slipped into the page as text, does not run. (GitHub Pages can't send headers,
+ *  so the rules travel inside the page. Not in development: Vite's live reload needs more freedom.) */
+const lockdown = (): Plugin => ({
+  name: "lockdown",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler: (_html, { filename }) => {
+      const game = /index\.html$/.test(filename);
+      const rules = game
+        ? ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", `connect-src 'self' ${online.url}`, "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'self'"]
+        : ["default-src 'none'", "style-src 'unsafe-inline'", "img-src 'self'", "base-uri 'none'", "form-action 'none'"];
+      return [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: rules.join("; ") }, injectTo: "head-prepend" }];
+    },
+  },
+});
 
 // Served from https://loaidarsa.github.io/chain-grid/ so assets need this base path.
 export default defineConfig({
   base: "/chain-grid/",
+  plugins: [lockdown()],
   // Pages: the game, its privacy page, and swipe.html, which forwards old prototype links to the game.
   build: { rollupOptions: { input: { main: "index.html", privacy: "privacy.html", swipe: "swipe.html" } } },
   test: {

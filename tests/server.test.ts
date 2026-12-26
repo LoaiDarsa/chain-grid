@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { database } from "../tools/dev-db";
-import { handle, loginEmail } from "../supabase/functions/game/core";
+import { handle, LIMITS, loginEmail } from "../supabase/functions/game/core";
 import { canSwipe, DIRS, swipe } from "../src/engine/swipe";
 import { dateOfDaily, startDaily } from "../src/engine/swipe-daily";
 import { encodeSwipes } from "../src/engine/verify";
@@ -55,9 +55,44 @@ describe("the server", () => {
     expect((await p.act({ action: "account", nickname: "Nour", password: "short" })).status).toBe(400);
     expect((await p.act({ action: "account", nickname: "Nour", password: "olive tree 7" })).body).toMatchObject({ email: loginEmail(p.id) });
     expect((await handle(d.db, null, { action: "login", nickname: "NOUR" }, 0)).body.email).toBe(loginEmail(p.id));
-    expect((await handle(d.db, null, { action: "login", nickname: "who?" }, 0)).status).toBe(200);
+    expect((await handle(d.db, null, { action: "login", nickname: "who?" }, 0)).body.email).toBe("nobody@players.invalid");
     const again = await handle(d.db, { id: p.id, guest: false }, { action: "account", nickname: "Nour", password: "another one 9" }, 0);
     expect(again.status).toBe(409);
+  });
+
+  it("a guest's login gives nothing away, and leaked passwords are refused", async () => {
+    const p = await player("Quiet One");
+    expect((await handle(d.db, null, { action: "login", nickname: "Quiet One" }, 0)).body.email).toBe("nobody@players.invalid");
+    expect((await p.act({ action: "account", nickname: "Quiet One", password: "sunshine1" })).body.error).toMatch(/leak/);
+    expect((await p.act({ action: "password", password: "iloveyou22" })).body.error).toMatch(/leak/);
+    expect((await p.act({ action: "password", password: "quiet one" })).body.error).toMatch(/name/);
+    expect((await p.act({ action: "password", password: "olive tree 7" })).status).toBe(200);
+  });
+
+  it("nobody can flood it: addresses, players and the day's statistics are counted", async () => {
+    const stats = (from: string) => handle(d.db, null, { action: "stats", mode: "free" }, 0, from);
+    await d.pg.query("insert into turns (key, used, ends) values ('stats:campus', $1, now() + interval '1 hour')", [LIMITS.statsPerAddress - 1]);
+    expect((await stats("campus")).status).toBe(200);
+    expect((await stats("campus")).status).toBe(429);
+    expect((await stats("elsewhere")).status).toBe(200);
+    await d.pg.query("update turns set used = $1 where key = 'stats'", [LIMITS.statsPerDay]);
+    const before = (await d.pg.query("select count(*)::int as n from game_stats")).rows;
+    expect((await stats("elsewhere")).status).toBe(429);
+    expect((await d.pg.query("select count(*)::int as n from game_stats")).rows).toEqual(before);
+    // the next day the count starts again, and old counters are cleared away
+    await d.pg.query("update turns set ends = now() - interval '1 second'");
+    expect((await stats("elsewhere")).status).toBe(200);
+    expect((await d.pg.query("select key from turns order by key")).rows).toEqual([{ key: "stats" }, { key: "stats:elsewhere" }]);
+    const p = await player("Renamer");
+    for (let i = 1; i < LIMITS.namesPerPlayer; i++) expect((await p.act({ action: "nickname", nickname: `Renamer ${"abcdefghjkmnpqrstuv"[i - 1]}` })).status).toBe(200);
+    expect((await p.act({ action: "nickname", nickname: "Renamer w" })).status).toBe(429);
+  });
+
+  it("days that haven't come yet are not kept", async () => {
+    const p = await player("Tomorrow");
+    const day = (n: number) => ({ [n]: { done: true, score: 9, stars: 1, top: 4, chain: 1, v: 2 } });
+    const r = await p.act({ action: "sync", progress: { days: { ...day(22), ...day(23), ...day(400), ...day(99999) } } });
+    expect(Object.keys((r.body.progress as { days: object }).days)).toEqual(["22", "23"]);
   });
 
   it("only real runs of open Dailies count, and only the first one", async () => {
@@ -128,7 +163,13 @@ describe("the leaderboard", () => {
   });
 
   it("visitors can't read the tables themselves", async () => {
-    for (const t of ["profiles", "runs", "game_stats"])
+    for (const t of ["profiles", "runs", "game_stats", "turns"])
       await expect(d.pg.transaction(async (tx) => { await tx.exec("set local role anon"); await tx.query(`select * from ${t}`); })).rejects.toThrow(/permission denied/);
+    for (const f of ["take_turn('x', 1, 1)", "leaderboard('all')", "daily_leaderboard('all', 1)"])
+      await expect(d.pg.transaction(async (tx) => { await tx.exec("set local role anon"); await tx.query(`select * from ${f}`); })).rejects.toThrow(/permission denied/);
+    // and a table or function added later starts closed too
+    await d.pg.exec("create table later (x int); create function later_f() returns int language sql as 'select 1';");
+    for (const q of ["select * from later", "select later_f()"])
+      await expect(d.pg.transaction(async (tx) => { await tx.exec("set local role anon"); await tx.query(q); })).rejects.toThrow(/permission denied/);
   });
 });

@@ -367,17 +367,19 @@ function rankRows(rows: Row[], tab: Board): HTMLElement[] {
 // ---- names and accounts ----
 const NAME_FIELD = (value = "") =>
   `<label>Name<input name="name" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" required value="${value.replace(/[&"<>]/g, "")}"></label>`;
-const PASS_FIELD = (kind: "new-password" | "current-password", label = "Password") =>
-  `<label>${label}<span class="pass"><input name="password" type="password" autocomplete="${kind}" ${kind === "new-password" ? `minlength="${MIN_PASSWORD}"` : ""} required><button type="button" class="show">Show</button></span></label>`;
+const PASS_FIELD = (kind: "new-password" | "current-password", label = "Password", name = "password") =>
+  `<label>${label}<span class="pass"><input name="${name}" type="password" autocomplete="${kind}" ${kind === "new-password" ? `minlength="${MIN_PASSWORD}"` : ""} required><button type="button" class="show">Show</button></span></label>`;
 function form(inner: string, submitLabel: string): HTMLFormElement {
   const f = document.createElement("form");
   f.className = "form";
   f.innerHTML = `${inner}<p class="err" role="alert"></p><button type="submit" class="btn main">${submitLabel}</button>`;
-  f.querySelector(".show")?.addEventListener("click", (e) => {
-    const input = f.querySelector<HTMLInputElement>("[name=password]")!;
-    input.type = input.type === "password" ? "text" : "password";
-    (e.target as HTMLElement).textContent = input.type === "password" ? "Show" : "Hide";
-  });
+  f.querySelectorAll<HTMLButtonElement>(".show").forEach((b) =>
+    b.addEventListener("click", () => {
+      const input = b.previousElementSibling as HTMLInputElement;
+      input.type = input.type === "password" ? "text" : "password";
+      b.textContent = input.type === "password" ? "Show" : "Hide";
+    }),
+  );
   return f;
 }
 const val = (f: HTMLFormElement, k: string) => (f.elements.namedItem(k) as HTMLInputElement).value;
@@ -506,11 +508,11 @@ async function doSignOut(b: HTMLButtonElement, err: HTMLElement) {
   }
 }
 function openNewPassword() {
-  const f = form(PASS_FIELD("new-password", "New password"), "Change password");
+  const f = form(PASS_FIELD("current-password", "Current password", "current") + PASS_FIELD("new-password", "New password"), "Change password");
   sheet({ title: "Change password", body: f, onDismiss: openAccount });
   focusFirst(f);
   wireForm(f, "Saving", async () => {
-    await changePassword(val(f, "password"));
+    await changePassword(val(f, "current"), val(f, "password"));
     openAccount();
   });
 }

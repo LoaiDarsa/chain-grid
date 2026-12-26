@@ -100,6 +100,17 @@ describe("names and passwords", () => {
     expect(nameKey("ABOLEL")).toBe(nameKey("abo-lel"));
     expect(nameKey("Abo Lel")).not.toBe(nameKey("Abo Lil"));
   });
+
+  it("nobody can pose as another player with a name that looks the same", () => {
+    // invisible characters, piled-up marks and mixed look-alike alphabets are not allowed at all
+    for (const bad of ["Loai\uFE0F", "Lo\u034Fai", "Loai\u3164", "Lo\u200Dai", "L\u043E\u0430i", "L\u03BFai", "Loa\u0321\u0322\u0327i", "\u0301Loai", "Chain Grid", "Ch4in Gr1d", "Official"]) expect(cleanNickname(bad)).toBeNull();
+    // other look-alikes count as the same name
+    for (const twin of ["Ioai", "LOAI", "L0AI", "lo\u00E1i", "L_o-a i", "1oai", "\uFF2C\uFF4F\uFF41\uFF49"]) expect(nameKey(twin)).toBe(nameKey("loai"));
+    expect(nameKey("\u0441\u043E\u0441\u0430")).toBe(nameKey("coca")); // all Cyrillic
+    expect(nameKey("\u0644\u0640\u0624\u0649")).toBe(nameKey("\u0644\u0624\u064A")); // Arabic: a stretched letter, another ya
+    // and ordinary names from anywhere still work
+    for (const ok of ["Zo\u00EB", "\u0633\u0627\u0631\u0629", "\u041C\u0438\u0448\u0430", "Nguy\u1EC5n", "\u0928\u0947\u0939\u093E", "\u30E6\u30AD\u3061\u3083\u3093", "\uC9C0\uBBFC\uC774", "Ali \u0639\u0644\u064A", "Jean-Luc", "Player 10"]) expect(cleanNickname(ok)).not.toBeNull();
+  });
   it("passwords: long enough, not the name, not the obvious ones", () => {
     expect(passwordProblem("olive tree 7", "Loai")).toBeNull();
     for (const bad of ["short", "aaaaaaaaaa", "12345678", "password1", "x".repeat(80)]) expect(passwordProblem(bad, "Loai")).toBeTruthy();

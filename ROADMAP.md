@@ -22,6 +22,9 @@ hearts, chests). Testers and Loai found it not fun; it was removed on Dec 17 (it
 - [x] Balance study (C lab + simulated players): endless levels, one drop per swipe, waves of 47, bag 5/4/3
 - [x] Daily made a game of skill (play until stuck, extra tiles); free game: mashing no longer pays (Dec 25)
 - [x] Rocks with a number: the hits they need (Loai's rule, Dec 26)
+- [x] Full security check: names, floods, passwords, page lock, pipeline (Dec 26)
+- [ ] Loai: switch on "Require current password" in Supabase; decide if the code should be public
+- [ ] A human check (CAPTCHA) for new players, once there is real traffic
 - [x] Two gifts won by long chains (hammer, bomb) and waves that grow longer (Dec 26)
 - [ ] Count gifts in the anonymous statistics, to compare with the lab
 - [x] Finished games send anonymous numbers (game_stats)

@@ -5,10 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Every job may only read the code; "deploy" alone may publish. Steps made by others are pinned to an exact version (the
+# long number), and npm packages may not run scripts of their own while they are installed.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -18,87 +18,53 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      # Stops the release if something the game ships has a known serious security hole.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run check
       - run: npm run build
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: dist
-
-  # The leaderboard server (Supabase): database setup + the "game" function that checks runs.
-  # Runs only once Loai has added the SUPABASE_ACCESS_TOKEN secret and online.config.json names the project.
-  server:
-    needs: build
-    runs-on: ubuntu-latest
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Find the Supabase project
-        id: cfg
-        run: |
-          url=$(jq -r .url online.config.json)
-          ref=$(echo "$url" | sed -nE 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#p')
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$ref" ]; then
-            echo "Supabase is not set up yet: nothing to deploy."
-            echo "skip=1" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.cfg.outputs.skip != '1'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - if: steps.cfg.outputs.skip != '1'
-        name: Copy the game engine into the server function
-        run: node scripts/sync-server-engine.mjs
-      - if: steps.cfg.outputs.skip != '1'
-        name: Set up the database (tables and leaderboards; safe to run again)
-        run: |
-          cat supabase/migrations/*.sql | jq -Rs '{query: .}' > /tmp/query.json
-          code=$(curl -sS -o /tmp/answer.json -w '%{http_code}' -X POST \
-            "https://api.supabase.com/v1/projects/${{ steps.cfg.outputs.ref }}/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/query.json)
-          echo "HTTP $code"; head -c 2000 /tmp/answer.json; echo
-          test "$code" -lt 300
-      - if: steps.cfg.outputs.skip != '1'
-        uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - if: steps.cfg.outputs.skip != '1'
-        name: Deploy the score-checking function
-        run: supabase functions deploy game --project-ref "${{ steps.cfg.outputs.ref }}" --no-verify-jwt --use-api
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
-  # Opens the released game like a player would and checks that signing in and the leaderboard work.
+  # Opens the released game like a player would and checks that signing in and the leaderboard work, and that the doors
+  # that should be shut are shut. (The server itself is deployed by Claude through the Supabase connector, so no key to
+  # Supabase is kept on GitHub.)
   live:
-    needs: [deploy, server]
+    needs: deploy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npx vite-node scripts/daily-run.ts >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install vite-node scripts/daily-run.ts >> "$GITHUB_ENV"
       - run: node scripts/live-check.mjs
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url || 'https://loaidarsa.github.io/chain-grid/' }}

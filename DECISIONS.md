@@ -2,6 +2,30 @@
 
 Newest first. Each entry: what we decided, why, and what would make us revisit it.
 
+## 2026-12-26: Full security check (asked for by Loai)
+Checked: database rights and live settings, the server function, accounts, the page, saved data, dependencies, the whole code
+history (gitleaks and by hand), the release pipeline, a day of server logs. No secrets in the code or its history, no sign of
+abuse, no way for a player to read or change tables, other accounts or scores. Found and fixed:
+- **Names that look the same.** "Loai" with an invisible character, or with a Cyrillic o, or with a capital i for the L, could be
+  taken by someone else and looked identical on the leaderboard. Invisible characters, mixed look-alike alphabets and piled-up
+  marks are refused; other look-alikes count as the same name. Cost: "Ali" and "All" can't both exist.
+- **Floods.** Anyone could send statistics without end until the free database was full. Requests are counted per address (a
+  scrambled form, kept briefly), per player and per day; messages are cut off at 200 KB.
+- **A guest's hidden id** could be looked up by name, and in theory be used to block them from adding a password. Now the answer
+  for a guest is the same as for a name nobody has.
+- **Passwords.** Changing one needs the current one; passwords known from leaks are refused (Have I Been Pwned, which only gets 5
+  characters of the scrambled form; Supabase's own version of this check needs a paid plan).
+- **The page** tells the browser to run only its own code and to talk only to our server (tested by forcing code into it).
+- **The pipeline** gave every job the right to publish, used steps that others could change under us, and had a (never used) step
+  that would have kept a key to all of Loai's Supabase projects on GitHub. Only the publishing job may publish now, steps are
+  pinned, packages can't run install scripts, and that step is gone.
+- **Test tools** with known holes (never part of the game) were updated: 0 known vulnerabilities.
+- The database starts new tables and functions closed, and unused rights and one old function were shut.
+Known limits, accepted for now: a determined cheater can let a program play the Daily, or see the day's tiles on a second
+device first; the rules are followed, so the server can't tell (`profiles.hidden` takes someone off the boards). On the free
+plan an attack can make the online part unavailable, never cost money; the game itself keeps working. All of Loai's
+github.io pages share one browser storage: a domain of our own solves that.
+
 ## 2026-12-26: Two gifts and longer waves (Loai's ideas, tested first)
 All numbers: scripts/balance/gifts.c, 2,500 games per player type (beginner / regular / skilled / expert).
 - **Longer calm and rush.** Loai suggested about +10 s and +5 s. Adding that to every wave (24 and 21 swipes) made the game worse:

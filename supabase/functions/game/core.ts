@@ -14,8 +14,12 @@ export interface Profile {
 }
 export interface Db {
   profile(id: string): Promise<Profile | null>;
-  /** The player who holds a name, by its key. */
-  byName(key: string): Promise<{ id: string } | null>;
+  /** The player who holds a name, by its key, and whether that player can sign in with a password. */
+  byName(key: string): Promise<{ id: string; saved: boolean } | null>;
+  /** Counts one more use of `key`; false once it was used more than `max` times within `seconds`. */
+  allow(key: string, max: number, seconds: number): Promise<boolean>;
+  /** Is this password known from leaks at other companies? */
+  leaked(password: string): Promise<boolean>;
   /** Creates or renames a profile. "taken" if another player holds the name. */
   saveName(id: string, nickname: string, key: string): Promise<"ok" | "taken">;
   saveProgress(id: string, progress: Progress): Promise<void>;
@@ -44,20 +48,30 @@ const no = (error: string, status = 400): Reply => ({ status, body: { error } })
 export const loginEmail = (id: string) => `${id}@players.invalid`;
 
 const NAME_RULES = "Use 3 to 16 letters, numbers, spaces, _ or -, and keep it friendly.";
-const TAKEN = "That name is taken. Try another one.";
+const TAKEN = "That name is taken, or looks too much like another one. Try a different one.";
+const LEAKED = "That password was found in a leak from another website. Pick a different one.";
+const SLOW = "Too many tries. Wait a little and try again.";
+const HOUR = 3600, DAY = 86_400;
+/** The most an address or a player may ask for. Generous, because a whole campus can share one address. */
+export const LIMITS = { statsPerAddress: 1000, statsPerDay: 20_000, loginsPerAddress: 300, perPlayer: 600, namesPerPlayer: 20 };
 
-export async function handle(db: Db, user: User | null, body: Record<string, unknown>, now: number): Promise<Reply> {
+/** `from` stands for the sender's internet address (scrambled by index.ts); it is only used to count requests. */
+export async function handle(db: Db, user: User | null, body: Record<string, unknown>, now: number, from = "?"): Promise<Reply> {
   const text = (k: string, max: number) => (typeof body[k] === "string" ? (body[k] as string).slice(0, max) : "");
   const int = (k: string, max: number) => Math.min(max, Math.max(0, Math.floor(Number(body[k])) || 0));
 
   // ---- without signing in ----
   if (body.action === "login") {
     // The address to sign in with for a name. Names are public anyway; the password is what protects the account.
+    // Guests have no password: for them the answer is the same as for a name nobody has, so it tells nothing about them.
+    if (!(await db.allow(`login:${from}`, LIMITS.loginsPerAddress, HOUR))) return no(SLOW, 429);
     const key = nameKey(text("nickname", 40));
     const found = key ? await db.byName(key) : null;
-    return ok({ email: found ? loginEmail(found.id) : "nobody@players.invalid" });
+    return ok({ email: found?.saved ? loginEmail(found.id) : "nobody@players.invalid" });
   }
   if (body.action === "stats") {
+    // Anyone can send these, so they are counted: nobody can fill the database with them.
+    if (!(await db.allow(`stats:${from}`, LIMITS.statsPerAddress, HOUR)) || !(await db.allow("stats", LIMITS.statsPerDay, DAY))) return no(SLOW, 429);
     const mode = body.mode === "daily" ? "daily" : "free";
     await db.addStats({
       mode, rules: int("rules", 1000), score: int("score", 2_000_000_000), swipes: int("swipes", 100_000), top: int("top", 999),
@@ -67,6 +81,8 @@ export async function handle(db: Db, user: User | null, body: Record<string, unk
   }
 
   if (!user) return no("Sign in first.", 401);
+  if (!(await db.allow(`player:${user.id}`, LIMITS.perPlayer, HOUR))) return no(SLOW, 429);
+  if ((body.action === "nickname" || body.action === "account") && !(await db.allow(`name:${user.id}`, LIMITS.namesPerPlayer, HOUR))) return no(SLOW, 429);
 
   if (body.action === "me") {
     const p = await db.profile(user.id);
@@ -88,9 +104,17 @@ export async function handle(db: Db, user: User | null, body: Record<string, unk
     const password = text("password", 200);
     const bad = passwordProblem(password, name);
     if (bad) return no(bad);
+    if (await db.leaked(password)) return no(LEAKED);
     if ((await db.saveName(user.id, name, nameKey(name))) === "taken") return no(TAKEN, 409);
     await db.setLogin(user.id, loginEmail(user.id), password);
     return ok({ nickname: name, email: loginEmail(user.id) });
+  }
+
+  if (body.action === "password") {
+    // Is a new password good enough? (The sign-in system changes it, after checking the current one.)
+    const password = text("password", 200);
+    const bad = passwordProblem(password, (await db.profile(user.id))?.nickname ?? "");
+    return bad ? no(bad) : (await db.leaked(password)) ? no(LEAKED) : ok();
   }
 
   if (body.action === "sync") {
@@ -99,6 +123,9 @@ export async function handle(db: Db, user: User | null, body: Record<string, unk
     if (!p) return no("Pick a name first.", 409);
     const merged = mergeProgress(cleanProgress(p.progress), cleanProgress(body.progress));
     if (typeof body.set === "string") merged.set = cleanProgress({ set: body.set }).set; // the newest choice wins
+    // days that haven't come yet can't have been played (and would only take up room)
+    const last = Math.max(...openDailies(now));
+    for (const k of Object.keys(merged.days)) if (Number(k) > last) delete merged.days[k];
     await db.saveProgress(user.id, merged);
     return ok({ progress: merged });
   }

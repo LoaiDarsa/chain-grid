@@ -23,7 +23,8 @@ self.addEventListener("fetch", (e) => {
       }
       try {
         const fresh = await fetch(e.request);
-        if (fresh.ok) await box.put(e.request, fresh.clone());
+        // Kept without what follows the "?": that part can hold a one-time sign-in code, and would only make extra copies.
+        if (fresh.ok && !fresh.redirected) await box.put(url.origin + url.pathname, fresh.clone());
         return fresh;
       } catch (x) {
         const kept = await box.match(e.request, { ignoreSearch: true });

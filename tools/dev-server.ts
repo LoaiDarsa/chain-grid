@@ -67,4 +67,4 @@ createServer(async (req, res) => {
     console.error(e);
     send({ error: String(e) }, 500);
   }
-}).listen(5400, () => console.log("test server on 5400"));
+}).listen(5400, "127.0.0.1", () => console.log("test server on 5400"));

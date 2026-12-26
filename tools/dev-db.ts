@@ -21,7 +21,9 @@ export async function database() {
   const one = async <T>(sql: string, args: unknown[]) => ((await pg.query(sql, args)).rows[0] as T) ?? null;
   const db: Db = {
     profile: (id) => one("select id, nickname, progress from profiles where id = $1", [id]),
-    byName: (key) => one("select id from profiles where name_key = $1", [key]),
+    byName: (key) => one("select p.id, u.email is not null as saved from profiles p join auth.users u on u.id = p.id where name_key = $1", [key]),
+    allow: async (key, max, seconds) => (await one<{ ok: boolean }>("select take_turn($1, $2, $3) as ok", [key, max, seconds]))!.ok,
+    leaked: async (password) => /^(iloveyou|sunshine|football)/i.test(password), // stands in for the list of leaked passwords
     saveName: async (id, nickname, key) => {
       try {
         await pg.query("insert into profiles (id, nickname, name_key) values ($1, $2, $3) on conflict (id) do update set nickname = $2, name_key = $3", [id, nickname, key]);

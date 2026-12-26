@@ -57,10 +57,17 @@ too, link after link; points `v²·5·link`. Game over when no swipe moves anyth
   account opens anywhere. No email is asked for (Supabase's built-in mail only reaches the project team), so a lost
   password can't be reset. Behind the scenes the login email is `<user id>@players.invalid`. "Continue with Google" shows
   up by itself once Google is switched on in Supabase (needs Loai; the code path is untested until then). Names are
-  unique (case, spaces, _ and - don't count). Progress is joined across devices with `mergeProgress`.
+  unique by `nameKey`: case, spaces, _, -, accents and look-alike letters don't count (i, l and 1 are one letter). Progress is joined across devices with `mergeProgress`.
 - **Leaderboard = the Daily only** (Loai, Dec 17): Today, This week (Mon–Sun), All time; SQL function `daily_board`.
   Free game: personal best only. Scores come from the server replaying every swipe. `profiles.hidden` keeps test players
   off the boards.
+- **Security (check of Dec 26, see DECISIONS.md).** Players reach the database only through `daily_board` and the "game"
+  function. New tables and functions start closed; open them in a migration on purpose. Everything anyone can send is
+  counted (`take_turn`, `LIMITS` in core.ts). The page may only run its own code and talk to our Supabase project
+  (`lockdown` in vite.config.ts): a new outside service (ads, Google, a portal's script) must be added there. Text from
+  players or the network goes in with textContent, never innerHTML. No Supabase key belongs on GitHub: Claude deploys the
+  server. GitHub steps are pinned to exact versions; `npm ci --ignore-scripts`. If `npm install` crashes with "edgesOut", use
+  `npx -y npm@11 install --ignore-scripts`.
 - **Statistics:** each finished game sends anonymous numbers (table `game_stats`: mode, rules version, score, swipes, top
   tile, drops, seconds, how many games that device has finished, days since its first). No ids. Stated in privacy.html.
 - Money later: rewarded ads (player's choice), then capped interstitials and "remove ads". After the Oct 2026 Block Blast
@@ -108,7 +115,7 @@ index.html · privacy.html · swipe.html (forwards old links) · public/sw.js (o
 - `npm run dev` local dev server · `npm run check` type-check + tests · `npm run build` production build
 - `npx vite-node tools/dev-server.ts` local stand-in for Supabase
 - `npm run dashboard` rebuilds the dashboard data files (then upload them to the dashboard artifact)
-- Deploy: push to `main` → GitHub Actions runs checks, publishes https://loaidarsa.github.io/chain-grid/, then "live" checks it
+- Deploy: push to `main` → GitHub Actions runs checks, publishes https://loaidarsa.github.io/chain-grid/, then "live" checks it (also that the doors that should be shut are shut)
 
 ## How Claude works on this repo
 1. Read `ROADMAP.md` to see the current milestone; pick the next unchecked item.

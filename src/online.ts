@@ -119,8 +119,16 @@ export async function signOut(): Promise<void> {
   setAccount(null);
   clearDevice();
 }
-export async function changePassword(password: string): Promise<void> {
-  const { error } = await (await client()).auth.updateUser({ password });
+/** Changing the password takes the current one, so a phone left open on a table is not enough to take an account over. */
+export async function changePassword(current: string, password: string): Promise<void> {
+  const sb = await client();
+  const email = (await sb.auth.getSession()).data.session?.user.email;
+  if (!email) throw new Error("Sign in again first.");
+  await call({ action: "password", password });
+  const check = await sb.auth.signInWithPassword({ email, password: current });
+  if (check.error)
+    throw new Error(check.error.status === 429 ? "Too many tries. Wait a few minutes." : check.error.status && check.error.status < 500 ? "That is not your current password." : OFFLINE);
+  const { error } = await sb.auth.updateUser({ password, current_password: current });
   if (error) throw new Error(error.code === "same_password" ? "That is already your password." : error.status && error.status < 500 ? error.message : OFFLINE);
 }
 export async function deleteAccount(): Promise<void> {
