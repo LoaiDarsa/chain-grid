@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
 import online from "./online.config.json";
+import site from "./site.config.json";
 
 /** The published pages tell the browser what they may load: only their own files, and only the game's own server may be
  *  talked to. Code from anywhere else, or slipped into the page as text, does not run. (GitHub Pages can't send headers,
@@ -20,10 +21,22 @@ const lockdown = (): Plugin => ({
   },
 });
 
-// Served from https://loaidarsa.github.io/chain-grid/ so assets need this base path.
+/** The game's public address, in one place (site.config.json), and a stamp that says which commit a site was built from:
+ *  the live check waits for it, because the host builds the site on its own time. */
+const commit = process.env.GITHUB_SHA ?? process.env.COMMIT_REF ?? process.env.CF_PAGES_COMMIT_SHA ?? "local";
+const address = (): Plugin => ({
+  name: "address",
+  transformIndexHtml: (html) => html.replaceAll("%ADDRESS%", site.address),
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "version.txt", source: commit });
+  },
+});
+
+// On a host of its own (Netlify, Cloudflare) the game sits at the root; at the address in site.config.json, wherever that says.
+const ownHost = Boolean(process.env.NETLIFY || process.env.CF_PAGES);
 export default defineConfig({
-  base: "/chain-grid/",
-  plugins: [lockdown()],
+  base: ownHost ? "/" : new URL(site.address).pathname,
+  plugins: [address(), lockdown()],
   // Pages: the game, its privacy page, and swipe.html, which forwards old prototype links to the game.
   build: { rollupOptions: { input: { main: "index.html", privacy: "privacy.html", swipe: "swipe.html" } } },
   test: {

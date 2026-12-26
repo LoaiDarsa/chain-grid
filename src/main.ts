@@ -1,4 +1,5 @@
 /** Chain Grid starts here: fonts, buttons, saved progress, and what to do after coming back from Google. */
+import "./moved"; // first: it brings saves along from the old address, and everything after it reads them
 import "@fontsource-variable/rubik/index.css";
 import "./styles.css";
 import { finishGoogle, onlineReady, syncNow } from "./online";

@@ -9,19 +9,28 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 const { url, publishableKey } = JSON.parse(readFileSync(new URL("../online.config.json", import.meta.url), "utf8"));
-const page = process.env.PAGE_URL ?? "https://loaidarsa.github.io/chain-grid/";
+const page = JSON.parse(readFileSync(new URL("../site.config.json", import.meta.url), "utf8")).address;
 const [day, swipes, score] = [Number(process.env.DAILY_DAY), process.env.DAILY_SWIPES, Number(process.env.DAILY_SCORE)];
 const step = (name, good, detail = "") => {
   console.log(`${good ? "ok  " : "FAIL"} ${name}`, good ? "" : detail);
   if (!good) throw new Error(name);
 };
 
+// 0. the host may still be building this version
+const want = process.env.GITHUB_SHA;
+for (let i = 0; want && i < 60; i++) {
+  const now = await fetch(new URL("version.txt", page), { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  if (now.trim() === want) break;
+  if (i === 59) step("this version is online", false, now);
+  await new Promise((r) => setTimeout(r, 10_000));
+}
+
 // 1. the page players get
 const html = await (await fetch(page, { cache: "no-store" })).text();
 const script = html.match(/src="([^"]*assets\/main-[^"]+\.js)"/)?.[1];
 step("the page loads and names its script", Boolean(script), html.slice(0, 200));
 step("the page only allows its own code", /Content-Security-Policy[^>]*script-src &?#?\w*;?'?self/.test(html), html.slice(0, 400));
-for (const f of [script, "/chain-grid/sw.js", "/chain-grid/privacy.html", "/chain-grid/share.png", "/chain-grid/manifest.webmanifest"]) {
+for (const f of [script, "sw.js", "privacy.html", "share.png", "manifest.webmanifest"]) {
   const r = await fetch(new URL(f, page));
   step(`${f} is there`, r.ok, r.status);
 }

@@ -1,0 +1,7 @@
+# Used only if the game is hosted on Netlify: it then builds the site itself from the private repo, so no key is needed.
+[build]
+  command = "npm run check && npm run build"
+  publish = "dist"
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS = "--ignore-scripts"
