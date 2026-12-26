@@ -188,7 +188,7 @@ button.card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--card-
 .coach { margin: 8px auto 0; min-height: 2.9em; max-width: 40ch; font-size: 15px; text-align: center; color: var(--muted); }
 .foot { display: flex; justify-content: center; align-items: center; margin-top: auto; padding-top: 6px; }
 /* Gifts: a quiet outline that says how to win one; in colour once you have it */
-.gift { flex: 1; display: grid; justify-items: center; gap: 4px; min-width: 76px; padding: 2px 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.2 var(--text); }
+.gift { flex: 1; border-radius: 16px; display: grid; justify-items: center; gap: 4px; min-width: 76px; padding: 2px 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.2 var(--text); }
 .gift[hidden] { display: none; }
 .gift span { display: grid; place-items: center; width: 50px; height: 46px; border-radius: 15px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .gift .ico { width: 27px; height: 27px; opacity: .6; }
